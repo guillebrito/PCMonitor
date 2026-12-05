@@ -281,7 +281,6 @@ namespace PCMonitor
 
         private const uint WM_CLOSE = 0x0010;
         private const int SW_MAXIMIZE = 3;
-        private const int SW_MINIMIZE = 6;
         private const int SW_RESTORE = 9;
         private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_SHOWWINDOW = 0x0040;
@@ -2079,7 +2078,7 @@ namespace PCMonitor
         }
     }
 
-    // ==================== LIVE WIDGETS MANAGER (WEATHER, DOLAR, FUTBOL) ====================
+    // ==================== LIVE WIDGETS MANAGER (WEATHER, FUTBOL) ====================
     static class WidgetManager
     {
         private static readonly object LockObj = new object();

@@ -124,7 +124,6 @@
     }
     body[data-theme="amber"] .tm-chart,
     body[data-theme="amber"] .fps-stats-box,
-    body[data-theme="amber"] .mini-stat,
     body[data-theme="amber"] .vol-row,
     body[data-theme="amber"] .cover-wrap {
       border-radius: 3px;
@@ -174,8 +173,7 @@
         linear-gradient(160deg, #170b0f 0%, #090406 100%);
     }
     body[data-theme="crimson"] .tm-chart,
-    body[data-theme="crimson"] .fps-stats-box,
-    body[data-theme="crimson"] .mini-stat {
+    body[data-theme="crimson"] .fps-stats-box {
       border-radius: 10px 3px 10px 3px;
     }
     body[data-theme="crimson"] .tag {
@@ -205,7 +203,7 @@
       touch-action: pan-x;
     }
 
-    /* Horizontal 2-screen swipe pager */
+    /* Horizontal 4-screen swipe pager */
     .pager {
       display: flex;
       width: 100vw;
@@ -1438,57 +1436,6 @@
     .restore-matches-btn.visible { display: inline-flex; align-items: center; gap: 3px; }
     .restore-matches-btn:active { transform: scale(0.92); color: #fff; }
 
-    /* Dolar Cards */
-    .dolar-list {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-rows: repeat(4, 1fr);
-      gap: 6px;
-    }
-
-    .dolar-row {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--divider);
-      border-radius: 10px;
-      padding: 6px 9px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .dolar-row.blue {
-      border-color: var(--fps-border);
-      background: rgba(0, 230, 118, 0.07);
-    }
-
-    .d-name {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-
-    .d-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--text);
-    }
-
-    .d-buy {
-      font-size: 9.5px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .d-sell {
-      font-size: clamp(16px, 4.4vh, 20px);
-      font-weight: 800;
-      color: var(--fps);
-      white-space: nowrap;
-    }
-
     .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
@@ -1794,18 +1741,6 @@
       margin-left: 1px;
     }
 
-    .gpu-bottom {
-      height: 97px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 6px;
-      padding-top: 2px;
-    }
-
-    .bar-section { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
-
     .bar-meta {
       display: flex;
       justify-content: space-between;
@@ -1818,7 +1753,6 @@
     }
 
     .bar-meta strong { color: var(--text); }
-    .vram-pct-tag { color: var(--cyan); font-weight: 800; margin-left: 3px; }
 
     .bar-track {
       width: 100%;
@@ -1834,19 +1768,6 @@
       border-radius: 999px;
       transition: width 0.18s linear, background 0.25s ease;
     }
-
-    .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-shrink: 0; }
-
-    .mini-stat {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 9px;
-      padding: 5px 4px;
-      text-align: center;
-    }
-
-    .mini-stat .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
-    .mini-stat .v { font-size: clamp(11px, 3vh, 12.5px); font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .mid-col, .right-col { display: grid; grid-template-rows: 1fr 108px; gap: 8px; min-height: 0; }
     .ram-card, .vram-card { padding: 7px 11px; gap: 4px; justify-content: space-between; }
@@ -3312,7 +3233,7 @@
       opacity: 1;
     }
 
-    .pip-top-bar, .pip-bot-bar {
+    .pip-top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -3519,7 +3440,6 @@
     .pip-hud.visible .pip-top-bar,
     .pip-hud.visible .pip-center-ctrls,
     .pip-hud.visible .pip-bot-wrap,
-    .pip-hud.visible .pip-bot-bar,
     .pip-hud.visible .pip-vol-bar {
       pointer-events: auto;
     }
@@ -4155,7 +4075,7 @@
       </div>
     </div>
 
-    <!-- ==================== SCREEN 3: LIVE INFO (CLOCK + WEATHER + FUTBOL + DOLAR) ==================== -->
+    <!-- ==================== SCREEN 3: LIVE INFO (CLOCK + WEATHER + FUTBOL) ==================== -->
     <div class="page">
       <div class="info-grid" id="infoGrid">
         <!-- COL 1: CLOCK & WEATHER -->
@@ -5677,7 +5597,7 @@
       else img.addEventListener('load', applyColor);
     })();
 
-    // ==================== SCREEN 3: CLOCK, WEATHER, FUTBOL, DOLAR ====================
+    // ==================== SCREEN 3: CLOCK, WEATHER, FUTBOL ====================
     const DAYS_ES = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const MONTHS_ES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 
@@ -6910,7 +6830,9 @@
       document.getElementById('goalTeams').textContent = teamsTxt;
       document.getElementById('goalSub').textContent = subTxt;
       banner.classList.add('show');
-      nativeVibrate('goal', theme && theme !== 'default' ? [90, 40, 120, 40, 160] : [80, 40, 120]);
+      if (theme === 'boca' || theme === 'arg' || theme === 'smt') {
+        nativeVibrate('goal', [90, 40, 120, 40, 160]);
+      }
       clearTimeout(goalTimer);
       goalTimer = setTimeout(() => banner.classList.remove('show'), theme && theme !== 'default' ? 9000 : 7500);
     }
@@ -7392,8 +7314,6 @@
         } else {
           pushGroup(lists[tab], null);
         }
-      } else if (Array.isArray(w.futbolMulti)) {
-        pushGroup(w.futbolMulti, tab === 'boca' ? isFavClubMatch : null);
       }
       return out;
     }
@@ -7665,106 +7585,12 @@
     function buildTrophyHtml(slug, name) {
       if (TROPHY_IMG_SLUGS.has(slug)) {
         const altTxt = String(name || 'Trofeo').replace(/"/g, '&quot;');
-        return `<img class="bk-trophy-img" src="/trophies/${slug}.png?v=1" alt="${altTxt}" loading="eager" onerror="this.outerHTML=buildTrophySvg('${slug}')">`;
+        return `<img class="bk-trophy-img" src="/trophies/${slug}.png?v=2" alt="${altTxt}" loading="eager" onerror="this.outerHTML=buildTrophySvg('${slug}')">`;
       }
       return buildTrophySvg(slug);
     }
 
     function buildTrophySvg(slug) {
-      if (slug === 'fifa.world') {
-        return `<svg width="62" height="72" viewBox="0 0 64 76" aria-hidden="true">
-          <defs>
-            <linearGradient id="wcGold" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fff099"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#a16207"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="32" cy="70" rx="19" ry="4" fill="rgba(0,0,0,0.45)"/>
-          <path d="M18 65 L46 65 L43 58 L21 58 Z" fill="url(#wcGold)"/>
-          <rect x="19.5" y="61" width="25" height="3.2" rx="1" fill="#15803d"/>
-          <path d="M22 58 C24 44, 23 35, 19 25 C17 20, 20 14, 24 12 C23 20, 26 26, 30 33 C31 24, 34 18, 39 14 C44 17, 45 23, 42 30 C39 39, 39 46, 42 58 Z" fill="url(#wcGold)"/>
-          <circle cx="32" cy="15" r="11.5" fill="url(#wcGold)" stroke="#fef9c3" stroke-width="0.7"/>
-          <path d="M24 12 Q32 7 40 13 M22 17 Q32 22 42 15 M29 5 Q26 15 30 25" fill="none" stroke="#92400e" stroke-width="1" opacity="0.55"/>
-        </svg>`;
-      }
-      if (slug === 'conmebol.libertadores') {
-        return `<svg width="58" height="72" viewBox="0 0 64 76" aria-hidden="true">
-          <defs>
-            <linearGradient id="libSil" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#f8fafc"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/>
-            </linearGradient>
-            <linearGradient id="libBase" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#451a03"/><stop offset="50%" stop-color="#92400e"/><stop offset="100%" stop-color="#451a03"/>
-            </linearGradient>
-          </defs>
-          <path d="M18 69 L46 69 L43 44 L21 44 Z" fill="url(#libBase)"/>
-          <rect x="23" y="48" width="18" height="4" rx="1" fill="#facc15" opacity="0.85"/>
-          <rect x="23" y="55" width="18" height="4" rx="1" fill="#e2e8f0" opacity="0.75"/>
-          <rect x="23" y="62" width="18" height="4" rx="1" fill="#facc15" opacity="0.85"/>
-          <path d="M22 44 L42 44 L36 32 L28 32 Z" fill="url(#libSil)"/>
-          <path d="M23 19 C22 29, 26 34, 32 34 C38 34, 42 29, 41 19 Z" fill="url(#libSil)"/>
-          <path d="M23 22 C16 21, 16 30, 24 30 M41 22 C48 21, 48 30, 40 30" fill="none" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="32" cy="12" r="7.5" fill="url(#libSil)"/>
-          <circle cx="32" cy="4.2" r="2" fill="#facc15"/>
-        </svg>`;
-      }
-      if (slug === 'conmebol.sudamericana') {
-        return `<svg width="56" height="70" viewBox="0 0 64 76" aria-hidden="true">
-          <defs>
-            <linearGradient id="sudSil" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#f1f5f9"/><stop offset="55%" stop-color="#a855f7" stop-opacity="0.35"/><stop offset="100%" stop-color="#64748b"/>
-            </linearGradient>
-          </defs>
-          <path d="M20 68 L44 68 L41 44 L23 44 Z" fill="#1e293b" stroke="#94a3b8" stroke-width="0.9"/>
-          <path d="M25 44 L39 44 L35 31 L29 31 Z" fill="url(#sudSil)"/>
-          <path d="M22 21 C22 29, 26 32, 32 32 C38 32, 42 29, 42 21 Z" fill="#cbd5e1"/>
-          <path d="M22 22 C16 22, 16 29, 23 29 M42 22 C48 22, 48 29, 41 29" fill="none" stroke="#e2e8f0" stroke-width="2"/>
-          <circle cx="32" cy="13" r="9.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>
-          <path d="M25 9 L39 9 M23 13 L41 13 M25 17 L39 17" stroke="#64748b" stroke-width="1"/>
-        </svg>`;
-      }
-      if (slug === 'uefa.champions') {
-        return `<svg width="64" height="70" viewBox="0 0 68 74" aria-hidden="true">
-          <defs>
-            <linearGradient id="uclSil" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>
-            </linearGradient>
-          </defs>
-          <rect x="21" y="61" width="26" height="7" rx="2" fill="#1e293b" stroke="#94a3b8" stroke-width="0.8"/>
-          <path d="M25 61 L43 61 L38 48 L30 48 Z" fill="url(#uclSil)"/>
-          <path d="M22 14 L46 14 L41 48 L27 48 Z" fill="url(#uclSil)"/>
-          <path d="M23 18 C8 14, 7 37, 25 39 M45 18 C60 14, 61 37, 43 39" fill="none" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/>
-          <ellipse cx="34" cy="14" rx="12" ry="3" fill="#f8fafc"/>
-        </svg>`;
-      }
-      if (slug === 'uefa.europa') {
-        return `<svg width="56" height="70" viewBox="0 0 64 74" aria-hidden="true">
-          <defs>
-            <linearGradient id="uelG" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fff7ed"/><stop offset="50%" stop-color="#fb923c"/><stop offset="100%" stop-color="#9a3412"/>
-            </linearGradient>
-          </defs>
-          <path d="M21 66 L43 66 L39 54 L25 54 Z" fill="#1e293b" stroke="#fb923c" stroke-width="0.9"/>
-          <polygon points="19,14 45,14 39,54 25,54" fill="url(#uelG)" opacity="0.92"/>
-          <line x1="25" y1="14" x2="28" y2="54" stroke="#7c2d12" stroke-width="1" opacity="0.5"/>
-          <line x1="39" y1="14" x2="36" y2="54" stroke="#7c2d12" stroke-width="1" opacity="0.5"/>
-        </svg>`;
-      }
-      if (slug === 'conmebol.america' || slug === 'uefa.euro') {
-        const isAm = slug === 'conmebol.america';
-        const rim = isAm ? '#7dd3fc' : '#93c5fd';
-        return `<svg width="58" height="70" viewBox="0 0 64 74" aria-hidden="true">
-          <defs>
-            <linearGradient id="amSil" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>
-            </linearGradient>
-          </defs>
-          <rect x="20" y="59" width="24" height="8" rx="2" fill="#422006" stroke="#facc15" stroke-width="0.8"/>
-          <path d="M27 59 L37 59 L35 45 L29 45 Z" fill="url(#amSil)"/>
-          <path d="M21 15 L43 15 C42 33, 39 43, 32 45 C25 43, 22 33, 21 15 Z" fill="url(#amSil)"/>
-          <path d="M21 18 C13 18, 13 31, 23 32 M43 18 C51 18, 51 31, 41 32" fill="none" stroke="${rim}" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>`;
-      }
-      // Arg.1, Arg.Copa, Finalissima, fallback golden/celeste cup
       const colA = slug === 'global.finalissima' ? '#f9a8d4' : '#38bdf8';
       return `<svg width="56" height="68" viewBox="0 0 64 74" aria-hidden="true">
         <defs>
