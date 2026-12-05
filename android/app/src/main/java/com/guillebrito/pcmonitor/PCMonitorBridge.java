@@ -1,5 +1,6 @@
 package com.guillebrito.pcmonitor;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -13,6 +14,7 @@ import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -41,6 +43,9 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 
@@ -51,6 +56,7 @@ public class PCMonitorBridge {
 
     private static final String PREFS_NAME = "pcmonitor_prefs";
     private static final String KEY_SERVER_URL = "server_url";
+    private static final String KEY_BRIGHTNESS = "screen_brightness";
     private static final String DEFAULT_SERVER_URL = "http://192.168.42.224:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final String CACHED_INDEX_FILENAME = "cached_index.html";
@@ -61,18 +67,23 @@ public class PCMonitorBridge {
     private static final long[] PATTERN_CHAMPION = new long[]{0, 120, 60, 120, 60, 260, 80, 320};
     private static final long[] PATTERN_DEFAULT = new long[]{0, 100};
 
+    private final Activity activity;
     private final Context appContext;
     private final WebView webView;
     private final SharedPreferences prefs;
-    private final ExecutorService httpPool = Executors.newFixedThreadPool(6);
+    private final ThreadPoolExecutor httpPool;
     private final ExecutorService discoverPool = Executors.newSingleThreadExecutor();
     private final AtomicBoolean indexUpdateInFlight = new AtomicBoolean(false);
     private volatile boolean destroyed = false;
 
-    public PCMonitorBridge(Context context, WebView webView) {
-        this.appContext = context.getApplicationContext();
+    public PCMonitorBridge(Activity activity, WebView webView) {
+        this.activity = activity;
+        this.appContext = activity.getApplicationContext();
         this.webView = webView;
         this.prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        this.httpPool = new ThreadPoolExecutor(
+                4, 4, 25L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        this.httpPool.allowCoreThreadTimeOut(true);
     }
 
     public void shutdown() {
@@ -198,12 +209,55 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
+    public float getScreenBrightness() {
+        return prefs.getFloat(KEY_BRIGHTNESS, -1.0f);
+    }
+
+    @JavascriptInterface
+    public void setScreenBrightness(final float level) {
+        float normalized = (level < 0f) ? -1.0f : Math.max(0.03f, Math.min(1.0f, level));
+        prefs.edit().putFloat(KEY_BRIGHTNESS, normalized).apply();
+        applyScreenBrightness(normalized);
+    }
+
+    public void applySavedBrightness() {
+        applyScreenBrightness(getScreenBrightness());
+    }
+
+    private void applyScreenBrightness(final float level) {
+        if (destroyed || activity == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || activity.isFinishing()) return;
+                try {
+                    WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
+                    lp.screenBrightness = (level < 0f)
+                            ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            : level;
+                    activity.getWindow().setAttributes(lp);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
+    @JavascriptInterface
     public void discoverPcUrlAsync(final String reqId) {
+        runDiscoverAsync(reqId, true);
+    }
+
+    @JavascriptInterface
+    public void discoverPcUrlFastAsync(final String reqId) {
+        runDiscoverAsync(reqId, false);
+    }
+
+    private void runDiscoverAsync(final String reqId, final boolean deepScan) {
         if (destroyed) return;
         discoverPool.execute(new Runnable() {
             @Override
             public void run() {
-                final String found = discoverPcUrl();
+                final String found = discoverPcUrlInternal(deepScan);
                 postJs("if(window.__onNativeDiscover){window.__onNativeDiscover("
                         + quoteJs(reqId) + "," + quoteJs(found) + ");}");
             }
@@ -212,6 +266,10 @@ public class PCMonitorBridge {
 
     @JavascriptInterface
     public String discoverPcUrl() {
+        return discoverPcUrlInternal(true);
+    }
+
+    private String discoverPcUrlInternal(boolean deepScan) {
         Set<String> phase1 = new LinkedHashSet<>();
         String saved = getServerUrl();
         if (!saved.isEmpty()) phase1.add(saved);
@@ -235,14 +293,14 @@ public class PCMonitorBridge {
             }
         }
 
-        String found = probeUrlsParallel(new ArrayList<>(phase1), 900, 12);
+        String found = probeUrlsParallel(new ArrayList<>(phase1), 700, 6);
         if (found != null) {
             setServerUrl(found);
             return found;
         }
 
-        // Phase 2: scan active private /24 subnets (up to 2) in parallel with tight timeouts
-        if (!subnets.isEmpty()) {
+        // Phase 2: explicit deep scan of active private /24 subnets (up to 2)
+        if (deepScan && !subnets.isEmpty()) {
             List<String> subnetCandidates = new ArrayList<>();
             int maxSubnets = Math.min(2, subnets.size());
             for (int sIdx = 0; sIdx < maxSubnets; sIdx++) {
@@ -254,7 +312,7 @@ public class PCMonitorBridge {
                     }
                 }
             }
-            found = probeUrlsParallel(subnetCandidates, 350, 64);
+            found = probeUrlsParallel(subnetCandidates, 320, 32);
             if (found != null) {
                 setServerUrl(found);
                 return found;
@@ -509,6 +567,11 @@ public class PCMonitorBridge {
                 }
             }
         }
+    }
+
+    public void notifyVisibility(boolean visible) {
+        if (destroyed) return;
+        postJs("if(window.__onAppVisibility){window.__onAppVisibility(" + (visible ? "true" : "false") + ");}");
     }
 
     public void pushBatteryToWebView(Intent batteryIntent) {

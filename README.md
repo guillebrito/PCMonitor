@@ -17,7 +17,7 @@ Todo corre en la PC desde un único servidor C# liviano (`PCMonitor.exe`, compil
    - Accesos rápidos para abrir/cerrar aplicaciones (**Steam**, **Discord**, **SWGoH** con minimizado automático de EA App a iconos ocultos al cerrar, **Stremio** con cambio automático de salida de audio + pantalla completa, **YouTube Music**, **Administrador de tareas**).
    - **Mezclador de volumen** por aplicación y selector rápido de **salida de audio**.
    - Control multimedia de Windows (SMTC: carátula, barra de progreso interactiva, play/pausa, anterior/siguiente).
-   - Modal de **Energía** (bloquear, suspender, reiniciar, apagar y **Atenuado Nocturno OLED**).
+   - Modal de **Energía** (bloquear, suspender, reiniciar, apagar, **Atenuado Nocturno**, **Modo Ahorro / Eco** y selector de **Brillo de pantalla** nativo en Android).
 3. **Pantalla 3 — Reloj, Clima y Fútbol en Vivo**
    - Reloj OLED con **Pixel Shift** anti-burn-in.
    - **Clima actual y extendido** (Open-Meteo): personaje animado según el clima, resumen de próximas 12 horas y ventana detallada de 7 días.
@@ -33,6 +33,7 @@ Todo corre en la PC desde un único servidor C# liviano (`PCMonitor.exe`, compil
 El proyecto incluye una app Android nativa en `android/` (`com.guillebrito.pcmonitor`, `minSdk 24`, `targetSdk 34`) como alternativa completa a Chrome/PWA:
 
 - **Pantalla completa OLED real:** orientación horizontal automática (`sensorLandscape`), barras del sistema ocultas (modo inmersivo), soporte de notch/recorte (`shortEdges`) y pantalla encendida permanente mientras está abierta (`FLAG_KEEP_SCREEN_ON`).
+- **Optimización de batería y temperatura:** control real de **brillo de pantalla** por hardware (incluyendo bajada de retroiluminación con **Atenuado Nocturno**), **Modo Ahorro (Eco)** desde el modal de Energía, pausa automática de WebView/timers y animaciones al minimizar o cambiar de pantalla, polling adaptativo con backoff exponencial si la PC está apagada, y transmisión **HTTP Keep-Alive + GZip** con deduplicación de cuadros repetidos en PiP.
 - **Activos locales y actualización silenciosa:** incluye `index.html` y los trofeos `trophies/*.png` empaquetados localmente para cargar al instante; cuando detecta la PC conectada, descarga y cachea en segundo plano cualquier actualización nueva de `index.html` sin necesidad de recompilar el APK.
 - **Modo PC Apagada (autónomo):** si la PC no responde, el indicador de conexión pasa a **`PC APAGADA`**, aterriza suavemente en la **Pantalla 3** y sigue mostrando **Reloj, Clima, Fútbol en vivo, festejos de gol/campeón y Torneos** consultando Open-Meteo y ESPN directamente desde el internet del celular. Cuando encendés la PC, vuelve automáticamente a modo **`LIVE`**.
 - **Configuración de IP y auto-descubrimiento:** tocando el indicador de estado (`LIVE` / `PC APAGADA` en las pantallas 1 o 2) se abre el modal para ingresar la IP/URL del servidor o usar **Buscar PC automáticamente** (escanea USB tethering y red local en el puerto `8080`).

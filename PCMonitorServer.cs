@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.IO.MemoryMappedFiles;
 using System.IO.Pipes;
 using System.Management;
@@ -1491,235 +1492,305 @@ namespace PCMonitor
             return "";
         }
 
+        private static string ReadHttpHeaders(NetworkStream stream)
+        {
+            byte[] chunk = new byte[2048];
+            using (MemoryStream ms = new MemoryStream(4096))
+            {
+                while (ms.Length < 32768)
+                {
+                    int n;
+                    try
+                    {
+                        n = stream.Read(chunk, 0, chunk.Length);
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                    if (n <= 0)
+                    {
+                        if (ms.Length == 0) return null;
+                        break;
+                    }
+                    ms.Write(chunk, 0, n);
+                    byte[] arr = ms.GetBuffer();
+                    int len = (int)ms.Length;
+                    for (int i = Math.Max(3, len - n); i < len; i++)
+                    {
+                        if (arr[i - 3] == 13 && arr[i - 2] == 10 && arr[i - 1] == 13 && arr[i] == 10)
+                        {
+                            return Encoding.ASCII.GetString(arr, 0, i + 1);
+                        }
+                    }
+                }
+                if (ms.Length == 0) return null;
+                return Encoding.ASCII.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            }
+        }
+
         private static void HandleClient(object obj)
         {
             TcpClient client = (TcpClient)obj;
             try
             {
-                client.ReceiveTimeout = 2500;
-                client.SendTimeout = 2500;
+                client.NoDelay = true;
+                client.SendTimeout = 4000;
                 using (NetworkStream stream = client.GetStream())
                 {
-                    byte[] buf = new byte[4096];
-                    int bytesRead = stream.Read(buf, 0, buf.Length);
-                    if (bytesRead <= 0) return;
+                    for (int reqCount = 0; reqCount < 100 && Program.Running; reqCount++)
+                    {
+                        client.ReceiveTimeout = (reqCount == 0) ? 3000 : 15000;
+                        string request = ReadHttpHeaders(stream);
+                        if (string.IsNullOrEmpty(request)) break;
 
-                    string request = Encoding.ASCII.GetString(buf, 0, bytesRead);
-                    string firstLine = request.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)[0];
-                    string[] reqParts = firstLine.Split(' ');
-                    string rawPath = reqParts.Length >= 2 ? reqParts[1] : "/";
-                    string path = rawPath;
-                    string query = "";
-                    int qIdx = rawPath.IndexOf('?');
-                    if (qIdx >= 0)
-                    {
-                        path = rawPath.Substring(0, qIdx);
-                        query = rawPath.Substring(qIdx + 1);
-                    }
+                        string[] lines = request.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (lines.Length == 0) break;
+                        string firstLine = lines[0];
+                        string[] reqParts = firstLine.Split(' ');
+                        string rawPath = reqParts.Length >= 2 ? reqParts[1] : "/";
+                        string path = rawPath;
+                        string query = "";
+                        int qIdx = rawPath.IndexOf('?');
+                        if (qIdx >= 0)
+                        {
+                            path = rawPath.Substring(0, qIdx);
+                            query = rawPath.Substring(qIdx + 1);
+                        }
 
-                    if (path == "/api/stats")
-                    {
-                        string json = BuildStatsJson();
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/widgets")
-                    {
-                        string json = WidgetManager.GetCachedJson();
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/league")
-                    {
-                        string slug = GetQueryParam(query, "slug");
-                        string json = WidgetManager.GetLeagueDetailJson(slug);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/match/summary")
-                    {
-                        string evId = GetQueryParam(query, "event");
-                        string json = WidgetManager.GetMatchSummaryJson(evId);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/pip/status")
-                    {
-                        string json = PipManager.GetStatusJson();
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/pip/stream")
-                    {
-                        string mode = GetQueryParam(query, "mode");
-                        PipManager.StreamMjpeg(client, stream, mode);
-                        return;
-                    }
-                    else if (path == "/api/pip/hide")
-                    {
-                        bool hide = GetQueryParam(query, "state") == "1";
-                        PipManager.SetHiddenOnPc(hide);
-                        string json = PipManager.GetStatusJson();
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/pip/stop")
-                    {
-                        bool restore = GetQueryParam(query, "restore") == "1";
-                        PipManager.StopStream(restore);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/media/cover")
-                    {
-                        string mime;
-                        byte[] img = MediaManager.GetCoverBytes(out mime);
-                        if (img != null && img.Length > 0)
+                        bool acceptGzip = false;
+                        bool hasConnClose = false;
+                        bool hasBody = false;
+                        for (int i = 1; i < lines.Length; i++)
                         {
-                            SendResponse(stream, "200 OK", mime, img);
+                            string ln = lines[i];
+                            if (ln.StartsWith("Accept-Encoding:", StringComparison.OrdinalIgnoreCase)
+                                && ln.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                acceptGzip = true;
+                            }
+                            else if (ln.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase)
+                                && ln.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                hasConnClose = true;
+                            }
+                            else if (ln.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                            {
+                                int cl;
+                                if (int.TryParse(ln.Substring("Content-Length:".Length).Trim(), out cl) && cl > 0)
+                                {
+                                    hasBody = true;
+                                }
+                            }
+                        }
+                        bool keepAlive = !hasConnClose && !hasBody;
+
+                        if (path == "/api/stats")
+                        {
+                            string json = BuildStatsJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/widgets")
+                        {
+                            string json = WidgetManager.GetCachedJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/league")
+                        {
+                            string slug = GetQueryParam(query, "slug");
+                            string json = WidgetManager.GetLeagueDetailJson(slug);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/match/summary")
+                        {
+                            string evId = GetQueryParam(query, "event");
+                            string json = WidgetManager.GetMatchSummaryJson(evId);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/pip/status")
+                        {
+                            string json = PipManager.GetStatusJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/pip/stream")
+                        {
+                            string mode = GetQueryParam(query, "mode");
+                            PipManager.StreamMjpeg(client, stream, mode);
+                            return;
+                        }
+                        else if (path == "/api/pip/hide")
+                        {
+                            bool hide = GetQueryParam(query, "state") == "1";
+                            PipManager.SetHiddenOnPc(hide);
+                            string json = PipManager.GetStatusJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/pip/stop")
+                        {
+                            bool restore = GetQueryParam(query, "restore") == "1";
+                            PipManager.StopStream(restore);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/media/cover")
+                        {
+                            string mime;
+                            byte[] img = MediaManager.GetCoverBytes(out mime);
+                            if (img != null && img.Length > 0)
+                            {
+                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 0);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "204 No Content", "text/plain", new byte[0], false, keepAlive, 0);
+                            }
+                        }
+                        else if (path == "/api/icon/swgoh")
+                        {
+                            byte[] img = GetSwgohIconPng();
+                            if (img != null && img.Length > 0)
+                            {
+                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                            }
+                        }
+                        else if (path == "/api/media/playpause")
+                        {
+                            if (!MediaManager.Control("playpause")) SendMediaKey(VK_MEDIA_PLAY_PAUSE);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/media/next")
+                        {
+                            if (!MediaManager.Control("next")) SendMediaKey(VK_MEDIA_NEXT_TRACK);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/media/prev")
+                        {
+                            if (!MediaManager.Control("prev")) SendMediaKey(VK_MEDIA_PREV_TRACK);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/media/seek")
+                        {
+                            double val;
+                            string deltaStr = GetQueryParam(query, "delta");
+                            string posStr = GetQueryParam(query, "pos");
+                            if (!string.IsNullOrEmpty(deltaStr) && double.TryParse(deltaStr, NumberStyles.Float, CultureInfo.InvariantCulture, out val))
+                            {
+                                MediaManager.SeekBy(val);
+                            }
+                            else if (!string.IsNullOrEmpty(posStr) && double.TryParse(posStr, NumberStyles.Float, CultureInfo.InvariantCulture, out val))
+                            {
+                                MediaManager.SeekTo(val);
+                            }
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/volume")
+                        {
+                            int lvl;
+                            if (int.TryParse(GetQueryParam(query, "level"), out lvl))
+                            {
+                                if (lvl < 0) lvl = 0;
+                                if (lvl > 100) lvl = 100;
+                                AudioManager.SetMasterVolume(lvl);
+                                lock (StatsLock) { MasterVol = lvl; MasterMuted = false; }
+                            }
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/volume/step")
+                        {
+                            int delta;
+                            int newVol = MasterVol;
+                            if (int.TryParse(GetQueryParam(query, "delta"), out delta))
+                            {
+                                int cur;
+                                bool muted;
+                                if (AudioManager.GetMasterVolume(out cur, out muted)) newVol = cur;
+                                newVol += delta;
+                                if (newVol < 0) newVol = 0;
+                                if (newVol > 100) newVol = 100;
+                                AudioManager.SetMasterVolume(newVol);
+                                lock (StatsLock) { MasterVol = newVol; MasterMuted = false; }
+                            }
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"volume\":" + newVol + "}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/volume/mute")
+                        {
+                            bool m = AudioManager.ToggleMasterMute();
+                            lock (StatsLock) { MasterMuted = m; }
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"muted\":" + (m ? "true" : "false") + "}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/audio/devices")
+                        {
+                            string json = AudioManager.GetPlaybackDevicesJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/audio/select")
+                        {
+                            string devId = GetQueryParam(query, "id");
+                            string devName = AudioManager.SelectPlaybackDevice(devId);
+                            string resp = "{\"ok\":true,\"message\":\"Audio: " + Esc(devName) + "\"}";
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/audio/sessions")
+                        {
+                            string json = AudioManager.GetAppSessionsJson(LastActiveApp, AppYtMusic);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/audio/appvol")
+                        {
+                            string proc = GetQueryParam(query, "proc");
+                            int lvl;
+                            if (int.TryParse(GetQueryParam(query, "level"), out lvl))
+                            {
+                                AudioManager.SetAppVolume(proc, lvl);
+                            }
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/audio/appmute")
+                        {
+                            string proc = GetQueryParam(query, "proc");
+                            string resp = AudioManager.ToggleAppMute(proc);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/action")
+                        {
+                            string id = GetQueryParam(query, "id");
+                            string resp = HandleAction(id);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/" || path == "/index.html")
+                        {
+                            ServeFile(stream, Path.Combine(BaseDir, "index.html"), "text/html; charset=utf-8", acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/manifest.json")
+                        {
+                            ServeFile(stream, Path.Combine(BaseDir, "manifest.json"), "application/manifest+json; charset=utf-8", acceptGzip, keepAlive, 86400);
+                        }
+                        else if (path == "/icon.svg")
+                        {
+                            ServeFile(stream, Path.Combine(BaseDir, "icon.svg"), "image/svg+xml", acceptGzip, keepAlive, 86400);
+                        }
+                        else if (path.StartsWith("/trophies/"))
+                        {
+                            string fname = path.Substring("/trophies/".Length);
+                            if (Regex.IsMatch(fname, "^[a-z0-9._-]+\\.png$"))
+                            {
+                                string full = Path.Combine(Path.Combine(BaseDir, "trophies"), fname);
+                                ServeFile(stream, full, "image/png", false, keepAlive, 86400);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
+                            }
                         }
                         else
                         {
-                            SendResponse(stream, "204 No Content", "text/plain", new byte[0]);
+                            SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
                         }
-                    }
-                    else if (path == "/api/icon/swgoh")
-                    {
-                        byte[] img = GetSwgohIconPng();
-                        if (img != null && img.Length > 0)
-                        {
-                            SendResponse(stream, "200 OK", "image/png", img);
-                        }
-                        else
-                        {
-                            SendResponse(stream, "404 Not Found", "text/plain", new byte[0]);
-                        }
-                    }
-                    else if (path == "/api/media/playpause")
-                    {
-                        if (!MediaManager.Control("playpause")) SendMediaKey(VK_MEDIA_PLAY_PAUSE);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/media/next")
-                    {
-                        if (!MediaManager.Control("next")) SendMediaKey(VK_MEDIA_NEXT_TRACK);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/media/prev")
-                    {
-                        if (!MediaManager.Control("prev")) SendMediaKey(VK_MEDIA_PREV_TRACK);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/media/seek")
-                    {
-                        double val;
-                        string deltaStr = GetQueryParam(query, "delta");
-                        string posStr = GetQueryParam(query, "pos");
-                        if (!string.IsNullOrEmpty(deltaStr) && double.TryParse(deltaStr, NumberStyles.Float, CultureInfo.InvariantCulture, out val))
-                        {
-                            MediaManager.SeekBy(val);
-                        }
-                        else if (!string.IsNullOrEmpty(posStr) && double.TryParse(posStr, NumberStyles.Float, CultureInfo.InvariantCulture, out val))
-                        {
-                            MediaManager.SeekTo(val);
-                        }
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/volume")
-                    {
-                        int lvl;
-                        if (int.TryParse(GetQueryParam(query, "level"), out lvl))
-                        {
-                            if (lvl < 0) lvl = 0;
-                            if (lvl > 100) lvl = 100;
-                            AudioManager.SetMasterVolume(lvl);
-                            lock (StatsLock) { MasterVol = lvl; MasterMuted = false; }
-                        }
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/volume/step")
-                    {
-                        int delta;
-                        int newVol = MasterVol;
-                        if (int.TryParse(GetQueryParam(query, "delta"), out delta))
-                        {
-                            int cur;
-                            bool muted;
-                            if (AudioManager.GetMasterVolume(out cur, out muted)) newVol = cur;
-                            newVol += delta;
-                            if (newVol < 0) newVol = 0;
-                            if (newVol > 100) newVol = 100;
-                            AudioManager.SetMasterVolume(newVol);
-                            lock (StatsLock) { MasterVol = newVol; MasterMuted = false; }
-                        }
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"volume\":" + newVol + "}"));
-                    }
-                    else if (path == "/api/volume/mute")
-                    {
-                        bool m = AudioManager.ToggleMasterMute();
-                        lock (StatsLock) { MasterMuted = m; }
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"muted\":" + (m ? "true" : "false") + "}"));
-                    }
-                    else if (path == "/api/audio/devices")
-                    {
-                        string json = AudioManager.GetPlaybackDevicesJson();
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/audio/select")
-                    {
-                        string devId = GetQueryParam(query, "id");
-                        string devName = AudioManager.SelectPlaybackDevice(devId);
-                        string resp = "{\"ok\":true,\"message\":\"Audio: " + Esc(devName) + "\"}";
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp));
-                    }
-                    else if (path == "/api/audio/sessions")
-                    {
-                        string json = AudioManager.GetAppSessionsJson(LastActiveApp, AppYtMusic);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    }
-                    else if (path == "/api/audio/appvol")
-                    {
-                        string proc = GetQueryParam(query, "proc");
-                        int lvl;
-                        if (int.TryParse(GetQueryParam(query, "level"), out lvl))
-                        {
-                            AudioManager.SetAppVolume(proc, lvl);
-                        }
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"));
-                    }
-                    else if (path == "/api/audio/appmute")
-                    {
-                        string proc = GetQueryParam(query, "proc");
-                        string resp = AudioManager.ToggleAppMute(proc);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp));
-                    }
-                    else if (path == "/api/action")
-                    {
-                        string id = GetQueryParam(query, "id");
-                        string resp = HandleAction(id);
-                        SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp));
-                    }
-                    else if (path == "/" || path == "/index.html")
-                    {
-                        ServeFile(stream, Path.Combine(BaseDir, "index.html"), "text/html; charset=utf-8");
-                    }
-                    else if (path == "/manifest.json")
-                    {
-                        ServeFile(stream, Path.Combine(BaseDir, "manifest.json"), "application/manifest+json; charset=utf-8");
-                    }
-                    else if (path == "/icon.svg")
-                    {
-                        ServeFile(stream, Path.Combine(BaseDir, "icon.svg"), "image/svg+xml");
-                    }
-                    else if (path.StartsWith("/trophies/"))
-                    {
-                        string fname = path.Substring("/trophies/".Length);
-                        if (Regex.IsMatch(fname, "^[a-z0-9._-]+\\.png$"))
-                        {
-                            string full = Path.Combine(Path.Combine(BaseDir, "trophies"), fname);
-                            ServeFile(stream, full, "image/png");
-                        }
-                        else
-                        {
-                            SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"));
-                        }
-                    }
-                    else
-                    {
-                        SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"));
+
+                        if (!keepAlive) break;
                     }
                 }
             }
@@ -1730,32 +1801,60 @@ namespace PCMonitor
             }
         }
 
-        private static void ServeFile(NetworkStream stream, string filePath, string contentType)
+        private static void ServeFile(NetworkStream stream, string filePath, string contentType, bool allowGzip, bool keepAlive, int cacheSeconds)
         {
             if (File.Exists(filePath))
             {
                 byte[] data = File.ReadAllBytes(filePath);
-                SendResponse(stream, "200 OK", contentType, data);
+                SendResponse(stream, "200 OK", contentType, data, allowGzip, keepAlive, cacheSeconds);
             }
             else
             {
-                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("File not found: " + Path.GetFileName(filePath)));
+                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("File not found: " + Path.GetFileName(filePath)), false, keepAlive, 0);
             }
         }
 
-        private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body)
+        private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool allowGzip, bool keepAlive, int cacheSeconds)
         {
+            byte[] outBody = body;
+            bool useGzip = false;
+            if (allowGzip && body.Length >= 1024 && (contentType.StartsWith("application/json") || contentType.StartsWith("text/")))
+            {
+                using (MemoryStream gzMs = new MemoryStream())
+                {
+                    using (GZipStream gz = new GZipStream(gzMs, CompressionMode.Compress, true))
+                    {
+                        gz.Write(body, 0, body.Length);
+                    }
+                    byte[] compressed = gzMs.ToArray();
+                    if (compressed.Length < body.Length)
+                    {
+                        outBody = compressed;
+                        useGzip = true;
+                    }
+                }
+            }
+
+            string cacheHdr = cacheSeconds > 0
+                ? ("public, max-age=" + cacheSeconds)
+                : "no-cache, no-store, must-revalidate";
+            string connHdr = keepAlive
+                ? "Connection: keep-alive\r\nKeep-Alive: timeout=15, max=100\r\n"
+                : "Connection: close\r\n";
+            string gzHdr = useGzip ? "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n" : "";
+
             string headers =
                 "HTTP/1.1 " + status + "\r\n" +
                 "Content-Type: " + contentType + "\r\n" +
-                "Content-Length: " + body.Length + "\r\n" +
-                "Cache-Control: no-cache, no-store, must-revalidate\r\n" +
+                gzHdr +
+                "Content-Length: " + outBody.Length + "\r\n" +
+                "Cache-Control: " + cacheHdr + "\r\n" +
                 "Access-Control-Allow-Origin: *\r\n" +
                 "Cross-Origin-Resource-Policy: cross-origin\r\n" +
-                "Connection: close\r\n\r\n";
+                connHdr + "\r\n";
             byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
             stream.Write(headerBytes, 0, headerBytes.Length);
-            if (body.Length > 0) stream.Write(body, 0, body.Length);
+            if (outBody.Length > 0) stream.Write(outBody, 0, outBody.Length);
             stream.Flush();
         }
 
@@ -2927,22 +3026,61 @@ namespace PCMonitor
             return sb.ToString();
         }
 
+        private static ulong ComputeFrameHash(Bitmap bmp, ref byte[] rowBuf)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            int bpp = Image.GetPixelFormatSize(bmp.PixelFormat) / 8;
+            if (bpp < 3) bpp = 4;
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData bd = bmp.LockBits(rect, ImageLockMode.ReadOnly, bmp.PixelFormat);
+            try
+            {
+                int absStride = Math.Abs(bd.Stride);
+                int rowBytes = Math.Min(absStride, w * bpp);
+                if (rowBuf == null || rowBuf.Length < rowBytes) rowBuf = new byte[rowBytes];
+
+                ulong hash = 14695981039346656037UL;
+                int yStep = Math.Max(1, h / 16);
+                int xStep = Math.Max(bpp * 4, (rowBytes / 24) & ~3);
+                if (xStep < 4) xStep = 4;
+
+                for (int y = 0; y < h; y += yStep)
+                {
+                    IntPtr rowPtr = (bd.Stride >= 0)
+                        ? new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride)
+                        : new IntPtr(bd.Scan0.ToInt64() + (long)(h - 1 - y) * absStride);
+                    Marshal.Copy(rowPtr, rowBuf, 0, rowBytes);
+                    for (int x = 0; x < rowBytes; x += xStep)
+                    {
+                        hash ^= rowBuf[x];
+                        hash *= 1099511628211UL;
+                    }
+                }
+                return hash;
+            }
+            finally
+            {
+                bmp.UnlockBits(bd);
+            }
+        }
+
         public static void StreamMjpeg(TcpClient client, NetworkStream stream, string mode)
         {
-            int frameMs = 41;
-            int maxW = 640;
-            long quality = 68L;
+            int frameMs = 50;
+            int maxW = 720;
+            long quality = 64L;
             if (string.Equals(mode, "eco", StringComparison.OrdinalIgnoreCase))
             {
-                frameMs = 66;
+                frameMs = 83;
                 maxW = 480;
-                quality = 56L;
+                quality = 54L;
             }
             else if (string.Equals(mode, "hd", StringComparison.OrdinalIgnoreCase))
             {
-                frameMs = 33;
-                maxW = 1080;
-                quality = 75L;
+                frameMs = 41;
+                maxW = 960;
+                quality = 72L;
             }
 
             ImageCodecInfo codec = GetJpegCodec();
@@ -2955,6 +3093,10 @@ namespace PCMonitor
             Bitmap scaled = null;
             Graphics scaledG = null;
             int scW = 0, scH = 0;
+            byte[] hashRowBuf = null;
+            ulong lastSentHash = 0;
+            int lastSentTick = 0;
+            bool hasSentFrame = false;
             MemoryStream ms = new MemoryStream(131072);
             EncoderParameters ep = new EncoderParameters(1);
             ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
@@ -3036,20 +3178,29 @@ namespace PCMonitor
                                         source = scaled;
                                     }
 
-                                    ms.SetLength(0);
-                                    ms.Position = 0;
-                                    source.Save(ms, codec, ep);
-                                    int jpgLen = (int)ms.Length;
-                                    if (jpgLen > 0)
+                                    ulong fHash = ComputeFrameHash(source, ref hashRowBuf);
+                                    int nowTick = Environment.TickCount;
+                                    bool sameFrame = hasSentFrame && fHash == lastSentHash && unchecked(nowTick - lastSentTick) < 2500;
+                                    if (!sameFrame)
                                     {
-                                        byte[] partHdr = Encoding.ASCII.GetBytes(
-                                            "--pcmframe\r\n" +
-                                            "Content-Type: image/jpeg\r\n" +
-                                            "Content-Length: " + jpgLen.ToString(CultureInfo.InvariantCulture) + "\r\n\r\n");
-                                        stream.Write(partHdr, 0, partHdr.Length);
-                                        stream.Write(ms.GetBuffer(), 0, jpgLen);
-                                        stream.Write(crlf, 0, 2);
-                                        stream.Flush();
+                                        ms.SetLength(0);
+                                        ms.Position = 0;
+                                        source.Save(ms, codec, ep);
+                                        int jpgLen = (int)ms.Length;
+                                        if (jpgLen > 0)
+                                        {
+                                            byte[] partHdr = Encoding.ASCII.GetBytes(
+                                                "--pcmframe\r\n" +
+                                                "Content-Type: image/jpeg\r\n" +
+                                                "Content-Length: " + jpgLen.ToString(CultureInfo.InvariantCulture) + "\r\n\r\n");
+                                            stream.Write(partHdr, 0, partHdr.Length);
+                                            stream.Write(ms.GetBuffer(), 0, jpgLen);
+                                            stream.Write(crlf, 0, 2);
+                                            stream.Flush();
+                                            lastSentHash = fHash;
+                                            lastSentTick = nowTick;
+                                            hasSentFrame = true;
+                                        }
                                     }
                                 }
                             }

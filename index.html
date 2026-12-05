@@ -436,9 +436,8 @@
       position: absolute;
       top: 6px;
       left: 7px;
-      background: rgba(5, 8, 15, 0.72);
+      background: rgba(5, 8, 15, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(4px);
       border-radius: 999px;
       padding: 2px 8px;
       font-size: 9.5px;
@@ -1535,12 +1534,11 @@
     }
 
     #batt4 {
-      background: rgba(10, 14, 24, 0.82);
+      background: rgba(10, 14, 24, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 11.5px;
-      backdrop-filter: blur(8px);
     }
 
     .pill {
@@ -2521,7 +2519,6 @@
       opacity: 0;
       pointer-events: none;
       cursor: pointer;
-      backdrop-filter: blur(12px);
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
       max-width: 92vw;
     }
@@ -2581,9 +2578,7 @@
       position: fixed;
       inset: 0;
       z-index: 95;
-      background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.88), rgba(2, 4, 10, 0.96));
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.94), rgba(2, 4, 10, 0.98));
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.35s ease;
@@ -3281,8 +3276,7 @@
       height: 60px;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(0, 0, 0, 0.52);
-      backdrop-filter: blur(6px);
+      background: rgba(0, 0, 0, 0.72);
       color: #ffffff;
       display: inline-flex;
       align-items: center;
@@ -3370,9 +3364,8 @@
       align-items: center;
       gap: 10px;
       width: 100%;
-      background: rgba(10, 14, 24, 0.78);
+      background: rgba(10, 14, 24, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px);
       border-radius: 14px;
       padding: 6px 12px;
       pointer-events: none;
@@ -3450,9 +3443,8 @@
       gap: 6px;
       padding: 5px 11px;
       border-radius: 999px;
-      background: rgba(10, 14, 24, 0.82);
+      background: rgba(10, 14, 24, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px);
       font-size: 12px;
       font-weight: 800;
       color: var(--text);
@@ -3473,9 +3465,8 @@
       gap: 3px;
       padding: 3px;
       border-radius: 999px;
-      background: rgba(10, 14, 24, 0.82);
+      background: rgba(10, 14, 24, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px);
     }
 
     .pip-qual-btn {
@@ -3509,9 +3500,8 @@
       min-height: 42px;
       padding: 8px 14px;
       border-radius: 12px;
-      background: rgba(10, 14, 24, 0.84);
+      background: rgba(10, 14, 24, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(8px);
       color: var(--text);
       font-size: 13.5px;
       font-weight: 800;
@@ -3546,6 +3536,77 @@
     }
     .oled-dim-overlay.on { opacity: 1; }
     #pager { transition: transform 0.8s ease; }
+
+    /* Power / Battery & GPU Animation Gating */
+    .champ-overlay:not(.show),
+    .champ-overlay:not(.show) *,
+    .goal-banner:not(.show),
+    .goal-banner:not(.show) * {
+      animation-play-state: paused !important;
+    }
+    .champ-overlay:not(.show) .champ-rays {
+      display: none;
+    }
+    body:not([data-page="2"]) .weather-scene *,
+    body:not([data-page="2"]) .live-tag,
+    body:not([data-page="2"]) .live-dot {
+      animation-play-state: paused !important;
+    }
+    body:not([data-page="3"]) .pip-live-dot,
+    body:not([data-page="3"]) .pip-wait-dot {
+      animation-play-state: paused !important;
+    }
+    body.app-hidden *,
+    body.eco-mode .weather-scene * {
+      animation-play-state: paused !important;
+    }
+
+    .hw-bright-row {
+      grid-column: 1 / -1;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .hw-bright-lbl {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      white-space: nowrap;
+      margin-right: 2px;
+    }
+    .hw-bright-btns {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+    .hw-bright-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .hw-bright-btn.active {
+      background: rgba(0, 229, 255, 0.22);
+      border-color: rgba(0, 229, 255, 0.65);
+      color: #a5f3fc;
+    }
+    #ecoModeBtn.on {
+      background: rgba(0, 230, 118, 0.18);
+      border-color: rgba(0, 230, 118, 0.58);
+      color: #86efac;
+    }
   </style>
 </head>
 <body>
@@ -3600,6 +3661,19 @@
         <button class="pwr-opt pwr-restart" onclick="execPower('restart')">🔄 Reiniciar</button>
         <button class="pwr-opt pwr-off" onclick="execPower('shutdown')">⏻ Apagar</button>
         <button class="pwr-opt" id="oledDimBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleOledDim()">🌙 Atenuado Nocturno: OFF</button>
+        <button class="pwr-opt" id="ecoModeBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleEcoMode()">⚡ Modo Ahorro (Eco): OFF</button>
+        <div class="hw-bright-row" id="hwBrightRow">
+          <span class="hw-bright-lbl">☀ Brillo</span>
+          <div class="hw-bright-btns">
+            <button class="hw-bright-btn" data-b="-1" onclick="setHardwareBrightness(-1)">Auto</button>
+            <button class="hw-bright-btn" data-b="0.1" onclick="setHardwareBrightness(0.1)">10%</button>
+            <button class="hw-bright-btn" data-b="0.15" onclick="setHardwareBrightness(0.15)">15%</button>
+            <button class="hw-bright-btn" data-b="0.25" onclick="setHardwareBrightness(0.25)">25%</button>
+            <button class="hw-bright-btn" data-b="0.5" onclick="setHardwareBrightness(0.5)">50%</button>
+            <button class="hw-bright-btn" data-b="0.75" onclick="setHardwareBrightness(0.75)">75%</button>
+            <button class="hw-bright-btn" data-b="1" onclick="setHardwareBrightness(1)">100%</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -4338,9 +4412,12 @@
       entry.resolve(String(foundUrl || '').trim().replace(/\/+$/, ''));
     };
 
-    function nativeDiscoverPcUrl() {
+    function nativeDiscoverPcUrl(fastOnly) {
       if (!IS_NATIVE_APK) return Promise.resolve('');
-      if (typeof window.PCMonitorNative.discoverPcUrlAsync === 'function') {
+      const hasAsync = fastOnly
+        ? (typeof window.PCMonitorNative.discoverPcUrlFastAsync === 'function')
+        : (typeof window.PCMonitorNative.discoverPcUrlAsync === 'function');
+      if (hasAsync) {
         return new Promise((resolve) => {
           const reqId = 'd_' + (_nativeDiscoverSeq++) + '_' + Date.now();
           const timer = setTimeout(() => {
@@ -4348,10 +4425,11 @@
               delete _nativeDiscoverPending[reqId];
               resolve('');
             }
-          }, 12000);
+          }, fastOnly ? 4500 : 12000);
           _nativeDiscoverPending[reqId] = { resolve, timer };
           try {
-            window.PCMonitorNative.discoverPcUrlAsync(reqId);
+            if (fastOnly) window.PCMonitorNative.discoverPcUrlFastAsync(reqId);
+            else window.PCMonitorNative.discoverPcUrlAsync(reqId);
           } catch (e) {
             clearTimeout(timer);
             delete _nativeDiscoverPending[reqId];
@@ -4359,7 +4437,7 @@
           }
         });
       }
-      if (typeof window.PCMonitorNative.discoverPcUrl === 'function') {
+      if (!fastOnly && typeof window.PCMonitorNative.discoverPcUrl === 'function') {
         return new Promise((resolve) => {
           setTimeout(() => {
             try { resolve(String(window.PCMonitorNative.discoverPcUrl() || '').trim().replace(/\/+$/, '')); }
@@ -4368,6 +4446,10 @@
         });
       }
       return Promise.resolve('');
+    }
+
+    function nativeDiscoverPcUrlFast() {
+      return nativeDiscoverPcUrl(true);
     }
 
     function syncSwgohIconSrc(forceReload) {
@@ -4496,6 +4578,10 @@
     let initialUiVersion = null;
     let appliedTheme = '';
     let currentPageIdx = 0;
+    let lastStatsData = null;
+    let lastFpsActive = false;
+    let appHidden = false;
+    document.body.dataset.page = '0';
 
     const THEME_SVG_PALETTES = {
       oled:    { fps: '#00e676', gpu: '#00e5ff', cpu: '#9d7bff' },
@@ -4584,11 +4670,22 @@
     let lastRemoteNavSteps = 0;
 
     function handlePageChange(idx) {
+      document.body.dataset.page = String(idx);
       if (idx === lastPageIdxEntered) return;
       const prev = lastPageIdxEntered;
       lastPageIdxEntered = idx;
+      if (lastStatsData) {
+        if (idx === 0 && typeof renderPage0Stats === 'function') renderPage0Stats(lastStatsData);
+        else if (idx === 1 && typeof renderPage1Stats === 'function') renderPage1Stats(lastStatsData);
+        else if (idx === 3 && typeof updatePipMediaUI === 'function') updatePipMediaUI(lastStatsData.media, lastStatsData.audio);
+      }
+      if (idx === 2 && typeof updateClock === 'function') {
+        updateClock();
+      }
       if (idx === 0 && typeof schedulePoll === 'function') {
         schedulePoll(true);
+      } else if (typeof schedulePoll === 'function') {
+        schedulePoll(false);
       }
       if (idx === 3 && typeof startPipMode === 'function') {
         startPipMode();
@@ -4606,12 +4703,14 @@
         cancelGoalReturn();
       }
       currentPageIdx = idx;
+      document.body.dataset.page = String(idx);
       handlePageChange(idx);
       pager.scrollTo({ left: idx * window.innerWidth, behavior: 'smooth' });
     }
     pager.addEventListener('scroll', () => {
       const idx = Math.round(pager.scrollLeft / Math.max(1, window.innerWidth));
       currentPageIdx = idx;
+      document.body.dataset.page = String(idx);
       if (!isGoalAutoScroll && goalReturnPage !== null && idx !== 2) {
         cancelGoalReturn();
       }
@@ -4628,6 +4727,8 @@
       if (savedPage === 1 || savedPage === 2) {
         sessionStorage.removeItem('pcmon_page');
         currentPageIdx = savedPage;
+        document.body.dataset.page = String(savedPage);
+        lastPageIdxEntered = savedPage;
         pager.style.scrollBehavior = 'auto';
         pager.scrollLeft = savedPage * window.innerWidth;
         requestAnimationFrame(() => { pager.style.scrollBehavior = 'smooth'; });
@@ -5151,15 +5252,17 @@
     updateFsHint();
 
     function setTemp(el, val, warmAt, hotAt) {
-      if (val !== null && val !== undefined) {
-        let cls = 'cold';
-        if (val >= hotAt) cls = 'hot';
-        else if (val >= warmAt) cls = 'warm';
-        el.innerHTML = `${val}<span class="deg-c">°C</span>`;
-        el.className = 'tm-temp-overlay ' + cls;
-      } else {
-        el.innerHTML = `--<span class="deg-c">°C</span>`;
-        el.className = 'tm-temp-overlay cold';
+      const nextVal = (val !== null && val !== undefined) ? String(val) : '--';
+      const cls = (val !== null && val !== undefined)
+        ? (val >= hotAt ? 'hot' : (val >= warmAt ? 'warm' : 'cold'))
+        : 'cold';
+      const nextClass = 'tm-temp-overlay ' + cls;
+      if (el.dataset.lastVal !== nextVal) {
+        el.dataset.lastVal = nextVal;
+        el.innerHTML = `${nextVal}<span class="deg-c">°C</span>`;
+      }
+      if (el.className !== nextClass) {
+        el.className = nextClass;
       }
     }
 
@@ -5206,6 +5309,231 @@
       };
     }
 
+    const _fmtNet = (mbps) => {
+      if (mbps >= 10) return `${mbps.toFixed(1)} Mb/s`;
+      if (mbps >= 1) return `${mbps.toFixed(2)} Mb/s`;
+      if (mbps >= 0.01) return `${Math.round(mbps * 1000)} Kb/s`;
+      return '0 Kb/s';
+    };
+
+    function renderNetRow(elId, arrow, mbps, maxMbps, isUp) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const pct = mbps > 0.01 ? Math.min(100, Math.max(6, Math.round((Math.log10(1 + mbps * 4) / Math.log10(1 + maxMbps * 4)) * 100))) : 0;
+      const txt = _fmtNet(mbps);
+      const key = txt + '|' + pct;
+      if (el.dataset.lastKey === key) return;
+      el.dataset.lastKey = key;
+      const idleCls = mbps < 0.01 ? ' idle' : '';
+      const upCls = isUp ? ' up' : '';
+      const barBg = isUp ? 'linear-gradient(90deg, #00e5ff, #38bdf8)' : 'linear-gradient(90deg, #00e676, #34d399)';
+      el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${arrow}</strong> RED</span><span class="net-val${upCls}${idleCls}">${txt}</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${pct}%; background:${barBg};"></div></div>`;
+    }
+
+    function renderDiskRow(elId, dk, label) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!dk) {
+        if (el.dataset.lastKey === 'empty') return;
+        el.dataset.lastKey = 'empty';
+        el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> --</span><span class="disk-used">--%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:0%;"></div></div>`;
+        return;
+      }
+      const free = Math.round(dk.freeGB || 0);
+      const usedPct = Math.max(0, Math.min(100, Math.round(dk.usedPct || 0)));
+      const key = free + '|' + usedPct;
+      if (el.dataset.lastKey === key) return;
+      el.dataset.lastKey = key;
+      const isCrit = usedPct >= 90 || free < 15;
+      const isWarn = !isCrit && (usedPct >= 75 || free < 30);
+      const lvlCls = isCrit ? ' crit' : (isWarn ? ' warn' : '');
+      const freeStyle = isCrit ? ' style="color:var(--red);"' : (isWarn ? ' style="color:var(--amber);"' : '');
+      const barBg = isCrit ? 'var(--red)' : (isWarn ? 'var(--amber)' : 'linear-gradient(90deg, #00e5ff, #38bdf8)');
+      el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> <span${freeStyle}>${free} GB lib.</span></span><span class="disk-used${lvlCls}">${usedPct}%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${usedPct}%; background:${barBg};"></div></div>`;
+    }
+
+    function renderPage0Stats(d) {
+      if (!d) return;
+      const fpsEl = document.getElementById('fpsVal');
+      const ftEl = document.getElementById('ftVal');
+      const badge = document.getElementById('fpsBadge');
+
+      if (d.fps !== null && d.fps > 0) {
+        drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
+        fpsEl.textContent = Math.round(d.fps);
+        const ftTxt = d.frametime !== null ? String(d.frametime) : '--';
+        if (ftEl.dataset.lastVal !== ftTxt) {
+          ftEl.dataset.lastVal = ftTxt;
+          ftEl.innerHTML = ftTxt + '<span>ms</span>';
+        }
+        badge.textContent = d.activeApp ? d.activeApp.toUpperCase() : 'ACTIVO';
+        badge.className = 'pill live';
+
+        const calc = computeRollingFpsStats(sessionFpsSamples);
+        const avgV = (d.fpsAvg !== null && d.fpsAvg > 0) ? Math.round(d.fpsAvg) : calc.avg;
+        const minV = (d.fpsMin !== null && d.fpsMin > 0) ? Math.round(d.fpsMin) : calc.min;
+        const maxV = (d.fpsMax !== null && d.fpsMax > 0) ? Math.round(d.fpsMax) : calc.max;
+        const p1V  = (d.fps1Low !== null && d.fps1Low > 0) ? Math.round(d.fps1Low) : calc.p1;
+        const p01V = (d.fps01Low !== null && d.fps01Low > 0) ? Math.round(d.fps01Low) : calc.p01;
+
+        document.getElementById('fpsAvg').textContent = avgV !== null ? avgV : '--';
+        document.getElementById('fpsMin').textContent = minV !== null ? minV : '--';
+        document.getElementById('fpsMax').textContent = maxV !== null ? maxV : '--';
+        document.getElementById('fps1Low').textContent = p1V !== null ? p1V : '--';
+        document.getElementById('fps01Low').textContent = p01V !== null ? p01V : '--';
+      } else {
+        if (noGameTicks > 12) {
+          drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
+        }
+        fpsEl.textContent = '--';
+        if (ftEl.dataset.lastVal !== '--') {
+          ftEl.dataset.lastVal = '--';
+          ftEl.innerHTML = '--<span>ms</span>';
+        }
+        document.getElementById('fpsAvg').textContent = '--';
+        document.getElementById('fpsMin').textContent = '--';
+        document.getElementById('fpsMax').textContent = '--';
+        document.getElementById('fps1Low').textContent = '--';
+        document.getElementById('fps01Low').textContent = '--';
+        badge.textContent = d.afterburner ? 'ESPERANDO JUEGO' : 'ABRÍ AFTERBURNER';
+        badge.className = 'pill off';
+      }
+
+      // GPU
+      document.getElementById('gpuName').textContent = (d.gpu.name || 'NVIDIA GPU').replace('NVIDIA GeForce ', '');
+      document.getElementById('gpuUsage').textContent = d.gpu.usage !== null ? `${d.gpu.usage}%` : '--%';
+      if (d.gpu.usage !== null) {
+        drawAreaChart('gpuLine', 'gpuArea', gpuHistory, 240, 100, 100);
+      }
+      setTemp(document.getElementById('gpuTemp'), d.gpu.temp, 70, 80);
+
+      if (d.gpu.vramUsedGB !== null && d.gpu.vramTotalGB !== null) {
+        const vPct = Math.min(100, Math.round((d.gpu.vramUsedGB / d.gpu.vramTotalGB) * 100));
+        document.getElementById('vramText').textContent = `${d.gpu.vramUsedGB} / ${d.gpu.vramTotalGB} GB`;
+        document.getElementById('vramPct').textContent = `${vPct}%`;
+        document.getElementById('vramBar').style.width = `${vPct}%`;
+      }
+      document.getElementById('gpuClock').textContent = d.gpu.clock !== null ? `${d.gpu.clock} MHz` : '--';
+      document.getElementById('gpuPower').textContent = d.gpu.power !== null ? `${d.gpu.power} W` : '--';
+      const gpuFanEl = document.getElementById('gpuFan');
+      if (gpuFanEl) {
+        if (d.gpu.fan !== null) {
+          gpuFanEl.textContent = d.gpu.fan === 0 ? 'FAN 0% (0dB)' : `FAN ${d.gpu.fan}%`;
+          gpuFanEl.classList.toggle('spinning', d.gpu.fan > 0);
+        } else {
+          gpuFanEl.textContent = 'FAN --';
+          gpuFanEl.classList.remove('spinning');
+        }
+      }
+      const totPwrEl = document.getElementById('totalPower');
+      if (totPwrEl) {
+        if (d.gpu.power !== null || d.cpu.power !== null) {
+          const totW = Math.round((d.gpu.power || 0) + (d.cpu.power || 0));
+          totPwrEl.textContent = `${totW} W`;
+        } else {
+          totPwrEl.textContent = '-- W';
+        }
+      }
+
+      // NETWORK SPEED (Download & Upload live)
+      const netObj = d.net || { downMbps: 0, upMbps: 0 };
+      renderNetRow('netDown', '↓', Number(netObj.downMbps) || 0, 100, false);
+      renderNetRow('netUp', '↑', Number(netObj.upMbps) || 0, 50, true);
+
+      // CPU
+      document.getElementById('cpuName').textContent = (d.cpu.name || 'CPU').replace(/\s+with Radeon.*/i, '').replace(/Processor/i, '').trim();
+      document.getElementById('cpuUsage').textContent = d.cpu.usage !== null ? `${d.cpu.usage}%` : '--%';
+      if (d.cpu.usage !== null) {
+        drawAreaChart('cpuLine', 'cpuArea', cpuHistory, 240, 100, 100);
+      }
+      setTemp(document.getElementById('cpuTemp'), d.cpu.temp, 75, 85);
+      document.getElementById('cpuClock').textContent = d.cpu.clock !== null ? `${d.cpu.clock} MHz` : '--';
+      document.getElementById('cpuPower').textContent = d.cpu.power !== null ? `${d.cpu.power} W` : '--';
+
+      // RAM
+      if (d.ram.usedGB !== null && d.ram.totalGB !== null) {
+        document.getElementById('ramText').textContent = `${d.ram.usedGB} / ${d.ram.totalGB} GB`;
+        document.getElementById('ramPct').textContent = `${d.ram.percent}%`;
+        document.getElementById('ramBar').style.width = `${d.ram.percent}%`;
+      }
+      const ramSpdEl = document.getElementById('ramSpeed');
+      if (d.ram.speedMHz !== null && d.ram.speedMHz > 0) {
+        ramSpdEl.textContent = `${d.ram.speedMHz} MHz`;
+        ramSpdEl.style.display = 'inline-block';
+      }
+
+      // DISKS (C: & E:)
+      if (Array.isArray(d.disks)) {
+        const mapDisk = {};
+        d.disks.forEach(dk => { mapDisk[dk.drive] = dk; });
+        renderDiskRow('diskC', mapDisk['C:'], 'C:');
+        renderDiskRow('diskE', mapDisk['E:'], 'E:');
+      }
+    }
+
+    function renderPage1Stats(d) {
+      if (!d) return;
+      if (d.apps) {
+        ['steam', 'discord', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
+          const el = document.getElementById('btn-' + k);
+          if (el) el.classList.toggle('is-open', !!d.apps[k]);
+        });
+      }
+      if (d.discord) {
+        const dm = document.getElementById('btn-dmute');
+        const dd = document.getElementById('btn-ddeaf');
+        if (dm) dm.classList.toggle('is-open', !!(d.discord.connected && (d.discord.muted || d.discord.deafened)));
+        if (dd) dd.classList.toggle('is-open', !!(d.discord.connected && d.discord.deafened));
+      }
+      if (d.audio) {
+        if (!volDragging) {
+          document.getElementById('volSlider').value = d.audio.volume;
+          document.getElementById('volVal').textContent = d.audio.volume + '%';
+          updateVolSliderFill(d.audio.volume);
+        }
+        updateVolMuteUI(d.audio.muted);
+        updateMicUI(d.audio.micMuted);
+      }
+      if (d.media) {
+        const m = d.media;
+        isPlayingState = !!m.playing;
+        updatePlayIcon(isPlayingState);
+
+        if (m.active && m.title) {
+          document.getElementById('trackTitle').textContent = m.title;
+          document.getElementById('trackArtist').textContent = m.artist || 'YouTube Music';
+          document.getElementById('mediaSource').textContent = m.source || 'YOUTUBE MUSIC';
+          document.getElementById('mediaPos').textContent = fmtTime(m.position);
+          document.getElementById('mediaDur').textContent = fmtTime(m.duration);
+          const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
+          document.getElementById('mediaBar').style.width = pct.toFixed(1) + '%';
+
+          if (m.coverVersion !== lastCoverVersion) {
+            lastCoverVersion = m.coverVersion;
+            const img = document.getElementById('coverImg');
+            const fb = document.getElementById('coverFallback');
+            if (m.hasCover) {
+              img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
+              img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
+              img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
+            } else {
+              img.style.display = 'none';
+              fb.style.display = 'block';
+            }
+          }
+        } else {
+          document.getElementById('trackTitle').textContent = 'Sin reproducción';
+          document.getElementById('trackArtist').textContent = 'Abrí YouTube Music en tu PC';
+          document.getElementById('mediaSource').textContent = 'YOUTUBE MUSIC';
+          document.getElementById('mediaPos').textContent = '0:00';
+          document.getElementById('mediaDur').textContent = '0:00';
+          document.getElementById('mediaBar').style.width = '0%';
+          document.getElementById('coverImg').style.display = 'none';
+          document.getElementById('coverFallback').style.display = 'block';
+        }
+      }
+    }
+
     async function poll() {
       if (inFlight) return;
       inFlight = true;
@@ -5216,7 +5544,8 @@
         let fetchOpts = { cache: 'no-store' };
         if (IS_NATIVE_APK && typeof AbortController !== 'undefined') {
           const ac = new AbortController();
-          statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, 2500);
+          const abortMs = pcOfflineMode ? 1200 : 2500;
+          statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
           fetchOpts.signal = ac.signal;
         }
         const res = await fetch(statsUrl, fetchOpts);
@@ -5228,6 +5557,8 @@
         pcConsecutiveFailures = 0;
         pcSuccessOnce = true;
         pcOfflineMode = false;
+        lastStatsData = d;
+        lastFpsActive = (d.fps !== null && d.fps > 0);
 
         // Live theme sync from PCMonitor desktop window
         if (d.theme) applyTheme(d.theme);
@@ -5254,12 +5585,8 @@
           if (typeof pollWidgets === 'function') pollWidgets();
         }
 
-        // FPS
-        const fpsEl = document.getElementById('fpsVal');
-        const ftEl = document.getElementById('ftVal');
-        const badge = document.getElementById('fpsBadge');
-
-        if (d.fps !== null && d.fps > 0) {
+        // Track rolling telemetry histories even while on another screen
+        if (lastFpsActive) {
           noGameTicks = 0;
           const appKey = d.activeApp || 'GAME';
           if (appKey !== sessionApp) {
@@ -5269,222 +5596,34 @@
           }
           sessionFpsSamples.push(d.fps);
           if (sessionFpsSamples.length > 480) sessionFpsSamples.shift();
-
           fpsHistory.push(d.fps);
           if (fpsHistory.length > MAX_PTS) fpsHistory.shift();
-          drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
-
-          fpsEl.textContent = Math.round(d.fps);
-          ftEl.innerHTML = (d.frametime !== null ? d.frametime : '--') + '<span>ms</span>';
-          badge.textContent = d.activeApp ? d.activeApp.toUpperCase() : 'ACTIVO';
-          badge.className = 'pill live';
-
-          const calc = computeRollingFpsStats(sessionFpsSamples);
-          const avgV = (d.fpsAvg !== null && d.fpsAvg > 0) ? Math.round(d.fpsAvg) : calc.avg;
-          const minV = (d.fpsMin !== null && d.fpsMin > 0) ? Math.round(d.fpsMin) : calc.min;
-          const maxV = (d.fpsMax !== null && d.fpsMax > 0) ? Math.round(d.fpsMax) : calc.max;
-          const p1V  = (d.fps1Low !== null && d.fps1Low > 0) ? Math.round(d.fps1Low) : calc.p1;
-          const p01V = (d.fps01Low !== null && d.fps01Low > 0) ? Math.round(d.fps01Low) : calc.p01;
-
-          document.getElementById('fpsAvg').textContent = avgV !== null ? avgV : '--';
-          document.getElementById('fpsMin').textContent = minV !== null ? minV : '--';
-          document.getElementById('fpsMax').textContent = maxV !== null ? maxV : '--';
-          document.getElementById('fps1Low').textContent = p1V !== null ? p1V : '--';
-          document.getElementById('fps01Low').textContent = p01V !== null ? p01V : '--';
         } else {
           noGameTicks++;
           if (noGameTicks > 12) {
             sessionApp = '';
             sessionFpsSamples = [];
             fpsHistory.length = 0;
-            drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
           }
-          fpsEl.textContent = '--';
-          ftEl.innerHTML = '--<span>ms</span>';
-          document.getElementById('fpsAvg').textContent = '--';
-          document.getElementById('fpsMin').textContent = '--';
-          document.getElementById('fpsMax').textContent = '--';
-          document.getElementById('fps1Low').textContent = '--';
-          document.getElementById('fps01Low').textContent = '--';
-          badge.textContent = d.afterburner ? 'ESPERANDO JUEGO' : 'ABRÍ AFTERBURNER';
-          badge.className = 'pill off';
         }
-
-        // GPU
-        document.getElementById('gpuName').textContent = (d.gpu.name || 'NVIDIA GPU').replace('NVIDIA GeForce ', '');
-        document.getElementById('gpuUsage').textContent = d.gpu.usage !== null ? `${d.gpu.usage}%` : '--%';
-        if (d.gpu.usage !== null) {
+        if (d.gpu && d.gpu.usage !== null) {
           gpuHistory.push(d.gpu.usage);
           if (gpuHistory.length > MAX_PTS) gpuHistory.shift();
-          drawAreaChart('gpuLine', 'gpuArea', gpuHistory, 240, 100, 100);
         }
-        setTemp(document.getElementById('gpuTemp'), d.gpu.temp, 70, 80);
-
-        if (d.gpu.vramUsedGB !== null && d.gpu.vramTotalGB !== null) {
-          const vPct = Math.min(100, Math.round((d.gpu.vramUsedGB / d.gpu.vramTotalGB) * 100));
-          document.getElementById('vramText').textContent = `${d.gpu.vramUsedGB} / ${d.gpu.vramTotalGB} GB`;
-          document.getElementById('vramPct').textContent = `${vPct}%`;
-          document.getElementById('vramBar').style.width = `${vPct}%`;
-        }
-        document.getElementById('gpuClock').textContent = d.gpu.clock !== null ? `${d.gpu.clock} MHz` : '--';
-        document.getElementById('gpuPower').textContent = d.gpu.power !== null ? `${d.gpu.power} W` : '--';
-        const gpuFanEl = document.getElementById('gpuFan');
-        if (gpuFanEl) {
-          if (d.gpu.fan !== null) {
-            gpuFanEl.textContent = d.gpu.fan === 0 ? 'FAN 0% (0dB)' : `FAN ${d.gpu.fan}%`;
-            gpuFanEl.classList.toggle('spinning', d.gpu.fan > 0);
-          } else {
-            gpuFanEl.textContent = 'FAN --';
-            gpuFanEl.classList.remove('spinning');
-          }
-        }
-        const totPwrEl = document.getElementById('totalPower');
-        if (totPwrEl) {
-          if (d.gpu.power !== null || d.cpu.power !== null) {
-            const totW = Math.round((d.gpu.power || 0) + (d.cpu.power || 0));
-            totPwrEl.textContent = `${totW} W`;
-          } else {
-            totPwrEl.textContent = '-- W';
-          }
-        }
-
-        // NETWORK SPEED (Download & Upload live)
-        const fmtNet = (mbps) => {
-          if (mbps >= 10) return `${mbps.toFixed(1)} Mb/s`;
-          if (mbps >= 1) return `${mbps.toFixed(2)} Mb/s`;
-          if (mbps >= 0.01) return `${Math.round(mbps * 1000)} Kb/s`;
-          return '0 Kb/s';
-        };
-        const renderNet = (elId, arrow, mbps, maxMbps, isUp) => {
-          const el = document.getElementById(elId);
-          if (!el) return;
-          const pct = mbps > 0.01 ? Math.min(100, Math.max(6, Math.round((Math.log10(1 + mbps * 4) / Math.log10(1 + maxMbps * 4)) * 100))) : 0;
-          const idleCls = mbps < 0.01 ? ' idle' : '';
-          const upCls = isUp ? ' up' : '';
-          const barBg = isUp ? 'linear-gradient(90deg, #00e5ff, #38bdf8)' : 'linear-gradient(90deg, #00e676, #34d399)';
-          el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${arrow}</strong> RED</span><span class="net-val${upCls}${idleCls}">${fmtNet(mbps)}</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${pct}%; background:${barBg};"></div></div>`;
-        };
-        const netObj = d.net || { downMbps: 0, upMbps: 0 };
-        renderNet('netDown', '↓', Number(netObj.downMbps) || 0, 100, false);
-        renderNet('netUp', '↑', Number(netObj.upMbps) || 0, 50, true);
-
-        // CPU
-        document.getElementById('cpuName').textContent = (d.cpu.name || 'CPU').replace(/\s+with Radeon.*/i, '').replace(/Processor/i, '').trim();
-        document.getElementById('cpuUsage').textContent = d.cpu.usage !== null ? `${d.cpu.usage}%` : '--%';
-        if (d.cpu.usage !== null) {
+        if (d.cpu && d.cpu.usage !== null) {
           cpuHistory.push(d.cpu.usage);
           if (cpuHistory.length > MAX_PTS) cpuHistory.shift();
-          drawAreaChart('cpuLine', 'cpuArea', cpuHistory, 240, 100, 100);
-        }
-        setTemp(document.getElementById('cpuTemp'), d.cpu.temp, 75, 85);
-        document.getElementById('cpuClock').textContent = d.cpu.clock !== null ? `${d.cpu.clock} MHz` : '--';
-        document.getElementById('cpuPower').textContent = d.cpu.power !== null ? `${d.cpu.power} W` : '--';
-
-        // RAM
-        if (d.ram.usedGB !== null && d.ram.totalGB !== null) {
-          document.getElementById('ramText').textContent = `${d.ram.usedGB} / ${d.ram.totalGB} GB`;
-          document.getElementById('ramPct').textContent = `${d.ram.percent}%`;
-          document.getElementById('ramBar').style.width = `${d.ram.percent}%`;
-        }
-        const ramSpdEl = document.getElementById('ramSpeed');
-        if (d.ram.speedMHz !== null && d.ram.speedMHz > 0) {
-          ramSpdEl.textContent = `${d.ram.speedMHz} MHz`;
-          ramSpdEl.style.display = 'inline-block';
         }
 
-        // DISKS (C: & E: free space + used percentage bar)
-        if (Array.isArray(d.disks)) {
-          const mapDisk = {};
-          d.disks.forEach(dk => { mapDisk[dk.drive] = dk; });
-          const renderDisk = (elId, dk, label) => {
-            const el = document.getElementById(elId);
-            if (!el) return;
-            if (!dk) {
-              el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> --</span><span class="disk-used">--%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:0%;"></div></div>`;
-              return;
-            }
-            const free = Math.round(dk.freeGB || 0);
-            const usedPct = Math.max(0, Math.min(100, Math.round(dk.usedPct || 0)));
-            const isCrit = usedPct >= 90 || free < 15;
-            const isWarn = !isCrit && (usedPct >= 75 || free < 30);
-            const lvlCls = isCrit ? ' crit' : (isWarn ? ' warn' : '');
-            const freeStyle = isCrit ? ' style="color:var(--red);"' : (isWarn ? ' style="color:var(--amber);"' : '');
-            const barBg = isCrit ? 'var(--red)' : (isWarn ? 'var(--amber)' : 'linear-gradient(90deg, #00e5ff, #38bdf8)');
-            el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> <span${freeStyle}>${free} GB lib.</span></span><span class="disk-used${lvlCls}">${usedPct}%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${usedPct}%; background:${barBg};"></div></div>`;
-          };
-          renderDisk('diskC', mapDisk['C:'], 'C:');
-          renderDisk('diskE', mapDisk['E:'], 'E:');
-        }
-
-        // APPS (Illuminated active state)
-        if (d.apps) {
-          ['steam', 'discord', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
-            const el = document.getElementById('btn-' + k);
-            if (el) el.classList.toggle('is-open', !!d.apps[k]);
-          });
-        }
-
-        // DISCORD RPC VOICE STATE (Real mute & deafen sync)
-        if (d.discord) {
-          const dm = document.getElementById('btn-dmute');
-          const dd = document.getElementById('btn-ddeaf');
-          if (dm) dm.classList.toggle('is-open', !!(d.discord.connected && (d.discord.muted || d.discord.deafened)));
-          if (dd) dd.classList.toggle('is-open', !!(d.discord.connected && d.discord.deafened));
-        }
-
-        // AUDIO (Volume & Mic)
-        if (d.audio) {
-          if (!volDragging) {
-            document.getElementById('volSlider').value = d.audio.volume;
-            document.getElementById('volVal').textContent = d.audio.volume + '%';
-            updateVolSliderFill(d.audio.volume);
-          }
-          updateVolMuteUI(d.audio.muted);
-          updateMicUI(d.audio.micMuted);
-        }
-
-        // MEDIA (YouTube Music / SMTC)
-        if (d.media) {
-          const m = d.media;
-          isPlayingState = !!m.playing;
-          updatePlayIcon(isPlayingState);
-
-          if (m.active && m.title) {
-            document.getElementById('trackTitle').textContent = m.title;
-            document.getElementById('trackArtist').textContent = m.artist || 'YouTube Music';
-            document.getElementById('mediaSource').textContent = m.source || 'YOUTUBE MUSIC';
-            document.getElementById('mediaPos').textContent = fmtTime(m.position);
-            document.getElementById('mediaDur').textContent = fmtTime(m.duration);
-            const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
-            document.getElementById('mediaBar').style.width = pct.toFixed(1) + '%';
-
-            if (m.coverVersion !== lastCoverVersion) {
-              lastCoverVersion = m.coverVersion;
-              const img = document.getElementById('coverImg');
-              const fb = document.getElementById('coverFallback');
-              if (m.hasCover) {
-                img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
-                img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
-                img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
-              } else {
-                img.style.display = 'none';
-                fb.style.display = 'block';
-              }
-            }
-          } else {
-            document.getElementById('trackTitle').textContent = 'Sin reproducción';
-            document.getElementById('trackArtist').textContent = 'Abrí YouTube Music en tu PC';
-            document.getElementById('mediaSource').textContent = 'YOUTUBE MUSIC';
-            document.getElementById('mediaPos').textContent = '0:00';
-            document.getElementById('mediaDur').textContent = '0:00';
-            document.getElementById('mediaBar').style.width = '0%';
-            document.getElementById('coverImg').style.display = 'none';
-            document.getElementById('coverFallback').style.display = 'block';
-          }
-        }
-        if (typeof updatePipMediaUI === 'function') {
+        // Only mutate DOM of the visible page
+        if (currentPageIdx === 0) {
+          renderPage0Stats(d);
+        } else if (currentPageIdx === 1) {
+          renderPage1Stats(d);
+        } else if (currentPageIdx === 3 && typeof updatePipMediaUI === 'function') {
           updatePipMediaUI(d.media, d.audio);
         }
+
         if (typeof syncPipAvailability === 'function') {
           syncPipAvailability(!!d.pipActive);
         }
@@ -5526,9 +5665,18 @@
             if (enteringOffline && !lastWidgetsData && typeof pollWidgets === 'function') {
               pollWidgets();
             }
-            if ((noUrl || pcConsecutiveFailures % 5 === 2) && (Date.now() - lastDiscoverAttemptTs > 45000)) {
+            if (noUrl && (Date.now() - lastDiscoverAttemptTs > 30000)) {
               lastDiscoverAttemptTs = Date.now();
-              nativeDiscoverPcUrl().then(found => {
+              nativeDiscoverPcUrl(false).then(found => {
+                if (found) {
+                  pcConsecutiveFailures = 0;
+                  syncSwgohIconSrc(true);
+                  if (typeof schedulePoll === 'function') schedulePoll(true);
+                }
+              }).catch(() => {});
+            } else if (!noUrl && !appHidden && (Date.now() - lastDiscoverAttemptTs > 180000)) {
+              lastDiscoverAttemptTs = Date.now();
+              nativeDiscoverPcUrlFast().then(found => {
                 if (found) {
                   pcConsecutiveFailures = 0;
                   syncSwgohIconSrc(true);
@@ -5625,17 +5773,28 @@
         : `<span>${DAYS_ES[dt.getDay()]} ${dt.getDate()} · ${hh}:${mm}</span>`;
     }
 
+    let lastClockHM = '';
+    let lastClockDate = '';
     function updateClock() {
+      if (appHidden || document.hidden || currentPageIdx !== 2) return;
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       const ss = String(now.getSeconds()).padStart(2, '0');
-      const hmEl = document.getElementById('clockHM');
-      if (hmEl) hmEl.textContent = hh + ':' + mm;
+      const hmStr = hh + ':' + mm;
+      if (hmStr !== lastClockHM) {
+        lastClockHM = hmStr;
+        const hmEl = document.getElementById('clockHM');
+        if (hmEl) hmEl.textContent = hmStr;
+      }
       const secEl = document.getElementById('clockSec');
       if (secEl) secEl.textContent = ':' + ss;
-      const dEl = document.getElementById('clockDate');
-      if (dEl) dEl.textContent = `${DAYS_ES[now.getDay()]} ${now.getDate()} ${MONTHS_ES[now.getMonth()]}`;
+      const dateStr = `${DAYS_ES[now.getDay()]} ${now.getDate()} ${MONTHS_ES[now.getMonth()]}`;
+      if (dateStr !== lastClockDate) {
+        lastClockDate = dateStr;
+        const dEl = document.getElementById('clockDate');
+        if (dEl) dEl.textContent = dateStr;
+      }
     }
     updateClock();
     setInterval(updateClock, 1000);
@@ -6220,8 +6379,8 @@
       if (autoRotateTimer) { clearInterval(autoRotateTimer); autoRotateTimer = null; }
       if (autoRotateOn) {
         autoRotateTimer = setInterval(() => {
-          // Never auto-rotate away while user is browsing TORNEOS
-          if (activeFutbolTab === 'torneos') return;
+          // Skip while hidden or off Screen 3 or while user is browsing TORNEOS
+          if (appHidden || document.hidden || currentPageIdx !== 2 || activeFutbolTab === 'torneos') return;
           const pool = getAutoRotationPool(lastWidgetsData);
           if (pool.length === 1) {
             if (activeFutbolTab !== pool[0]) selectFutbolTab(pool[0], false);
@@ -8667,6 +8826,7 @@
     }
 
     async function pollWidgets() {
+      if (appHidden || document.hidden) return;
       let hasLive = false;
       let usedStandalone = false;
       try {
@@ -8695,7 +8855,11 @@
         }
       } catch (e) {}
       clearTimeout(widgetsPollTimer);
-      const nextMs = usedStandalone ? (hasLive ? 8000 : 45000) : (hasLive ? 4000 : 30000);
+      if (appHidden || document.hidden) return;
+      const isEco = (typeof ecoModeOn !== 'undefined' && ecoModeOn);
+      const nextMs = usedStandalone
+        ? (hasLive ? (isEco ? 14000 : 10000) : (isEco ? 75000 : 60000))
+        : (hasLive ? (currentPageIdx === 2 ? 5000 : 7000) : (isEco ? 45000 : 35000));
       widgetsPollTimer = setTimeout(pollWidgets, nextMs);
     }
 
@@ -8706,8 +8870,8 @@
     let pipQuality = (function () {
       try {
         const q = localStorage.getItem(PIP_QUAL_KEY);
-        return (q === 'eco' || q === 'normal' || q === 'hd') ? q : 'hd';
-      } catch (e) { return 'hd'; }
+        return (q === 'eco' || q === 'normal' || q === 'hd') ? q : 'normal';
+      } catch (e) { return 'normal'; }
     })();
     let pipAvailable = false;
     let pipDismissedByUser = false;
@@ -8787,10 +8951,12 @@
       if (pct) pct.textContent = `${v}%`;
     }
 
+    let lastPipPlaying = null;
     function updatePipMediaUI(media, audio) {
       const pBtn = document.getElementById('pipPlayBtn');
-      if (pBtn && media) {
-        pBtn.innerHTML = media.playing
+      if (pBtn && media && !!media.playing !== lastPipPlaying) {
+        lastPipPlaying = !!media.playing;
+        pBtn.innerHTML = lastPipPlaying
           ? '<svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>'
           : '<svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
       }
@@ -8917,7 +9083,7 @@
       showPipHud(true);
       pollPipStatus();
       clearInterval(pipPollTimer);
-      pipPollTimer = setInterval(pollPipStatus, 1800);
+      pipPollTimer = setInterval(pollPipStatus, 3500);
     }
 
     function stopPipMode(restoreWindow) {
@@ -9059,31 +9225,72 @@
           if (pipActiveMode) disconnectPipStream('Reconectando PiP...');
         });
       }
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          if (pipActiveMode) stopPipMode(true);
-        } else {
-          if (currentPageIdx === 3) startPipMode();
-          if (typeof schedulePoll === 'function') schedulePoll(true);
-        }
-      });
       if (currentPageIdx === 3) {
         handlePageChange(3);
       }
       syncPipButtonsUI();
     })();
 
-    // ==================== OLED PIXEL SHIFT & NIGHT DIMMER ====================
+    // ==================== POWER, BACKLIGHT BRIGHTNESS, ECO & PIXEL SHIFT ====================
     const OLED_DIM_KEY = 'pcmonitor_oled_dim';
+    const ECO_MODE_KEY = 'pcmonitor_eco_mode';
+    const HW_BRIGHT_KEY = 'pcmonitor_hw_brightness';
+
     let oledDimOn = (function () {
       try { return localStorage.getItem(OLED_DIM_KEY) === '1'; } catch (e) { return false; }
     })();
+    let ecoModeOn = (function () {
+      try { return localStorage.getItem(ECO_MODE_KEY) === '1'; } catch (e) { return false; }
+    })();
+    let userBrightnessPref = (function () {
+      try {
+        const raw = parseFloat(localStorage.getItem(HW_BRIGHT_KEY));
+        return (!isNaN(raw) && ((raw >= 0.03 && raw <= 1) || raw < 0)) ? raw : -1;
+      } catch (e) { return -1; }
+    })();
+
+    function applyNativeBrightness(val) {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.setScreenBrightness === 'function') {
+        try { window.PCMonitorNative.setScreenBrightness(val); } catch (e) {}
+      }
+    }
+
+    function syncHwBrightnessUI() {
+      const row = document.getElementById('hwBrightRow');
+      if (row) row.style.display = IS_NATIVE_APK ? 'flex' : 'none';
+      document.querySelectorAll('.hw-bright-btn').forEach(b => {
+        const bv = parseFloat(b.getAttribute('data-b'));
+        const isMatch = (userBrightnessPref < 0 && bv < 0) || (userBrightnessPref >= 0 && Math.abs(bv - userBrightnessPref) < 0.02);
+        b.classList.toggle('active', !oledDimOn && isMatch);
+      });
+    }
+
+    function setHardwareBrightness(val) {
+      userBrightnessPref = val < 0 ? -1 : Math.max(0.03, Math.min(1, Number(val) || 1));
+      try { localStorage.setItem(HW_BRIGHT_KEY, String(userBrightnessPref)); } catch (e) {}
+      if (oledDimOn) {
+        oledDimOn = false;
+        try { localStorage.setItem(OLED_DIM_KEY, '0'); } catch (e) {}
+        applyOledDimUI();
+      } else {
+        applyNativeBrightness(userBrightnessPref);
+        syncHwBrightnessUI();
+      }
+      showToast(userBrightnessPref < 0 ? 'Brillo: Automático' : `Brillo: ${Math.round(userBrightnessPref * 100)}%`);
+    }
 
     function applyOledDimUI() {
       const ov = document.getElementById('oledDimOverlay');
       const btn = document.getElementById('oledDimBtn');
-      if (ov) ov.classList.toggle('on', oledDimOn);
+      if (ov) {
+        ov.style.background = IS_NATIVE_APK ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.48)';
+        ov.classList.toggle('on', oledDimOn);
+      }
       if (btn) btn.textContent = oledDimOn ? '🌙 Atenuado Nocturno: ON' : '🌙 Atenuado Nocturno: OFF';
+      if (IS_NATIVE_APK) {
+        applyNativeBrightness(oledDimOn ? 0.06 : userBrightnessPref);
+      }
+      syncHwBrightnessUI();
     }
 
     function toggleOledDim() {
@@ -9092,11 +9299,31 @@
       applyOledDimUI();
       showToast(oledDimOn ? 'Atenuado nocturno activado' : 'Brillo normal');
     }
+
+    function applyEcoModeUI() {
+      document.body.classList.toggle('eco-mode', ecoModeOn);
+      const btn = document.getElementById('ecoModeBtn');
+      if (btn) {
+        btn.classList.toggle('on', ecoModeOn);
+        btn.textContent = ecoModeOn ? '⚡ Modo Ahorro (Eco): ON' : '⚡ Modo Ahorro (Eco): OFF';
+      }
+    }
+
+    function toggleEcoMode() {
+      ecoModeOn = !ecoModeOn;
+      try { localStorage.setItem(ECO_MODE_KEY, ecoModeOn ? '1' : '0'); } catch (e) {}
+      applyEcoModeUI();
+      if (typeof schedulePoll === 'function') schedulePoll(false);
+      showToast(ecoModeOn ? 'Modo Ahorro activado' : 'Modo Ahorro desactivado');
+    }
+
     applyOledDimUI();
+    applyEcoModeUI();
 
     const OLED_SHIFT_PTS = [[0, 0], [1, 0], [2, 1], [1, 2], [0, 1], [-1, 1], [-2, 0], [-1, -1]];
     let oledShiftIdx = 0;
     setInterval(() => {
+      if (appHidden || document.hidden) return;
       const pg = document.getElementById('pager');
       if (!pg) return;
       if (currentPageIdx === 3) {
@@ -9108,27 +9335,63 @@
       pg.style.transform = `translate(${pt[0]}px, ${pt[1]}px)`;
     }, 240000);
 
-    // ==================== ADAPTIVE STATS POLLING ====================
+    // ==================== ADAPTIVE STATS POLLING & VISIBILITY ====================
     let pollTimerId = null;
     function getPollIntervalMs() {
-      if (IS_NATIVE_APK && pcOfflineMode) return 6000;
-      if (document.hidden) return 2000;
-      if (currentPageIdx === 0) return 250;
-      if (currentPageIdx === 1) return 650;
-      return 1000;
+      if (appHidden || document.hidden) return null;
+      if (IS_NATIVE_APK && pcOfflineMode) {
+        if (pcConsecutiveFailures <= 3) return 8000;
+        if (pcConsecutiveFailures <= 6) return 15000;
+        if (pcConsecutiveFailures <= 10) return 22000;
+        return 30000;
+      }
+      if (currentPageIdx === 0) return ecoModeOn ? 900 : (lastFpsActive ? 500 : 750);
+      if (currentPageIdx === 1) return ecoModeOn ? 1400 : 1000;
+      if (currentPageIdx === 2) return ecoModeOn ? 2500 : 2000;
+      return ecoModeOn ? 2000 : 1500;
     }
 
     function schedulePoll(immediate) {
       clearTimeout(pollTimerId);
+      const nextMs = getPollIntervalMs();
+      if (nextMs === null) return;
       if (immediate) {
         poll().finally(() => {
           clearTimeout(pollTimerId);
-          pollTimerId = setTimeout(() => schedulePoll(true), getPollIntervalMs());
+          const ms = getPollIntervalMs();
+          if (ms !== null) {
+            pollTimerId = setTimeout(() => schedulePoll(true), ms);
+          }
         });
       } else {
-        pollTimerId = setTimeout(() => schedulePoll(true), getPollIntervalMs());
+        pollTimerId = setTimeout(() => schedulePoll(true), nextMs);
       }
     }
+
+    function setAppVisibility(hidden) {
+      appHidden = !!hidden;
+      document.body.classList.toggle('app-hidden', appHidden);
+      if (appHidden) {
+        clearTimeout(pollTimerId);
+        pollTimerId = null;
+        clearTimeout(widgetsPollTimer);
+        widgetsPollTimer = null;
+        if (pipActiveMode) stopPipMode(true);
+      } else {
+        if (currentPageIdx === 2 && typeof updateClock === 'function') updateClock();
+        if (currentPageIdx === 3) startPipMode();
+        schedulePoll(true);
+        if (typeof pollWidgets === 'function') pollWidgets();
+      }
+    }
+
+    window.__onAppVisibility = function (visible) {
+      setAppVisibility(!visible);
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      setAppVisibility(document.hidden);
+    });
 
     schedulePoll(true);
   </script>

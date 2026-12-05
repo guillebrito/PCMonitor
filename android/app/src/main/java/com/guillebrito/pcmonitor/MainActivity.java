@@ -87,6 +87,7 @@ public class MainActivity extends AppCompatActivity {
                 .build();
 
         bridge = new PCMonitorBridge(this, webView);
+        bridge.applySavedBrightness();
         webView.addJavascriptInterface(bridge, "PCMonitorNative");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -216,8 +217,15 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         applyImmersiveFullscreen();
+        if (bridge != null) {
+            bridge.applySavedBrightness();
+        }
         if (webView != null) {
+            webView.resumeTimers();
             webView.onResume();
+        }
+        if (bridge != null) {
+            bridge.notifyVisibility(true);
         }
         if (!batteryReceiverRegistered) {
             Intent sticky = registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -230,6 +238,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (bridge != null) {
+            bridge.notifyVisibility(false);
+        }
         if (batteryReceiverRegistered) {
             try {
                 unregisterReceiver(batteryReceiver);
@@ -239,6 +250,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (webView != null) {
             webView.onPause();
+            webView.pauseTimers();
         }
         super.onPause();
     }
