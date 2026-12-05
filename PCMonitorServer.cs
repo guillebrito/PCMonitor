@@ -2700,7 +2700,7 @@ namespace PCMonitor
                 LeagueCacheEntry existing;
                 if (SummaryCache.TryGetValue(eventId, out existing))
                 {
-                    if ((DateTime.UtcNow - existing.FetchedUtc).TotalSeconds < 90 && !string.IsNullOrEmpty(existing.Json))
+                    if ((DateTime.UtcNow - existing.FetchedUtc).TotalSeconds < 45 && !string.IsNullOrEmpty(existing.Json))
                     {
                         return existing.Json;
                     }

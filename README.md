@@ -22,7 +22,7 @@ Todo corre en la PC desde un único servidor C# liviano (`PCMonitor.exe`, compil
    - Reloj OLED con **Pixel Shift** anti-burn-in.
    - **Clima actual y extendido** (Open-Meteo): personaje animado según el clima, resumen de próximas 12 horas y ventana detallada de 7 días.
    - **Fútbol en vivo** con refresco rápido (~5 s en vivo): pestañas `ARG`, `LOS MÁS GRANDES` (Boca + San Martín de Tucumán), `SELECCIONES`, `EUROPA`, `OTROS` y rotación automática (`AUTO`).
-   - Tarjetas con etiqueta **`HOY`** resaltada, modal cronológico con goles/tarjetas/cambios, **festejos de gol**, animación de **Campeón** (con motivos especiales para **Boca Juniors**, **Argentina** y **San Martín de Tucumán**), y centro de **Torneos** (Posiciones, Tabla Anual, Goleadores, Asistencias y Llaves con las copas oficiales en `trophies/`).
+   - Tarjetas con etiqueta **`HOY`** resaltada, vista detallada de partido bajo demanda (marcador y reloj ampliados, toggle de **Sustituciones**, **Estadísticas** y **Alineaciones**), **festejos de gol**, animación de **Campeón** (con motivos especiales para **Boca Juniors**, **Argentina** y **San Martín de Tucumán**), y centro de **Torneos** (Posiciones, Tabla Anual, Goleadores, Asistencias y Llaves con las copas oficiales en `trophies/`).
 4. **Pantalla 4 — Vista Cine PiP**
    - Transmisión MJPEG en vivo de la ventana **Picture-in-Picture** de Chrome hacia el celular, con cambio automático al detectarla y controles táctiles estilo YouTube (pausa/play, `±10 s`, scrubber, volumen).
 
