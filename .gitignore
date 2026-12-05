@@ -1,0 +1,9 @@
+# Credenciales y tokens privados (nunca subir)
+discord.json
+
+# Backups locales y estado temporal
+_backup/
+theme.txt
+
+# Binario compilado localmente (se compila desde PCMonitorServer.cs)
+PCMonitor.exe
