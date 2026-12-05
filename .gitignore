@@ -7,3 +7,10 @@ theme.txt
 
 # Binario compilado localmente (se compila desde PCMonitorServer.cs)
 PCMonitor.exe
+
+# Android Gradle / builds / APKs locales
+android/.gradle/
+android/app/build/
+android/local.properties
+*.apk
+

@@ -1752,6 +1752,7 @@ namespace PCMonitor
                 "Content-Length: " + body.Length + "\r\n" +
                 "Cache-Control: no-cache, no-store, must-revalidate\r\n" +
                 "Access-Control-Allow-Origin: *\r\n" +
+                "Cross-Origin-Resource-Policy: cross-origin\r\n" +
                 "Connection: close\r\n\r\n";
             byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
             stream.Write(headerBytes, 0, headerBytes.Length);
@@ -2968,6 +2969,8 @@ namespace PCMonitor
                     "Content-Type: multipart/x-mixed-replace; boundary=pcmframe\r\n" +
                     "Cache-Control: no-store, no-cache, must-revalidate\r\n" +
                     "Pragma: no-cache\r\n" +
+                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Cross-Origin-Resource-Policy: cross-origin\r\n" +
                     "Connection: close\r\n\r\n");
                 stream.Write(hdr, 0, hdr.Length);
                 stream.Flush();
