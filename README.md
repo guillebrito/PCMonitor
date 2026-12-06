@@ -10,7 +10,7 @@ Funciona mediante la **App Android (APK)** o desde Chrome (**PWA**), conectado a
 
 1. **Hardware y FPS:** CPU, GPU NVIDIA, VRAM, RAM, discos, red y FPS/Frametime en vivo (con MSI Afterburner + RTSS).
 2. **Control de la PC:** accesos rápidos (Steam, Discord, SWGoH, Stremio, YouTube Music, Tareas), mezclador por app, salida de audio, reproductor multimedia y controles de energía, brillo de pantalla y Modo Ahorro.
-3. **Reloj, Clima y Fútbol en vivo:** pronóstico actual/extendido y partidos en tiempo real con detalle por encuentro (eventos, cambios, estadísticas y alineaciones bajo demanda), alertas de gol/campeón y centro de Torneos.
+3. **Reloj, Clima y Fútbol en vivo:** pronóstico actual/extendido y partidos en tiempo real con detalle por encuentro (eventos, cambios, estadísticas y alineaciones bajo demanda), alertas de gol/campeón, notificaciones especiales por partido (goles, tarjetas y resumen final) y centro de Torneos.
 4. **Vista Cine PiP:** transmite al celular la ventana Picture-in-Picture de Chrome con controles táctiles de reproducción y volumen.
 - **Alertas de batería del celular:** indicador siempre visible con avisos a los `90%`, `50%`, `20%` y `10%` (vibración en los niveles críticos).
 

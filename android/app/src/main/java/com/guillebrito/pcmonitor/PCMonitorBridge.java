@@ -67,6 +67,17 @@ public class PCMonitorBridge {
     private static final long[] PATTERN_CHAMPION = new long[]{0, 120, 60, 120, 60, 260, 80, 320};
     private static final long[] PATTERN_DEFAULT = new long[]{0, 100};
 
+    private static final long[] PATTERN_SPECIAL_GOAL = new long[]{0, 440};
+    private static final int[]  AMPS_SPECIAL_GOAL    = new int[]{0, 255};
+    private static final long[] PATTERN_SPECIAL_YELLOW = new long[]{0, 85};
+    private static final int[]  AMPS_SPECIAL_YELLOW    = new int[]{0, 90};
+    private static final long[] PATTERN_SPECIAL_RED = new long[]{0, 90, 90, 90};
+    private static final int[]  AMPS_SPECIAL_RED    = new int[]{0, 90, 0, 90};
+    private static final long[] PATTERN_SPECIAL_FINAL = new long[]{0, 420, 140, 460};
+    private static final int[]  AMPS_SPECIAL_FINAL    = new int[]{0, 255, 0, 255};
+    private static final long[] PATTERN_SPECIAL_KICKOFF = new long[]{0, 75};
+    private static final int[]  AMPS_SPECIAL_KICKOFF    = new int[]{0, 85};
+
     private final Activity activity;
     private final Context appContext;
     private final WebView webView;
@@ -142,7 +153,12 @@ public class PCMonitorBridge {
 
             long[] pattern = selectVibrationPattern(level);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                int[] amps = selectVibrationAmplitudes(level);
+                if (amps != null && amps.length == pattern.length && vibrator.hasAmplitudeControl()) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, amps, -1));
+                } else {
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                }
             } else {
                 vibrateLegacy(vibrator, pattern);
             }
@@ -169,7 +185,21 @@ public class PCMonitorBridge {
         if ("critical10".equals(level)) return PATTERN_CRITICAL10;
         if ("goal".equals(level)) return PATTERN_GOAL;
         if ("champion".equals(level)) return PATTERN_CHAMPION;
+        if ("special_goal".equals(level)) return PATTERN_SPECIAL_GOAL;
+        if ("special_yellow".equals(level)) return PATTERN_SPECIAL_YELLOW;
+        if ("special_red".equals(level)) return PATTERN_SPECIAL_RED;
+        if ("special_final".equals(level)) return PATTERN_SPECIAL_FINAL;
+        if ("special_kickoff".equals(level)) return PATTERN_SPECIAL_KICKOFF;
         return PATTERN_DEFAULT;
+    }
+
+    private int[] selectVibrationAmplitudes(String level) {
+        if ("special_goal".equals(level)) return AMPS_SPECIAL_GOAL;
+        if ("special_yellow".equals(level)) return AMPS_SPECIAL_YELLOW;
+        if ("special_red".equals(level)) return AMPS_SPECIAL_RED;
+        if ("special_final".equals(level)) return AMPS_SPECIAL_FINAL;
+        if ("special_kickoff".equals(level)) return AMPS_SPECIAL_KICKOFF;
+        return null;
     }
 
     @JavascriptInterface
