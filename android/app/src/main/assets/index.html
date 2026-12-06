@@ -601,6 +601,11 @@
       border-color: rgba(0, 229, 255, 0.45);
       background: rgba(255, 255, 255, 0.06);
     }
+    .match-item.pressing {
+      transform: scale(0.972);
+      border-color: rgba(250, 204, 21, 0.78);
+      background: rgba(250, 204, 21, 0.08);
+    }
 
     .match-item.live {
       border-color: rgba(255, 61, 87, 0.65);
@@ -2720,7 +2725,89 @@
     .mf-goal-item { font-size: 12px; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mf-goal-item .min { color: var(--cyan); font-variant-numeric: tabular-nums; }
     .mf-goal-empty { font-size: 11.5px; color: var(--muted); font-weight: 700; opacity: 0.75; }
-    .mf-dismiss { font-size: 11.5px; font-weight: 800; color: var(--muted); opacity: 0.85; padding-top: 2px; }
+    .mf-motif {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #fde047;
+    }
+    .mf-dismiss { font-size: 11.5px; font-weight: 800; color: var(--muted); opacity: 0.9; padding-top: 2px; }
+    .mf-dismiss.has-queue { color: #fde047; opacity: 1; }
+
+    /* Boca Juniors Full-Time Themes */
+    .mf-card.mf-theme-boca.mf-res-win {
+      background: linear-gradient(180deg, #001c50 0%, #00286e 32%, rgba(234, 179, 8, 0.24) 32%, rgba(234, 179, 8, 0.14) 70%, #001845 70%, #001030 100%);
+      border: 2.5px solid #facc15;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.9), 0 0 42px rgba(250, 204, 21, 0.45), 0 0 24px rgba(0, 51, 160, 0.65);
+    }
+    .mf-card.mf-theme-boca.mf-res-win .mf-badge { background: #facc15; color: #001845; }
+    .mf-card.mf-theme-boca.mf-res-win .mf-winner-title { color: #fef08a; }
+    .mf-card.mf-theme-boca.mf-res-draw {
+      background: linear-gradient(165deg, #0a1d42 0%, #050d20 100%);
+      border: 2px solid #eab308;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 26px rgba(234, 179, 8, 0.24);
+    }
+    .mf-card.mf-theme-boca.mf-res-draw .mf-badge { background: rgba(250, 204, 21, 0.22); color: #fde047; border: 1px solid #eab308; }
+    .mf-card.mf-theme-boca.mf-res-draw .mf-motif { color: #93c5fd; }
+    .mf-card.mf-theme-boca.mf-res-loss {
+      background: linear-gradient(165deg, #0c1222 0%, #1d121a 100%);
+      border: 2px solid #64748b;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+    }
+    .mf-card.mf-theme-boca.mf-res-loss .mf-badge { background: #334155; color: #cbd5e1; }
+    .mf-card.mf-theme-boca.mf-res-loss .mf-winner-title { color: #f87171; }
+    .mf-card.mf-theme-boca.mf-res-loss .mf-motif { color: #94a3b8; }
+
+    /* San Martin de Tucuman Full-Time Themes */
+    .mf-card.mf-theme-smt.mf-res-win {
+      background: repeating-linear-gradient(90deg, rgba(153, 27, 27, 0.94) 0px, rgba(153, 27, 27, 0.94) 24px, rgba(248, 250, 252, 0.14) 24px, rgba(248, 250, 252, 0.14) 48px), linear-gradient(155deg, #7f1d1d 0%, #450a0a 100%);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.9), 0 0 42px rgba(239, 68, 68, 0.55);
+    }
+    .mf-card.mf-theme-smt.mf-res-win .mf-badge { background: #ffffff; color: #b91c1c; }
+    .mf-card.mf-theme-smt.mf-res-win .mf-winner-title { color: #ffffff; }
+    .mf-card.mf-theme-smt.mf-res-win .mf-motif { color: #fecaca; }
+    .mf-card.mf-theme-smt.mf-res-draw {
+      background: linear-gradient(165deg, #361015 0%, #12080a 100%);
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 24px rgba(239, 68, 68, 0.22);
+    }
+    .mf-card.mf-theme-smt.mf-res-draw .mf-badge { background: rgba(255, 255, 255, 0.16); color: #f8fafc; border: 1px solid #cbd5e1; }
+    .mf-card.mf-theme-smt.mf-res-draw .mf-motif { color: #fca5a5; }
+    .mf-card.mf-theme-smt.mf-res-loss {
+      background: linear-gradient(165deg, #190d11 0%, #0e090c 100%);
+      border: 2px solid #64748b;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+    }
+    .mf-card.mf-theme-smt.mf-res-loss .mf-badge { background: #334155; color: #cbd5e1; }
+    .mf-card.mf-theme-smt.mf-res-loss .mf-winner-title { color: #f87171; }
+    .mf-card.mf-theme-smt.mf-res-loss .mf-motif { color: #94a3b8; }
+
+    /* Argentina Full-Time Themes */
+    .mf-card.mf-theme-arg.mf-res-win {
+      background: linear-gradient(180deg, #0369a1 0%, #0284c7 30%, rgba(224, 242, 254, 0.22) 30%, rgba(224, 242, 254, 0.12) 70%, #0369a1 70%, #082f49 100%);
+      border: 2.5px solid #facc15;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.9), 0 0 42px rgba(56, 189, 248, 0.45), 0 0 26px rgba(250, 204, 21, 0.35);
+    }
+    .mf-card.mf-theme-arg.mf-res-win .mf-badge { background: #facc15; color: #082f49; }
+    .mf-card.mf-theme-arg.mf-res-win .mf-winner-title { color: #fef08a; }
+    .mf-card.mf-theme-arg.mf-res-win .mf-motif { color: #e0f2fe; }
+    .mf-card.mf-theme-arg.mf-res-draw {
+      background: linear-gradient(165deg, #082f49 0%, #041320 100%);
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 26px rgba(56, 189, 248, 0.25);
+    }
+    .mf-card.mf-theme-arg.mf-res-draw .mf-badge { background: rgba(56, 189, 248, 0.2); color: #bae6fd; border: 1px solid #7dd3fc; }
+    .mf-card.mf-theme-arg.mf-res-draw .mf-motif { color: #bae6fd; }
+    .mf-card.mf-theme-arg.mf-res-loss {
+      background: linear-gradient(165deg, #0a1726 0%, #161019 100%);
+      border: 2px solid #64748b;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+    }
+    .mf-card.mf-theme-arg.mf-res-loss .mf-badge { background: #334155; color: #cbd5e1; }
+    .mf-card.mf-theme-arg.mf-res-loss .mf-winner-title { color: #f87171; }
+    .mf-card.mf-theme-arg.mf-res-loss .mf-motif { color: #94a3b8; }
 
     /* 4-Tier Battery Alert Banner */
     @keyframes battBannerCritPulse {
@@ -4185,7 +4272,8 @@
       </div>
       <div class="mf-score-row" id="mfScoreRow"></div>
       <div class="mf-goals-grid" id="mfGoalsGrid"></div>
-      <div class="mf-dismiss">Tocá en cualquier lugar de la pantalla para cerrar</div>
+      <div class="mf-motif" id="mfMotif" style="display:none;"></div>
+      <div class="mf-dismiss" id="mfDismiss">Tocá en cualquier lugar de la pantalla para cerrar</div>
     </div>
   </div>
 
@@ -7881,14 +7969,24 @@
     let scoresBootstrapped = false;
 
     const WATCHED_MATCHES_KEY = 'pcmonitor_watched_matches_v1';
+    const UNWATCHED_AUTO_KEY = 'pcmonitor_unwatched_auto_v1';
     const watchedMatchIds = new Set((function () {
       try {
         const arr = JSON.parse(localStorage.getItem(WATCHED_MATCHES_KEY) || '[]');
         return Array.isArray(arr) ? arr.map(String).slice(-30) : [];
       } catch (e) { return []; }
     })());
+    const unwatchedAutoMatchIds = new Set((function () {
+      try {
+        const arr = JSON.parse(localStorage.getItem(UNWATCHED_AUTO_KEY) || '[]');
+        return Array.isArray(arr) ? arr.map(String).slice(-40) : [];
+      } catch (e) { return []; }
+    })());
     const knownWatchedCardKeys = new Map();
+    const knownWatchedPhases = new Map();
     const finalShownIds = new Set();
+    const matchFinalQueue = [];
+    let currentFinalOverlayId = null;
     let specialAlertTimer = null;
 
     function saveWatchedMatches() {
@@ -7897,8 +7995,71 @@
       } catch (e) {}
     }
 
-    function isMatchWatched(id) {
-      return watchedMatchIds.has(String(id || ''));
+    function saveUnwatchedAutoMatches() {
+      try {
+        localStorage.setItem(UNWATCHED_AUTO_KEY, JSON.stringify(Array.from(unwatchedAutoMatchIds).slice(-40)));
+      } catch (e) {}
+    }
+
+    function detectSpecialMatchTeam(ev) {
+      const comp = ev && ev.competitions && ev.competitions[0];
+      const comps = comp && Array.isArray(comp.competitors) ? comp.competitors : [];
+      if (comps.length < 2) return null;
+      const home = comps.find(c => c.homeAway === 'home') || comps[0];
+      const away = comps.find(c => c.homeAway === 'away') || comps[1];
+      const checkComp = (cm, isHome) => {
+        const tm = (cm && cm.team) || {};
+        const t = detectSpecialTeamTheme(tm.id, tm.shortDisplayName || tm.displayName);
+        if (t !== 'default') {
+          return { theme: t, teamComp: cm, oppComp: isHome ? away : home, isHome: isHome };
+        }
+        return null;
+      };
+      return checkComp(home, true) || checkComp(away, false);
+    }
+
+    function isMatchWatched(id, ev) {
+      const sid = String(id || '');
+      if (!sid) return false;
+      if (watchedMatchIds.has(sid)) return true;
+      if (ev) {
+        const st = (getEventStatus(ev).state) || 'pre';
+        if ((st === 'pre' || st === 'in') && !unwatchedAutoMatchIds.has(sid) && !finalShownIds.has(sid) && detectSpecialMatchTeam(ev)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getMatchLivePhase(ev) {
+      const stObj = (ev && ev.status) || {};
+      const st = getEventStatus(ev);
+      const state = st.state || 'pre';
+      if (state === 'pre') return 'pre';
+      if (state === 'post') return 'post';
+
+      const comp = ev && ev.competitions && ev.competitions[0];
+      const compSt = (comp && comp.status) || {};
+      const period = Number(stObj.period || compSt.period || 0);
+      const stName = String(st.name || '').toUpperCase();
+      const detail = String(st.shortDetail || st.description || stObj.displayClock || '').toUpperCase().trim();
+      const minsMatch = detail.match(/^(\d+)/);
+      const mins = minsMatch ? parseInt(minsMatch[1], 10) : NaN;
+
+      if (stName.includes('SHOOTOUT') || /PENAL|SHOOT/.test(detail) || period >= 5) return 'PEN';
+      if (stName.includes('END_OF_REGULATION') || (stName.includes('HALFTIME') && period === 2)) return 'ET_BREAK';
+      if (stName.includes('HALFTIME') && period >= 3) return 'ET_HT';
+      if (stName.includes('HALFTIME') || detail === 'HT' || detail === 'ENTRETIEMPO') return 'HT';
+      if (period === 3 || stName.includes('FIRST_HALF_ET') || (/\bET\b/.test(detail) && !isNaN(mins) && mins <= 105)) return 'ET1';
+      if (period === 4 || stName.includes('SECOND_HALF_ET') || (/\bET\b/.test(detail) && !isNaN(mins) && mins > 105)) return 'ET2';
+      if (period === 2 || stName.includes('SECOND_HALF')) return '2H';
+      if (period === 1 || stName.includes('FIRST_HALF')) return '1H';
+      if (!isNaN(mins)) {
+        if (mins > 105) return 'ET2';
+        if (mins > 90) return 'ET1';
+        if (mins >= 46 && !detail.includes('45+')) return '2H';
+      }
+      return '1H';
     }
 
     function extractCardEvents(comp, homeTeamId, awayTeamId, hName, aName) {
@@ -7933,6 +8094,7 @@
       const comp = ev.competitions && ev.competitions[0];
       const st = (getEventStatus(ev).state) || 'pre';
       knownMatchStates.set(item.id, st);
+      knownWatchedPhases.set(item.id, getMatchLivePhase(ev));
       if (!comp || !Array.isArray(comp.competitors) || comp.competitors.length < 2) return;
       const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
       const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
@@ -7949,7 +8111,8 @@
       const btn = document.getElementById('mdWatchBtn');
       const ctx = currentDetailMatch;
       if (!btn || !ctx) return;
-      const active = isMatchWatched(ctx.id);
+      const ev = ctx.item && ctx.item.ev;
+      const active = isMatchWatched(ctx.id, ev);
       if (ctx.isPost && !active) {
         btn.style.display = 'none';
         return;
@@ -7959,30 +8122,46 @@
       btn.textContent = active ? '🔔 Activo' : '🔔 Alertas';
     }
 
-    function toggleWatchCurrentMatch() {
-      const ctx = currentDetailMatch;
-      if (!ctx) return;
-      const id = String(ctx.id || '');
-      const currently = isMatchWatched(id);
-      if (!currently && ctx.isPost) {
+    function toggleWatchMatch(item) {
+      if (!item || !item.id) return false;
+      const sid = String(item.id);
+      const ev = item.ev;
+      const st = (ev && getEventStatus(ev).state) || 'pre';
+      const isPost = (st === 'post');
+      const currently = isMatchWatched(sid, ev);
+      if (!currently && isPost) {
         showToast('Este partido ya finalizó');
-        return;
+        return false;
       }
       if (currently) {
-        watchedMatchIds.delete(id);
-        knownWatchedCardKeys.delete(id);
+        watchedMatchIds.delete(sid);
+        knownWatchedCardKeys.delete(sid);
+        knownWatchedPhases.delete(sid);
+        if (ev && detectSpecialMatchTeam(ev)) {
+          unwatchedAutoMatchIds.add(sid);
+          saveUnwatchedAutoMatches();
+        }
         saveWatchedMatches();
         syncMdWatchBtnUI();
         if (lastWidgetsData) renderFutbolSection(lastWidgetsData);
         showToast('Notificaciones especiales desactivadas');
       } else {
-        watchedMatchIds.add(id);
+        unwatchedAutoMatchIds.delete(sid);
+        saveUnwatchedAutoMatches();
+        watchedMatchIds.add(sid);
         saveWatchedMatches();
-        if (ctx.item) seedWatchedSnapshot(ctx.item);
+        seedWatchedSnapshot(item);
         syncMdWatchBtnUI();
         if (lastWidgetsData) renderFutbolSection(lastWidgetsData);
         showToast('🔔 Notificaciones especiales activadas');
       }
+      return true;
+    }
+
+    function toggleWatchCurrentMatch() {
+      const ctx = currentDetailMatch;
+      if (!ctx) return;
+      toggleWatchMatch(ctx.item || { id: ctx.id, ev: null });
     }
 
     function closeSpecialMatchAlert() {
@@ -8024,14 +8203,33 @@
       specialAlertTimer = setTimeout(() => b.classList.remove('show'), dur);
     }
 
+    function syncFinalDismissText() {
+      const el = document.getElementById('mfDismiss');
+      if (!el) return;
+      if (matchFinalQueue.length > 0) {
+        el.classList.add('has-queue');
+        el.textContent = `Tocá en cualquier lugar para ver el siguiente (${matchFinalQueue.length} más)`;
+      } else {
+        el.classList.remove('has-queue');
+        el.textContent = 'Tocá en cualquier lugar de la pantalla para cerrar';
+      }
+    }
+
     function closeMatchFinalOverlay() {
       const ov = document.getElementById('matchFinalOverlay');
+      if (matchFinalQueue.length > 0) {
+        const nextItem = matchFinalQueue.shift();
+        currentFinalOverlayId = nextItem.id || null;
+        renderMatchFinalOverlay(nextItem);
+        syncFinalDismissText();
+        return;
+      }
+      currentFinalOverlayId = null;
       if (ov) ov.classList.remove('show');
     }
 
-    function showMatchFinalOverlay(item) {
-      const ov = document.getElementById('matchFinalOverlay');
-      if (!ov || !item || !item.ev) return;
+    function renderMatchFinalOverlay(item) {
+      if (!item || !item.ev) return;
       const ev = item.ev;
       const comp = ev.competitions && ev.competitions[0];
       if (!comp || !Array.isArray(comp.competitors) || comp.competitors.length < 2) return;
@@ -8055,27 +8253,71 @@
       }
 
       const stageTxt = formatMatchStage(ev, item.tag);
+      const cardEl = document.getElementById('mfCard');
       const badgeEl = document.getElementById('mfBadge');
-      if (badgeEl) badgeEl.textContent = ['🏁 FINAL DEL PARTIDO', item.tag, stageTxt].filter(Boolean).join(' · ');
-
       const crestsEl = document.getElementById('mfWinnerCrests');
       const titleEl = document.getElementById('mfWinnerTitle');
-      if (winner) {
-        const wLogo = getCompLogo(winner);
-        const wName = (winner.team && (winner.team.shortDisplayName || winner.team.displayName)) || 'Ganador';
-        if (crestsEl) crestsEl.innerHTML = wLogo ? `<img src="${escMd(wLogo)}" alt=""/>` : '';
+      const motifEl = document.getElementById('mfMotif');
+
+      if (cardEl) {
+        cardEl.classList.remove('mf-theme-boca', 'mf-theme-smt', 'mf-theme-arg', 'mf-res-win', 'mf-res-draw', 'mf-res-loss');
+      }
+
+      const fav = detectSpecialMatchTeam(ev);
+      if (fav && cardEl) {
+        const res = (winner === fav.teamComp) ? 'win' : (winner ? 'loss' : 'draw');
+        cardEl.classList.add('mf-theme-' + fav.theme, 'mf-res-' + res);
+        const oppName = (fav.oppComp && fav.oppComp.team && (fav.oppComp.team.shortDisplayName || fav.oppComp.team.displayName)) || 'Rival';
+        const favCrest = getCompLogo(fav.teamComp);
+
+        const themeCopy = {
+          boca: {
+            win:  { badge: '💙💛 ¡GANÓ BOCA! 💙💛', title: '¡VICTORIA XENEIZE!', motif: '🏟️ LA BOMBONERA DE FIESTA · ¡DALE BOOO!' },
+            draw: { badge: '💙💛 EMPATE DE BOCA', title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'SE REPARTIERON PUNTOS · ¡VAMOS BOCA!' },
+            loss: { badge: 'FINAL DEL PARTIDO · BOCA', title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'A LEVANTAR CABEZA · ¡SIEMPRE BOCA!' }
+          },
+          smt: {
+            win:  { badge: '❤️🤍 ¡GANÓ EL SANTO! ❤️🤍', title: '¡VICTORIA CIRUJA!', motif: '🏟️ LA CIUDADELA DE FIESTA · ¡VAMOS SAN MARTÍN!' },
+            draw: { badge: '❤️🤍 EMPATE DEL SANTO', title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'PUNTO SUMADO · ¡DALE CIRUJA!' },
+            loss: { badge: 'FINAL DEL PARTIDO · SAN MARTÍN', title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'A SEGUIR PELEANDO · ¡ARRIBA EL SANTO!' }
+          },
+          arg: {
+            win:  { badge: '🇦🇷 ☀️ ¡GANÓ ARGENTINA! ☀️ 🇦🇷', title: '¡TRIUNFO ALBICELESTE!', motif: '⭐⭐⭐ ¡VAMOS ARGENTINA CARAJO!' },
+            draw: { badge: '🇦🇷 EMPATE DE ARGENTINA', title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'IGUALDAD FINAL DE LA SCALONETA' },
+            loss: { badge: 'FINAL DEL PARTIDO · ARGENTINA', title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'FINAL DEL ENCUENTRO · ¡VAMOS SELECCIÓN!' }
+          }
+        };
+        const cfg = themeCopy[fav.theme][res];
+        if (badgeEl) badgeEl.textContent = [cfg.badge, item.tag, stageTxt].filter(Boolean).join(' · ');
+        if (crestsEl) crestsEl.innerHTML = favCrest ? `<img src="${escMd(favCrest)}" alt=""/>` : '';
         if (titleEl) {
           titleEl.className = 'mf-winner-title';
-          titleEl.textContent = `🏆 GANADOR · ${wName}`;
+          titleEl.textContent = cfg.title;
+        }
+        if (motifEl) {
+          motifEl.style.display = 'block';
+          motifEl.textContent = cfg.motif;
         }
       } else {
-        if (crestsEl) {
-          crestsEl.innerHTML = `${hLogo ? `<img src="${escMd(hLogo)}" alt=""/>` : ''}${aLogo ? `<img src="${escMd(aLogo)}" alt=""/>` : ''}`;
+        if (badgeEl) badgeEl.textContent = ['🏁 FINAL DEL PARTIDO', item.tag, stageTxt].filter(Boolean).join(' · ');
+        if (winner) {
+          const wLogo = getCompLogo(winner);
+          const wName = (winner.team && (winner.team.shortDisplayName || winner.team.displayName)) || 'Ganador';
+          if (crestsEl) crestsEl.innerHTML = wLogo ? `<img src="${escMd(wLogo)}" alt=""/>` : '';
+          if (titleEl) {
+            titleEl.className = 'mf-winner-title';
+            titleEl.textContent = `🏆 GANADOR · ${wName}`;
+          }
+        } else {
+          if (crestsEl) {
+            crestsEl.innerHTML = `${hLogo ? `<img src="${escMd(hLogo)}" alt=""/>` : ''}${aLogo ? `<img src="${escMd(aLogo)}" alt=""/>` : ''}`;
+          }
+          if (titleEl) {
+            titleEl.className = 'mf-winner-title is-draw';
+            titleEl.textContent = '🤝 EMPATE FINAL';
+          }
         }
-        if (titleEl) {
-          titleEl.className = 'mf-winner-title is-draw';
-          titleEl.textContent = '🤝 EMPATE FINAL';
-        }
+        if (motifEl) motifEl.style.display = 'none';
       }
 
       const hWinCls = winner === home ? ' class="win"' : '';
@@ -8122,41 +8364,74 @@
             ${aGoals.length ? aGoals.join('') : '<div class="mf-goal-empty">Sin goles</div>'}
           </div>`;
       }
+      syncFinalDismissText();
+    }
 
+    function enqueueMatchFinalOverlay(item) {
+      const ov = document.getElementById('matchFinalOverlay');
+      if (!ov || !item || !item.ev) return;
+      const itemId = item.id ? String(item.id) : ('tmp_' + Date.now());
+      if (ov.classList.contains('show')) {
+        if (currentFinalOverlayId === itemId || matchFinalQueue.some(q => String(q.id || '') === itemId)) {
+          return;
+        }
+        matchFinalQueue.push(item);
+        syncFinalDismissText();
+        nativeVibrate('special_final', [420, 140, 460]);
+        return;
+      }
+      currentFinalOverlayId = itemId;
       closeGoalAlert();
       closeSpecialMatchAlert();
+      renderMatchFinalOverlay(item);
       ov.classList.add('show');
       nativeVibrate('special_final', [420, 140, 460]);
     }
 
     window.testSpecialAlert = function (kind) {
+      const mkEv = (id1, n1, l1, s1, w1, id2, n2, l2, s2, w2, tag, goals) => ({
+        id: 'test_' + kind + '_' + Math.random().toString(36).slice(2, 6),
+        tag: tag || 'LPF',
+        ev: {
+          competitions: [{
+            competitors: [
+              { homeAway: 'home', score: String(s1), winner: !!w1, team: { id: id1, shortDisplayName: n1, logo: l1 } },
+              { homeAway: 'away', score: String(s2), winner: !!w2, team: { id: id2, shortDisplayName: n2, logo: l2 } }
+            ],
+            details: goals || []
+          }]
+        }
+      });
+      if (kind === 'queue') {
+        enqueueMatchFinalOverlay(mkEv('5','Boca Juniors','https://a.espncdn.com/i/teamlogos/soccer/500/5.png',2,true,'16','River Plate','https://a.espncdn.com/i/teamlogos/soccer/500/16.png',0,false,'LPF',[{scoringPlay:true,team:{id:'5'},clock:{displayValue:"19'"},athletesInvolved:[{shortName:'Cavani'}]},{scoringPlay:true,team:{id:'5'},clock:{displayValue:"78'"},athletesInvolved:[{shortName:'Merentiel'}]}]));
+        enqueueMatchFinalOverlay(mkEv('202','Argentina','https://a.espncdn.com/i/teamlogos/countries/500/arg.png',3,true,'205','Brasil','https://a.espncdn.com/i/teamlogos/countries/500/bra.png',1,false,'ELIM. SUD.',[{scoringPlay:true,team:{id:'202'},clock:{displayValue:"12'"},athletesInvolved:[{shortName:'Julián Álvarez'}]},{scoringPlay:true,team:{id:'202'},clock:{displayValue:"54'"},athletesInvolved:[{shortName:'Enzo Fernández'}]},{scoringPlay:true,team:{id:'202'},clock:{displayValue:"82'"},athletesInvolved:[{shortName:'Messi'}]}]));
+        return;
+      }
+      if (kind === 'boca-win' || kind === 'boca-draw' || kind === 'boca-loss') {
+        const r = kind.split('-')[1];
+        enqueueMatchFinalOverlay(mkEv('5','Boca Juniors','https://a.espncdn.com/i/teamlogos/soccer/500/5.png',r==='win'?2:1,r==='win','16','River Plate','https://a.espncdn.com/i/teamlogos/soccer/500/16.png',r==='loss'?2:1,r==='loss','LPF',[{scoringPlay:true,team:{id:'5'},clock:{displayValue:"22'"},athletesInvolved:[{shortName:'Merentiel'}]}]));
+        return;
+      }
+      if (kind === 'smt-win' || kind === 'smt-draw' || kind === 'smt-loss') {
+        const r = kind.split('-')[1];
+        enqueueMatchFinalOverlay(mkEv('17814','San Martín (T)','https://a.espncdn.com/i/teamlogos/soccer/500/17814.png',r==='win'?2:0,r==='win','19','Atlético Tucumán','https://a.espncdn.com/i/teamlogos/soccer/500/19.png',r==='loss'?1:0,r==='loss','PRIMERA NAC.',[{scoringPlay:true,team:{id:'17814'},clock:{displayValue:"33'"},athletesInvolved:[{shortName:'Arias'}]}]));
+        return;
+      }
+      if (kind === 'arg-win' || kind === 'arg-draw' || kind === 'arg-loss') {
+        const r = kind.split('-')[1];
+        enqueueMatchFinalOverlay(mkEv('202','Argentina','https://a.espncdn.com/i/teamlogos/countries/500/arg.png',r==='win'?3:1,r==='win','205','Brasil','https://a.espncdn.com/i/teamlogos/countries/500/bra.png',r==='loss'?2:1,r==='loss','ELIM. SUD.',[{scoringPlay:true,team:{id:'202'},clock:{displayValue:"41'"},athletesInvolved:[{shortName:'Messi'}]}]));
+        return;
+      }
       if (kind === 'final' || kind === 'draw') {
         const isDraw = kind === 'draw';
-        showMatchFinalOverlay({
-          tag: 'LPF',
-          ev: {
-            competitions: [{
-              competitors: [
-                { homeAway: 'home', score: isDraw ? '1' : '2', winner: !isDraw, team: { id: '5', shortDisplayName: 'Boca Juniors', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' } },
-                { homeAway: 'away', score: '1', winner: false, team: { id: '16', shortDisplayName: 'River Plate', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/16.png' } }
-              ],
-              details: isDraw
-                ? [
-                    { scoringPlay: true, team: { id: '5' }, clock: { displayValue: "22'" }, athletesInvolved: [{ shortName: 'Cavani' }] },
-                    { scoringPlay: true, team: { id: '16' }, clock: { displayValue: "68'" }, athletesInvolved: [{ shortName: 'Borja' }] }
-                  ]
-                : [
-                    { scoringPlay: true, team: { id: '5' }, clock: { displayValue: "19'" }, athletesInvolved: [{ shortName: 'Merentiel' }] },
-                    { scoringPlay: true, team: { id: '16' }, clock: { displayValue: "44'" }, athletesInvolved: [{ shortName: 'Colidio' }] },
-                    { scoringPlay: true, penaltyKick: true, team: { id: '5' }, clock: { displayValue: "88'" }, athletesInvolved: [{ shortName: 'Zeballos' }] }
-                  ]
-            }]
-          }
-        });
+        enqueueMatchFinalOverlay(mkEv('86','Real Madrid','https://a.espncdn.com/i/teamlogos/soccer/500/86.png',isDraw?1:2,!isDraw,'83','Barcelona','https://a.espncdn.com/i/teamlogos/soccer/500/83.png',1,false,'LALIGA',[{scoringPlay:true,team:{id:'86'},clock:{displayValue:"19'"},athletesInvolved:[{shortName:'Vinícius'}]},{scoringPlay:true,team:{id:'83'},clock:{displayValue:"44'"},athletesInvolved:[{shortName:'Yamal'}]}]));
         return;
       }
       const samples = {
         kickoff: { kind: 'kickoff', pill: '🏟️ ¡ARRANCÓ!', teamsTxt: 'Boca Juniors vs River Plate', subTxt: 'LPF · Pitazo inicial', crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
+        '2h':    { kind: 'kickoff', pill: '⏱️ ¡2° TIEMPO!', teamsTxt: 'Boca Juniors 1 - 0 River Plate', subTxt: 'LPF · Comenzó el segundo tiempo', crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
+        et1:     { kind: 'kickoff', pill: '⏱️ ¡SUPLEMENTARIO!', teamsTxt: 'Argentina 2 - 2 Francia', subTxt: 'MUNDIAL · Inicio 1° tiempo complementario', crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png' },
+        et2:     { kind: 'kickoff', pill: '⏱️ ¡2° SUPLEMENTARIO!', teamsTxt: 'Argentina 2 - 2 Francia', subTxt: 'MUNDIAL · Inicio 2° tiempo complementario', crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png' },
         yellow:  { kind: 'yellow',  pill: '🟨 AMARILLA', teamsTxt: 'Boca Juniors 1 - 0 River Plate', subTxt: "Paredes · 38' · Boca Juniors", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
         red:     { kind: 'red',     pill: '🟥 ¡ROJA!', teamsTxt: 'Boca Juniors 1 - 1 River Plate', subTxt: "Díaz · 74' · River Plate", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/16.png' },
         goal:    { kind: 'goal',    pill: '⚽ ¡GOL!', teamsTxt: 'Boca Juniors 2 - 1 River Plate', subTxt: "LPF · Zeballos 88'", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' }
@@ -8468,7 +8743,7 @@
             const scorer = (lastGoal && lastGoal.athletesInvolved && lastGoal.athletesInvolved[0] && lastGoal.athletesInvolved[0].displayName) || scoringTeam;
             const min = (lastGoal && lastGoal.clock && lastGoal.clock.displayValue) || ((getEventStatus(item.ev).shortDetail) || '');
 
-            if (isMatchWatched(item.id)) {
+            if (isMatchWatched(item.id, item.ev)) {
               const goalPill = theme === 'boca' ? '💙💛 ¡GOL DE BOCA!'
                 : (theme === 'smt' ? '❤️🤍 ¡GOL DEL SANTO!'
                 : (theme === 'arg' ? '🇦🇷 ¡GOL ARGENTINA!' : '⚽ ¡GOL!'));
@@ -8506,12 +8781,15 @@
         knownLiveScores.set(item.id, { h: hs, a: as });
       });
 
-      // Watched-match kickoff, yellow/red cards, final whistle overlay & champion celebration
+      // Watched-match kickoff, period starts (2H / ET / PEN), yellow/red cards, final whistle overlay & champion celebration
       let watchedListCleaned = false;
       allDedupEvents.forEach(item => {
         const curState = (getEventStatus(item.ev).state) || 'pre';
         const prevState = knownMatchStates.get(item.id);
-        const watched = isMatchWatched(item.id);
+        const curPhase = getMatchLivePhase(item.ev);
+        const hasPrevPhase = knownWatchedPhases.has(item.id);
+        const prevPhase = knownWatchedPhases.get(item.id);
+        const watched = isMatchWatched(item.id, item.ev);
 
         if (watched) {
           const comp = item.ev.competitions && item.ev.competitions[0];
@@ -8522,17 +8800,58 @@
           const aId = away.team ? String(away.team.id || '') : '';
           const hName = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
           const aName = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
+          const hs = parseInt(getCompScore(home), 10) || 0;
+          const as = parseInt(getCompScore(away), 10) || 0;
 
-          if (scoresBootstrapped && prevState === 'pre' && curState === 'in') {
-            showSpecialMatchAlert({
-              kind: 'kickoff',
-              pill: '🏟️ ¡ARRANCÓ!',
-              teamsTxt: `${hName} vs ${aName}`,
-              subTxt: `${item.tag} · Pitazo inicial`,
-              crestUrl: getCompLogo(home)
-            });
-            seedWatchedSnapshot(item);
-          } else if (curState === 'in' && comp) {
+          if (!hasPrevPhase) {
+            // Seed silently on first observation (including auto-watched Boca/SMT/Arg)
+            knownWatchedPhases.set(item.id, curPhase);
+          } else if (scoresBootstrapped && prevPhase !== curPhase && curState === 'in' && !goalFiredMatchIds.has(item.id)) {
+            if (prevPhase === 'pre' && curPhase === '1H') {
+              showSpecialMatchAlert({
+                kind: 'kickoff',
+                pill: '🏟️ ¡ARRANCÓ!',
+                teamsTxt: `${hName} vs ${aName}`,
+                subTxt: `${item.tag} · Pitazo inicial`,
+                crestUrl: getCompLogo(home)
+              });
+              seedWatchedSnapshot(item);
+            } else if ((prevPhase === 'HT' || prevPhase === '1H') && curPhase === '2H') {
+              showSpecialMatchAlert({
+                kind: 'kickoff',
+                pill: '⏱️ ¡2° TIEMPO!',
+                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                subTxt: `${item.tag} · Comenzó el segundo tiempo`,
+                crestUrl: getCompLogo(home)
+              });
+            } else if ((prevPhase === '2H' || prevPhase === 'ET_BREAK') && curPhase === 'ET1') {
+              showSpecialMatchAlert({
+                kind: 'kickoff',
+                pill: '⏱️ ¡SUPLEMENTARIO!',
+                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                subTxt: `${item.tag} · Inicio 1° tiempo complementario`,
+                crestUrl: getCompLogo(home)
+              });
+            } else if ((prevPhase === 'ET1' || prevPhase === 'ET_HT') && curPhase === 'ET2') {
+              showSpecialMatchAlert({
+                kind: 'kickoff',
+                pill: '⏱️ ¡2° SUPLEMENTARIO!',
+                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                subTxt: `${item.tag} · Inicio 2° tiempo complementario`,
+                crestUrl: getCompLogo(home)
+              });
+            } else if (curPhase === 'PEN' && prevPhase !== 'PEN') {
+              showSpecialMatchAlert({
+                kind: 'kickoff',
+                pill: '🎯 ¡PENALES!',
+                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                subTxt: `${item.tag} · Definición por penales`,
+                crestUrl: getCompLogo(home)
+              });
+            }
+          }
+
+          if (curState === 'in' && comp) {
             const cards = extractCardEvents(comp, hId, aId, hName, aName);
             if (!knownWatchedCardKeys.has(item.id)) {
               knownWatchedCardKeys.set(item.id, new Set(cards.map(c => c.key)));
@@ -8547,8 +8866,6 @@
               });
               if (newCards.length > 0 && !goalFiredMatchIds.has(item.id)) {
                 const pick = newCards.find(c => c.isRed) || newCards[0];
-                const hs = parseInt(getCompScore(home), 10) || 0;
-                const as = parseInt(getCompScore(away), 10) || 0;
                 showSpecialMatchAlert({
                   kind: pick.isRed ? 'red' : 'yellow',
                   pill: pick.isRed ? '🟥 ¡ROJA!' : '🟨 AMARILLA',
@@ -8563,12 +8880,14 @@
           if (scoresBootstrapped && prevState === 'in' && curState === 'post' && !finalShownIds.has(item.id)) {
             finalShownIds.add(item.id);
             celebratedChampIds.add(item.id);
-            showMatchFinalOverlay(item);
+            enqueueMatchFinalOverlay(item);
             watchedMatchIds.delete(String(item.id));
             knownWatchedCardKeys.delete(item.id);
+            knownWatchedPhases.delete(item.id);
             watchedListCleaned = true;
           }
         }
+        if (curState !== 'post') knownWatchedPhases.set(item.id, curPhase);
 
         if (scoresBootstrapped && prevState === 'in' && curState === 'post' && !celebratedChampIds.has(item.id) && isTitleFinalEvent(item.ev, item.tag)) {
           const comp = item.ev.competitions && item.ev.competitions[0];
@@ -8681,6 +9000,16 @@
       });
     }
 
+    function isArgentinaMatch(ev) {
+      const comp = ev && ev.competitions && ev.competitions[0];
+      if (!comp || !Array.isArray(comp.competitors)) return false;
+      return comp.competitors.some(c => {
+        const id = c && c.team && String(c.team.id || '');
+        const nm = ((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '').trim().toLowerCase();
+        return id === '202' || nm === 'argentina';
+      });
+    }
+
     function isFavClubMatch(ev) {
       return isBocaMatch(ev) || isSanMartinTucMatch(ev);
     }
@@ -8767,9 +9096,10 @@
 
       if (lists) {
         if (tab === 'boca') {
-          // Pull Boca & San Martin (T) live & cup matches from ARG first (keeps exact cup tags & live scores), then schedules
+          // Pull Boca & San Martin (T) from ARG/schedules plus Argentina national team from SELECCIONES
           pushGroup(lists.arg, isFavClubMatch);
           pushGroup(lists.boca, isFavClubMatch);
+          pushGroup(lists.selecciones, isArgentinaMatch);
         } else if (tab === 'otros') {
           // Exclude any event already displayed on primary tabs
           const primaryIds = new Set();
@@ -9714,7 +10044,7 @@
         const aName = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
 
         const stageTxt = formatMatchStage(ev, item.tag);
-        const watched = isMatchWatched(item.id);
+        const watched = isMatchWatched(item.id, ev);
         const card = document.createElement('div');
         card.className = 'match-item' + (isLive ? ' live' : (isPost ? ' finished' : '')) + (watched ? ' watched' : '');
         card.innerHTML = `
@@ -9731,7 +10061,77 @@
             <div class="m-score">${scoreTxt}</div>
             <div class="m-team away"><span>${aName}</span>${aLogo}</div>
           </div>`;
-        card.onclick = () => openMatchDetailModal(item);
+
+        // Long-press (>= 550 ms) toggles special match alerts; normal tap opens match modal
+        let lpTimer = null;
+        let lpPressVisualTimer = null;
+        let lpTriggered = false;
+        let lpStartX = 0, lpStartY = 0;
+        let lastTouchTs = 0;
+
+        const clearLp = () => {
+          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
+          card.classList.remove('pressing');
+        };
+        const beginLp = (x, y) => {
+          clearLp();
+          lpTriggered = false;
+          lpStartX = x; lpStartY = y;
+          lpPressVisualTimer = setTimeout(() => card.classList.add('pressing'), 150);
+          lpTimer = setTimeout(() => {
+            lpTriggered = true;
+            card.classList.remove('pressing');
+            nativeVibrate('special_kickoff', [55]);
+            toggleWatchMatch(item);
+          }, 550);
+        };
+
+        card.addEventListener('touchstart', (e) => {
+          lastTouchTs = Date.now();
+          if (e.touches && e.touches[0]) {
+            beginLp(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        card.addEventListener('touchmove', (e) => {
+          if (!lpTimer || !e.touches || !e.touches[0]) return;
+          if (Math.abs(e.touches[0].clientX - lpStartX) > 12 || Math.abs(e.touches[0].clientY - lpStartY) > 12) {
+            clearLp();
+          }
+        }, { passive: true });
+        card.addEventListener('touchend', () => {
+          lastTouchTs = Date.now();
+          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
+          card.classList.remove('pressing');
+        }, { passive: true });
+        card.addEventListener('touchcancel', clearLp, { passive: true });
+
+        card.addEventListener('mousedown', (e) => {
+          if (Date.now() - lastTouchTs < 800 || e.button !== 0) return;
+          beginLp(e.clientX, e.clientY);
+        });
+        card.addEventListener('mousemove', (e) => {
+          if (!lpTimer || Date.now() - lastTouchTs < 800) return;
+          if (Math.abs(e.clientX - lpStartX) > 12 || Math.abs(e.clientY - lpStartY) > 12) {
+            clearLp();
+          }
+        });
+        card.addEventListener('mouseup', () => {
+          if (Date.now() - lastTouchTs < 800) return;
+          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
+          card.classList.remove('pressing');
+        });
+        card.addEventListener('mouseleave', clearLp);
+        card.addEventListener('contextmenu', (e) => e.preventDefault());
+        card.onclick = () => {
+          if (lpTriggered) {
+            lpTriggered = false;
+            return;
+          }
+          openMatchDetailModal(item);
+        };
         ml.appendChild(card);
       });
     }
