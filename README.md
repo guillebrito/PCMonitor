@@ -1,18 +1,17 @@
 # PCMonitor
 
-Monitor secundario y centro de control **OLED** para usar tu celular Android en horizontal junto a la PC: métricas de hardware en vivo, botonera de aplicaciones/audio, reloj, clima, fútbol en vivo y vista Picture-in-Picture (PiP).
+Pantalla secundaria **OLED** para usar tu celular Android en horizontal junto a la PC: muestra métricas del sistema, accesos rápidos y control de audio, clima, fútbol en vivo y transmisión Picture-in-Picture (PiP).
 
-Funciona mediante la **App Android (APK)** o desde Chrome (**PWA**), conectado a un único servidor liviano (`PCMonitor.exe`, compilado nativamente con Windows `.NET Framework 4.x`). Si la PC está apagada, la app sigue mostrando reloj, clima y fútbol usando el internet del celular.
+Funciona con la **App Android (APK)** o desde Chrome (**PWA**) junto al servidor liviano `PCMonitor.exe` en Windows. Si la PC está apagada, el celular sigue mostrando reloj, clima y fútbol por su cuenta.
 
 ---
 
 ## ¿Qué trae la app?
 
-1. **Hardware y FPS:** CPU, GPU NVIDIA, VRAM, RAM, discos, red y FPS/Frametime en vivo (con MSI Afterburner + RTSS).
-2. **Control de la PC:** accesos rápidos (Steam, Discord, SWGoH, Stremio, YouTube Music, Tareas), mezclador por app, salida de audio, reproductor multimedia y controles de energía, brillo de pantalla y Modo Ahorro.
-3. **Reloj, Clima y Fútbol en vivo:** pronóstico actual/extendido y partidos en tiempo real con detalle por encuentro (eventos, cambios, estadísticas y alineaciones bajo demanda), alertas de gol/campeón, notificaciones especiales por partido activables desde el detalle o manteniendo presionada la tarjeta (activas por defecto para Boca, San Martín de Tucumán y Argentina, con resúmenes finales dedicados) y centro de Torneos.
-4. **Vista Cine PiP:** transmite al celular la ventana Picture-in-Picture de Chrome con controles táctiles de reproducción y volumen.
-- **Alertas de batería del celular:** indicador siempre visible con avisos a los `90%`, `50%`, `20%` y `10%` (vibración en los niveles críticos).
+1. **Hardware:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS.
+2. **Control de la PC:** accesos directos, volumen por aplicación, reproductor multimedia y controles de energía.
+3. **Reloj, Clima y Fútbol:** hora, pronóstico, resultados y próximos partidos con alertas en vivo y centro de Torneos.
+4. **Vista Cine (PiP):** reproduce en el celular la ventana Picture-in-Picture de Chrome con controles táctiles.
 
 ---
 

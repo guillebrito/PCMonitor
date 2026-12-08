@@ -548,16 +548,22 @@
     .fc-day .d-tmp { font-size: 11px; font-weight: 800; color: var(--text); }
     .fc-day .d-min { color: var(--muted); font-weight: 600; }
 
-    /* Futbol Argentino List (Always 6 matches filling card height) */
+    /* Futbol Match List (6 visible slots at a time, vertically scrollable for more past/future) */
     .match-list {
+      position: relative;
       flex: 1;
       min-height: 0;
-      display: grid;
-      grid-template-rows: repeat(6, 1fr);
+      display: flex;
+      flex-direction: column;
       gap: 6px;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+      scrollbar-width: none;
+      touch-action: pan-x pan-y;
       transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .match-list::-webkit-scrollbar { display: none; }
 
     .match-list.no-anim { transition: none !important; }
     .match-list.slide-out-left  { opacity: 0; transform: translateX(-28px); }
@@ -568,6 +574,7 @@
     .match-item {
       position: relative;
       overflow: hidden;
+      flex: 0 0 calc((100% - 30px) / 6);
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--divider);
       border-radius: 10px;
@@ -578,7 +585,7 @@
       gap: 3px;
       min-height: 0;
       cursor: pointer;
-      touch-action: manipulation;
+      touch-action: pan-x pan-y;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
@@ -5313,6 +5320,9 @@
       }
       if (idx === 2 && typeof updateClock === 'function') {
         updateClock();
+        if (typeof syncMatchListScrollAnchor === 'function') {
+          requestAnimationFrame(() => syncMatchListScrollAnchor());
+        }
       }
       if (idx === 0 && typeof schedulePoll === 'function') {
         schedulePoll(true);
@@ -7059,9 +7069,14 @@
       const isTorneos = (tab === 'torneos');
 
       if (infoGrid) infoGrid.classList.toggle('torneos-mode', isTorneos);
-      if (ml) ml.style.display = isTorneos ? 'none' : 'grid';
+      if (ml) ml.style.display = isTorneos ? 'none' : 'flex';
       if (tv) tv.style.display = isTorneos ? 'flex' : 'none';
       if (rb && isTorneos) rb.classList.remove('visible');
+
+      if (!isTorneos && (tab !== prevTab || userInitiated)) {
+        matchListUserScrolled = false;
+        matchListSavedScrollTop = 0;
+      }
 
       if (isTorneos) {
         if (tabSwitchTimer) { clearTimeout(tabSwitchTimer); tabSwitchTimer = null; }
@@ -7070,6 +7085,11 @@
       }
 
       if (!lastWidgetsData) return;
+
+      if (tab === prevTab && userInitiated) {
+        renderFutbolSection(lastWidgetsData);
+        return;
+      }
 
       if (tab !== prevTab && prevTab !== 'torneos' && ml) {
         if (tabSwitchTimer) { clearTimeout(tabSwitchTimer); tabSwitchTimer = null; }
@@ -9038,12 +9058,17 @@
       const diffHours = (evMs - nowMs) / 3600000;
 
       let pts = 0;
-      if (state === 'in') pts += 50;
+      if (state === 'in') pts += 60;
       else if (state === 'pre') {
-        if (diffHours >= -0.5 && diffHours <= 4) pts += 28;
-        else if (diffHours <= 24) pts += 14;
-      } else if (state === 'post' && diffHours >= -18) {
-        pts += 10;
+        if (diffHours >= -0.5 && diffHours <= 6) pts += 42;
+        else if (diffHours <= 24) pts += 34;
+        else if (diffHours <= 72) pts += 26;
+        else if (diffHours <= 168) pts += 18;
+        else pts += 10;
+      } else if (state === 'post') {
+        if (diffHours >= -18) pts += 8;
+        else if (diffHours >= -48) pts += 2;
+        else pts -= 12;
       }
 
       const h = comp.competitors[0];
@@ -9051,10 +9076,13 @@
       const hs = parseInt(getCompScore(h), 10) || 0;
       const as = parseInt(getCompScore(a), 10) || 0;
       const totalGoals = hs + as;
-      if (state === 'in' || state === 'post') {
-        if (totalGoals >= 4) pts += 30;
-        else if (totalGoals >= 3) pts += 20;
-        if (state === 'in' && Math.abs(hs - as) <= 1) pts += 25;
+      if (state === 'in') {
+        if (totalGoals >= 4) pts += 25;
+        else if (totalGoals >= 3) pts += 16;
+        if (Math.abs(hs - as) <= 1) pts += 25;
+      } else if (state === 'post') {
+        if (totalGoals >= 4) pts += 10;
+        else if (totalGoals >= 3) pts += 6;
       }
 
       const names = ((h.team && h.team.displayName) || '') + ' ' + ((a.team && a.team.displayName) || '');
@@ -9930,9 +9958,40 @@
     syncAutoRotateUI();
     selectFutbolTab(activeFutbolTab, false);
 
+    let lastRenderedFutbolTab = '';
+    let matchListUserScrolled = false;
+    let matchListSavedScrollTop = 0;
+    let isProgrammaticMatchScroll = false;
+    let matchListScrollBound = false;
+    let matchListAnchorIdx = 0;
+
+    function syncMatchListScrollAnchor() {
+      const ml = document.getElementById('matchList');
+      if (!ml || !ml.children.length) return;
+      isProgrammaticMatchScroll = true;
+      if (matchListUserScrolled) {
+        ml.scrollTop = matchListSavedScrollTop;
+      } else {
+        const idx = Math.max(0, Math.min(ml.children.length - 1, matchListAnchorIdx));
+        const anchorEl = ml.children[idx];
+        ml.scrollTop = anchorEl ? Math.max(0, anchorEl.offsetTop) : 0;
+      }
+      requestAnimationFrame(() => { isProgrammaticMatchScroll = false; });
+    }
+
     function renderFutbolSection(w) {
       const ml = document.getElementById('matchList');
       if (!ml) return;
+
+      if (!matchListScrollBound) {
+        matchListScrollBound = true;
+        ml.addEventListener('scroll', () => {
+          if (isProgrammaticMatchScroll) return;
+          matchListUserScrolled = true;
+          matchListSavedScrollTop = ml.scrollTop;
+          lastManualFutbolTabAt = Date.now();
+        }, { passive: true });
+      }
 
       // Update live indicator dot on every tab
       const liveTabs = getLiveFutbolTabs(w);
@@ -9943,6 +10002,12 @@
       });
 
       if (activeFutbolTab === 'torneos') return;
+
+      if (activeFutbolTab !== lastRenderedFutbolTab) {
+        lastRenderedFutbolTab = activeFutbolTab;
+        matchListUserScrolled = false;
+        matchListSavedScrollTop = 0;
+      }
 
       if (autoRotateOn && primaryLive.length > 0 && !liveTabs.includes(activeFutbolTab) && (Date.now() - lastManualFutbolTabAt > 60000)) {
         selectFutbolTab(primaryLive[0], false);
@@ -9961,28 +10026,19 @@
       const visibleEvents = allEvents.filter(item => !activeHidden.has(item.id));
 
       if (!visibleEvents.length) {
-        ml.style.gridTemplateRows = 'repeat(6, 1fr)';
-        ml.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; margin:auto; grid-row: 1 / -1;">Sin partidos para mostrar en esta lista</div>';
+        matchListAnchorIdx = 0;
+        ml.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; margin:auto; padding:24px 8px;">Sin partidos para mostrar en esta lista</div>';
         return;
       }
 
-      let topMatches = [];
-      if (activeFutbolTab === 'otros') {
-        const ranked = visibleEvents.slice().sort((a, b) => {
-          const sa = getEventStatus(a.ev).state === 'in' ? 1 : 0;
-          const sb = getEventStatus(b.ev).state === 'in' ? 1 : 0;
-          if (sa !== sb) return sb - sa;
-          const isDiff = (b.interestScore || 0) - (a.interestScore || 0);
-          if (isDiff !== 0) return isDiff;
-          return (new Date(a.ev.date).getTime() || 0) - (new Date(b.ev.date).getTime() || 0);
-        });
-        topMatches = ranked.slice(0, 6).sort((a, b) => (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0));
-      } else {
-        // Split into Live (all always shown), Upcoming (soonest first), Finished (most recent first)
+      const buildChronologicalAnchorList = (items, opts) => {
+        const maxPre = (opts && opts.maxPre) || 24;
+        const maxPost = (opts && opts.maxPost) || 24;
+        const preferFuture = !!(opts && opts.preferFuture);
         const liveList = [];
         const upcomingList = [];
         const finishedList = [];
-        visibleEvents.forEach(item => {
+        items.forEach(item => {
           const st = getEventStatus(item.ev).state || '';
           if (st === 'in') liveList.push(item);
           else if (st === 'pre') upcomingList.push(item);
@@ -9992,35 +10048,64 @@
         upcomingList.sort((a, b) => (new Date(a.ev.date).getTime() || 0) - (new Date(b.ev.date).getTime() || 0));
         finishedList.sort((a, b) => (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0));
 
-        // Always show ALL live matches; fill remaining slots up to 6 with 3 upcoming + 3 finished (fallback to the other type if one runs out)
-        const chosenLive = liveList.slice();
-        const remaining = Math.max(0, 6 - chosenLive.length);
-        const targetPre = Math.ceil(remaining / 2);
-        const targetPost = Math.floor(remaining / 2);
+        const chosenLive = liveList.slice().sort((a, b) => (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0));
+        const chosenPre = upcomingList.slice(0, maxPre).sort((a, b) => (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0));
+        const chosenPost = finishedList.slice(0, maxPost); // already descending
 
-        const chosenPre = upcomingList.slice(0, targetPre);
-        const chosenPost = finishedList.slice(0, targetPost);
-
-        let deficit = remaining - (chosenPre.length + chosenPost.length);
-        if (deficit > 0 && upcomingList.length > chosenPre.length) {
-          const extraPre = upcomingList.slice(chosenPre.length, chosenPre.length + deficit);
-          extraPre.forEach(x => chosenPre.push(x));
-          deficit -= extraPre.length;
+        // Keep exact default 6-card visible window centered around live/now, scrollable up (future) & down (past)
+        const rem = Math.max(0, 6 - chosenLive.length);
+        let visPre = preferFuture
+          ? 0
+          : Math.min(chosenPre.length, Math.ceil(rem / 2));
+        let visPost = preferFuture
+          ? Math.min(chosenPost.length, rem >= 4 ? 1 : 0)
+          : Math.min(chosenPost.length, Math.floor(rem / 2));
+        if (preferFuture) {
+          visPre = Math.min(chosenPre.length, rem - visPost);
         }
-        if (deficit > 0 && finishedList.length > chosenPost.length) {
-          const extraPost = finishedList.slice(chosenPost.length, chosenPost.length + deficit);
-          extraPost.forEach(x => chosenPost.push(x));
+        let def = rem - (visPre + visPost);
+        if (def > 0 && chosenPre.length > visPre) {
+          const add = Math.min(def, chosenPre.length - visPre);
+          visPre += add;
+          def -= add;
         }
+        if (def > 0 && chosenPost.length > visPost) {
+          visPost += Math.min(def, chosenPost.length - visPost);
+        }
+        matchListAnchorIdx = Math.max(0, chosenPre.length - visPre);
+        return chosenPre.concat(chosenLive, chosenPost);
+      };
 
-        // Display in continuous chronological order (farthest upcoming at top -> closest upcoming -> live -> most recent finished -> older finished)
-        topMatches = chosenPre.concat(chosenLive, chosenPost).sort((a, b) => {
-          const ta = new Date(a.ev.date).getTime() || 0;
-          const tb = new Date(b.ev.date).getTime() || 0;
-          return tb - ta;
+      let topMatches = [];
+      if (activeFutbolTab === 'otros') {
+        const oLive = [];
+        const oPre = [];
+        const oPost = [];
+        visibleEvents.forEach(item => {
+          const st = getEventStatus(item.ev).state || '';
+          if (st === 'in') oLive.push(item);
+          else if (st === 'pre') oPre.push(item);
+          else oPost.push(item);
         });
+        oLive.sort((a, b) => (b.interestScore || 0) - (a.interestScore || 0));
+        oPre.sort((a, b) => {
+          const isDiff = (b.interestScore || 0) - (a.interestScore || 0);
+          if (isDiff !== 0) return isDiff;
+          return (new Date(a.ev.date).getTime() || 0) - (new Date(b.ev.date).getTime() || 0);
+        });
+        oPost.sort((a, b) => {
+          const isDiff = (b.interestScore || 0) - (a.interestScore || 0);
+          if (isDiff !== 0) return isDiff;
+          return (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0);
+        });
+        topMatches = buildChronologicalAnchorList(oLive.concat(oPre.slice(0, 24), oPost.slice(0, 6)), {
+          maxPre: 24,
+          maxPost: 6,
+          preferFuture: true
+        });
+      } else {
+        topMatches = buildChronologicalAnchorList(visibleEvents);
       }
-
-      ml.style.gridTemplateRows = `repeat(${Math.max(6, topMatches.length)}, 1fr)`;
 
       ml.innerHTML = '';
       topMatches.forEach(item => {
@@ -10134,6 +10219,10 @@
         };
         ml.appendChild(card);
       });
+      syncMatchListScrollAnchor();
+      if (ml.clientHeight === 0) {
+        requestAnimationFrame(() => syncMatchListScrollAnchor());
+      }
     }
 
     let lastWidgetsUpdatedAt = 0;
@@ -10228,7 +10317,8 @@
       otrosSlugs: ['bra.1', 'eng.fa', 'esp.copa_del_rey', 'ita.coppa_italia', 'usa.1', 'por.1', 'ksa.1'],
       otrosTags:  ['BRASILEIRÃO', 'FA CUP', 'COPA REY', 'COPPA ITA', 'MLS', 'PORTUGAL', 'SAUDÍ'],
       otrosData:  [null, null, null, null, null, null, null],
-      otrosLive:  [false, false, false, false, false, false, false]
+      otrosLive:  [false, false, false, false, false, false, false],
+      otrosHistory: []
     };
 
     async function mapLimit(items, limit, fn) {
@@ -10343,7 +10433,7 @@
           ],
           selecciones: s.selSlugs.map((_, i) => ({ tag: s.selTags[i], data: s.selData[i] })).concat(s.selHistory),
           europa: s.eurSlugs.map((_, i) => ({ tag: s.eurTags[i], data: s.eurData[i] })).concat(s.eurHistory),
-          otros: s.otrosSlugs.map((_, i) => ({ tag: s.otrosTags[i], data: s.otrosData[i] }))
+          otros: s.otrosSlugs.map((_, i) => ({ tag: s.otrosTags[i], data: s.otrosData[i] })).concat(s.otrosHistory)
         }
       };
     }
@@ -10381,6 +10471,12 @@
           histTasks.push({ list: 'eur', tag: s.eurTags[c], url: `https://site.api.espn.com/apis/site/v2/sports/soccer/${s.eurSlugs[c]}/scoreboard?dates=${ymd}` });
         });
       }
+      for (let c = 0; c < s.otrosSlugs.length; c++) {
+        if (!s.otrosData[c]) continue;
+        extractCalendarDatesFromBoard(s.otrosData[c], 0, 5).forEach(ymd => {
+          histTasks.push({ list: 'otros', tag: s.otrosTags[c], url: `https://site.api.espn.com/apis/site/v2/sports/soccer/${s.otrosSlugs[c]}/scoreboard?dates=${ymd}` });
+        });
+      }
       const nowLocal = new Date();
       for (let offset = 0; offset <= 14; offset++) {
         const dt = new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() + offset);
@@ -10398,16 +10494,18 @@
         const d = await safeNativeJson(t.url);
         return (d && Array.isArray(d.events) && d.events.length) ? { list: t.list, tag: t.tag, data: d } : null;
       });
-      const newArg = [], newSel = [], newEur = [];
+      const newArg = [], newSel = [], newEur = [], newOtros = [];
       fetched.forEach(item => {
         if (!item) return;
         if (item.list === 'arg') newArg.push({ tag: item.tag, data: item.data });
         else if (item.list === 'sel') newSel.push({ tag: item.tag, data: item.data });
         else if (item.list === 'eur') newEur.push({ tag: item.tag, data: item.data });
+        else if (item.list === 'otros') newOtros.push({ tag: item.tag, data: item.data });
       });
       if (newArg.length) s.argHistory = newArg;
       if (newSel.length) s.selHistory = newSel;
       if (newEur.length) s.eurHistory = newEur;
+      if (newOtros.length) s.otrosHistory = newOtros;
       s.historyTs = Date.now();
     }
 

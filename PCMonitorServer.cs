@@ -2308,6 +2308,7 @@ namespace PCMonitor
             string[] otrosSlugs = new string[] { "bra.1", "eng.fa", "esp.copa_del_rey", "ita.coppa_italia", "usa.1", "por.1", "ksa.1" };
             string[] otrosTags  = new string[] { "BRASILEIRÃO", "FA CUP", "COPA REY", "COPPA ITA", "MLS", "PORTUGAL", "SAUDÍ" };
             string[] otrosData  = new string[] { "null", "null", "null", "null", "null", "null", "null" };
+            List<string> otrosHistory = new List<string>();
 
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             ServicePointManager.DefaultConnectionLimit = 16;
@@ -2457,6 +2458,23 @@ namespace PCMonitor
                         }
                         if (newEurHist.Count > 0) eurHistory = newEurHist;
 
+                        // Fetch upcoming dates for OTROS leagues so future fixtures dominate over finished matches
+                        List<string> newOtrosHist = new List<string>();
+                        for (int c = 0; c < otrosSlugs.Length; c++)
+                        {
+                            if (otrosData[c] == "null") continue;
+                            List<string> oDates = ExtractRecentCalendarDates(otrosData[c], 0, 5);
+                            for (int d = 0; d < oDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + otrosSlugs[c] + "/scoreboard?dates=" + oDates[d]);
+                                if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                                {
+                                    newOtrosHist.Add("{\"tag\":\"" + otrosTags[c] + "\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newOtrosHist.Count > 0) otrosHistory = newOtrosHist;
+
                         lastHistoryUtc = DateTime.UtcNow;
                     }
 
@@ -2512,6 +2530,7 @@ namespace PCMonitor
                         if (c > 0) sb.Append(",");
                         sb.Append("{\"tag\":\"").Append(otrosTags[c]).Append("\",\"data\":").Append(otrosData[c]).Append("}");
                     }
+                    for (int h = 0; h < otrosHistory.Count; h++) sb.Append(",").Append(otrosHistory[h]);
                     sb.Append("]");
 
                     sb.Append("}}");
