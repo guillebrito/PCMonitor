@@ -57,7 +57,8 @@ public class PCMonitorBridge {
     private static final String PREFS_NAME = "pcmonitor_prefs";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_BRIGHTNESS = "screen_brightness";
-    private static final String DEFAULT_SERVER_URL = "http://192.168.42.224:8080";
+    private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
+    private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final String CACHED_INDEX_FILENAME = "cached_index.html";
 
@@ -299,11 +300,41 @@ public class PCMonitorBridge {
         return discoverPcUrlInternal(true);
     }
 
+    @JavascriptInterface
+    public int getDisconnectSleepSeconds() {
+        return prefs.getInt(KEY_DISCONNECT_SLEEP, 20);
+    }
+
+    @JavascriptInterface
+    public void setDisconnectSleepSeconds(int sec) {
+        int clamped = Math.max(5, Math.min(300, sec));
+        prefs.edit().putInt(KEY_DISCONNECT_SLEEP, clamped).apply();
+    }
+
+    @JavascriptInterface
+    public void cancelDisconnectSleep() {
+        if (destroyed || activity == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (activity instanceof MainActivity) {
+                    ((MainActivity) activity).cancelDisconnectSleep();
+                }
+            }
+        });
+    }
+
     private String discoverPcUrlInternal(boolean deepScan) {
+        // Priority 0: fixed USB ADB reverse tunnel (never changes with DHCP)
+        if (probePcStats(DEFAULT_SERVER_URL, 450)) {
+            setServerUrl(DEFAULT_SERVER_URL);
+            return DEFAULT_SERVER_URL;
+        }
+
         Set<String> phase1 = new LinkedHashSet<>();
+        phase1.add(DEFAULT_SERVER_URL);
         String saved = getServerUrl();
         if (!saved.isEmpty()) phase1.add(saved);
-        phase1.add(DEFAULT_SERVER_URL);
 
         List<String> gateways = getActiveGateways();
         for (String gw : gateways) {
@@ -602,6 +633,18 @@ public class PCMonitorBridge {
     public void notifyVisibility(boolean visible) {
         if (destroyed) return;
         postJs("if(window.__onAppVisibility){window.__onAppVisibility(" + (visible ? "true" : "false") + ");}");
+    }
+
+    public void notifyUsbConnection(boolean connected, int countdownSec) {
+        if (destroyed) return;
+        postJs("if(window.__onUsbConnection){window.__onUsbConnection("
+                + (connected ? "true" : "false") + "," + countdownSec + ");}");
+    }
+
+    public void notifyStandbyBlackout(boolean active) {
+        if (destroyed) return;
+        postJs("if(window.__onStandbyBlackout){window.__onStandbyBlackout("
+                + (active ? "true" : "false") + ");}");
     }
 
     public void pushBatteryToWebView(Intent batteryIntent) {

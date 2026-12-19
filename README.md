@@ -8,10 +8,11 @@ Funciona con la **App Android (APK)** o desde Chrome (**PWA**) junto al servidor
 
 ## ¿Qué trae la app?
 
-1. **Hardware:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS.
-2. **Control de la PC:** accesos directos, volumen por aplicación, reproductor multimedia y controles de energía.
-3. **Reloj, Clima y Fútbol:** hora, pronóstico, resultados y próximos partidos con alertas en vivo y centro de Torneos.
-4. **Vista Cine (PiP):** reproduce en el celular la ventana Picture-in-Picture de Chrome con controles táctiles.
+1. **Hardware y resumen post-partida:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS; al cerrar un juego muestra una tarjeta resumen de la sesión (FPS promedio/máximo/1% Low y temperaturas pico, excluyendo SWGoH).
+2. **Control de la PC y Botonera:** accesos rápidos personalizables desde la PC (orden, visibilidad, apps/URLs propias y botón **Captura**), hub de **Audio & Mezclador** compacto con scroll fluido, reproductor multimedia, confirmación por pulsación prolongada (*hold-to-confirm*) para **Suspender / Reiniciar / Apagar**, y **Lanzador de Juegos** (Steam, Xbox, Epic y EA) con orden **A–Z / Recientes** (`recent_games.json`, ignorado por Git).
+3. **Discord avanzado:** sincronización de **Silenciar / Ensordecer**, barra de canal de voz activo con participantes hablando en vivo, cambio entre **VAD / Push-to-Talk** y desconexión directa del canal.
+4. **Reloj, Clima, Fútbol y Modo Estadio:** hora, pronóstico por hora, resultados, Torneos y **Modo Estadio** OLED en pantalla completa fijado a un partido en vivo.
+5. **Simulador Demo, respaldo y USB:** **Modo Demo** para probar alertas y telemetría sin juegos abiertos, respaldo automático de preferencias del celular en `phone_prefs_backup.json` (ignorado por Git), y túnel ADB fijo (`http://127.0.0.1:8080`) con encendido/apagado automático de pantalla.
 
 ---
 
@@ -43,7 +44,10 @@ Si preferís compilar solo el ejecutable manualmente con `csc.exe`:
 ```powershell
 & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /out:'PCMonitor.exe' /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Runtime.dll /r:'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll' /r:'C:\Windows\System32\WinMetadata\Windows.Media.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Storage.winmd' 'src\*.cs'
 ```
-Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Opcionalmente podés crear `config.json` (ignorado por Git) para personalizar rutas de apps, puerto, `idleTimeoutSeconds` o `apiToken`.
+Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Su ventana en la PC adapta el tema visual (**OLED**, **Amber** o **Crimson**) en vivo y organiza los ajustes en tres pestañas:
+- **Estado y Conexión:** URLs de acceso, estado USB/ADB, selector de tema, inicio con Windows y tiempo de apagado al desconectar USB.
+- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática o manual y equipos de *"Los más grandes"*) y **Botonera y Reglas** (reordenar, ocultar, elegir desde un catálogo de botones predeterminados o crear accesos `.exe`/URLs desde cero, y activar o quitar reglas especiales de Stremio y SWGoH). Todo se guarda en `config.json` (ignorado por Git).
+- **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Fin de Juego`).
 
 ### 3. Instalar en el celular
 - **App Android (APK):**
@@ -54,7 +58,7 @@ Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Opcionalm
      gradle assembleDebug --no-daemon
      adb install -r "app\build\outputs\apk\debug\app-debug.apk"
      ```
-  3. Abrí **PCMonitor** en el celular. Tocando el estado (`LIVE` / `PC APAGADA` en las pantallas 1 o 2) podés guardar la IP de tu PC o usar **Buscar PC automáticamente**.
+  3. Abrí **PCMonitor** en el celular. Con USB y ADB activos se conecta automáticamente a la IP fija `http://127.0.0.1:8080`. *(Opcional)* Para que la pantalla se apague físicamente justo a los 20 s al desconectar el cable, habilitá el permiso **Modificar configuración del sistema** para PCMonitor en Android.
 - **Navegador / PWA:** conectá el celular por **USB Tethering** o a la misma red Wi-Fi, abrí la URL que muestra `PCMonitor` en Chrome y elegí **Agregar a pantalla de inicio**.
 
 **Atajos desde la PC:** `Ctrl + RePág` / `Ctrl + AvPág` cambian de pantalla en el celular.
@@ -83,7 +87,7 @@ Para que los botones **Silenciar** y **Ensordecer** se sincronicen en tiempo rea
 
 ```text
 PCMonitor/
-├── src/                 # Servidor modular C# 5.0 (HTTP, telemetría, audio, Discord, PiP, widgets)
+├── src/                 # Servidor modular C# 5.0 (HTTP, telemetría, audio, Discord IPC, juegos, demo, respaldo, Tray UI)
 ├── build.ps1            # Script único: valida JS, sincroniza assets, compila PC y APK
 ├── index.html           # Interfaz OLED (APK y PWA)
 ├── trophies/            # Copas PNG para Torneos

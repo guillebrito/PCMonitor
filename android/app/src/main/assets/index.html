@@ -2273,11 +2273,42 @@
       box-shadow: 0 0 18px rgba(88, 101, 242, 0.48), inset 0 0 14px rgba(88, 101, 242, 0.22);
     }
     .sd-mixer.flash,
-    .sd-audio.flash {
+    .sd-audio.flash,
+    .sd-audio-hub.flash {
       color: #fbbf24;
       border-color: #fbbf24;
       background: rgba(245, 158, 11, 0.28);
       box-shadow: 0 0 20px rgba(245, 158, 11, 0.50), inset 0 0 14px rgba(245, 158, 11, 0.22);
+    }
+    .sd-audio-hub {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.28);
+      background: linear-gradient(160deg, #15110a 0%, #090704 100%);
+    }
+    .sd-audio-hub span { color: #e5d2a1; }
+    .sd-audio-hub svg { color: #fbbf24; }
+    .sd-screenshot {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.24);
+      background: linear-gradient(160deg, #0b1218 0%, #05090d 100%);
+    }
+    .sd-screenshot span { color: #bfd9eb; }
+    .sd-screenshot.flash {
+      color: #38bdf8;
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.26);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), inset 0 0 14px rgba(56, 189, 248, 0.22);
+    }
+    .sd-custom.is-open {
+      color: var(--cyan);
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.16);
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.14);
+    }
+    .sd-custom.flash {
+      color: #ffffff;
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.26);
     }
     .sd-btn.flash span { color: #ffffff; }
 
@@ -2302,6 +2333,8 @@
     }
 
     .pwr-opt {
+      position: relative;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -2314,13 +2347,46 @@
       font-size: 14px;
       font-weight: 800;
       cursor: pointer;
-      transition: transform 0.1s ease;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
     }
     .pwr-opt:active { transform: scale(0.96); }
+    .pwr-opt .hold-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.42;
+      transition: width 0.08s linear;
+    }
+    .pwr-opt .hold-label {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      line-height: 1.15;
+    }
+    .pwr-opt .hold-sub {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      opacity: 0.72;
+    }
+    .pwr-opt.is-holding { transform: scale(0.97); }
     .pwr-lock    { border-color: rgba(56, 189, 248, 0.45); color: #38bdf8; }
     .pwr-sleep   { border-color: rgba(168, 85, 247, 0.45); color: #c084fc; }
+    .pwr-sleep .hold-fill { background: linear-gradient(90deg, rgba(168, 85, 247, 0.35), rgba(192, 132, 252, 0.85)); }
     .pwr-restart { border-color: rgba(245, 158, 11, 0.50); color: #fbbf24; }
+    .pwr-restart .hold-fill { background: linear-gradient(90deg, rgba(245, 158, 11, 0.35), rgba(251, 191, 36, 0.88)); }
     .pwr-off     { border-color: rgba(255, 61, 87, 0.55);  background: rgba(255, 61, 87, 0.12); color: #ff5c72; }
+    .pwr-off .hold-fill { background: linear-gradient(90deg, rgba(255, 61, 87, 0.42), rgba(255, 61, 87, 0.95)); }
 
     /* Bottom Pagination Dots */
     .dots {
@@ -3087,37 +3153,61 @@
     }
     .champ-overlay.theme-arg .champ-dismiss { color: rgba(248, 250, 252, 0.85); }
 
-    /* Mixer Modal */
+    /* Mixer Modal & Audio Hub Redesigned */
     .mixer-row {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px 10px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(255, 255, 255, 0.045);
       border: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
     }
     .mixer-row.is-game {
       border-color: rgba(0, 230, 118, 0.45);
       background: rgba(0, 230, 118, 0.08);
     }
-    .mixer-name-col {
-      width: 155px;
-      flex-shrink: 0;
+    .mixer-top-row {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .mixer-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #eef4ff;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .mixer-tag {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      text-align: center;
+    }
+    .mixer-row.is-game .mixer-tag { color: var(--fps); }
+    .mixer-ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
       min-width: 0;
     }
-    .mixer-name { font-size: 13px; font-weight: 800; color: #eef4ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mixer-tag { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--muted); }
-    .mixer-row.is-game .mixer-tag { color: var(--fps); }
     .mixer-mute-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
       color: #dce7f7;
       display: flex;
       align-items: center;
@@ -3126,7 +3216,42 @@
       flex-shrink: 0;
     }
     .mixer-mute-btn.muted { color: #ff5c72; border-color: rgba(255, 61, 87, 0.5); background: rgba(255, 61, 87, 0.15); }
-    .mixer-pct { width: 38px; text-align: right; font-size: 12.5px; font-weight: 800; color: #fbbf24; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .mixer-pct { width: 42px; text-align: right; font-size: 13px; font-weight: 800; color: #fbbf24; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    #audioHubModal .vol-slider-wrap {
+      flex: 1;
+      min-height: 34px;
+      height: 34px;
+    }
+    #audioHubModal .vol-track {
+      height: 11px;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    #audioHubModal .vol-fill {
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+    }
+    #audioHubModal .vol-slider {
+      height: 34px;
+      touch-action: pan-x;
+    }
+    #audioHubModal .vol-slider::-webkit-slider-runnable-track {
+      height: 11px;
+    }
+    #audioHubModal .vol-slider::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+      margin-top: -6.5px;
+      background: #fbbf24;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      border: 2px solid #0b0e16;
+    }
+    #audioHubModal .vol-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      background: #fbbf24;
+      border: 2px solid #0b0e16;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+    }
     #mixerModal .vol-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
     #mixerModal .vol-slider::-webkit-slider-thumb { background: #fbbf24; box-shadow: 0 0 10px rgba(251, 191, 36, 0.78); }
     #mixerModal .vol-slider::-moz-range-thumb { background: #fbbf24; border: none; box-shadow: 0 0 10px rgba(251, 191, 36, 0.78); }
@@ -3586,10 +3711,707 @@
       padding-left: 2px;
     }
     .df-hours-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      display: flex;
+      overflow-x: auto;
       gap: 6px;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
+    .df-hours-grid::-webkit-scrollbar { display: none; }
+    .df-hours-grid .hr-cell {
+      flex: 0 0 64px;
+      min-width: 64px;
+    }
+    .df-hours-grid .hr-cell.is-now {
+      border-color: rgba(0, 229, 255, 0.65);
+      background: rgba(0, 229, 255, 0.12);
+    }
+    .df-hours-grid .hr-cell.is-nextday {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    /* Unified Audio & Mixer Hub */
+    .audio-hub-box,
+    #audioHubModal .audio-hub-box {
+      width: 98vw;
+      max-width: 98vw;
+      max-height: 94dvh;
+      height: 92dvh;
+      padding: 10px 14px;
+      gap: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .audio-hub-cols {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 0.9fr 1.25fr;
+      gap: 12px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .audio-hub-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .audio-hub-col .audio-list {
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      overflow-x: hidden;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 4px;
+      padding-bottom: 8px;
+      gap: 7px;
+    }
+    .audio-hub-sub {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      color: #fbbf24;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .audio-hub-live-pill {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      color: #00e676;
+      background: rgba(0, 230, 118, 0.12);
+      border: 1px solid rgba(0, 230, 118, 0.35);
+      border-radius: 999px;
+      padding: 2px 7px;
+    }
+
+    /* ==================== FEATURE #6: DISCORD VOICE BAR & MODAL ==================== */
+    .discord-voice-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: linear-gradient(90deg, rgba(88, 101, 242, 0.24), rgba(16, 185, 129, 0.12));
+      border: 1px solid rgba(108, 119, 255, 0.45);
+      color: #e6e9ff;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .discord-voice-bar.show { display: flex; }
+    .discord-voice-bar:active { transform: scale(0.98); }
+    .dv-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .dv-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #23a559;
+      box-shadow: 0 0 8px #23a559;
+      flex-shrink: 0;
+    }
+    .dv-chan {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dv-count {
+      font-size: 10px;
+      font-weight: 800;
+      color: #a5b4fc;
+      background: rgba(88, 101, 242, 0.22);
+      padding: 1px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .discord-modal-box {
+      width: 92vw;
+      max-width: 560px;
+      max-height: 90dvh;
+      border-color: rgba(108, 119, 255, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dc-participants {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      max-height: 50dvh;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+    .dc-user-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dc-user-row.speaking {
+      border-color: #23a559;
+      background: rgba(35, 165, 89, 0.14);
+      box-shadow: 0 0 12px rgba(35, 165, 89, 0.28);
+    }
+    .dc-user-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dc-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #5865f2, #312e81);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+    }
+    .dc-user-row.speaking .dc-avatar {
+      border-color: #23a559;
+      animation: dcSpeakPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes dcSpeakPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(35, 165, 89, 0.72); }
+      50% { box-shadow: 0 0 0 5px rgba(35, 165, 89, 0); }
+    }
+    .dc-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #eef4ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dc-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .dc-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 61, 87, 0.2);
+      border: 1px solid rgba(255, 61, 87, 0.45);
+      color: #ff8090;
+    }
+    .dc-badge.live {
+      background: rgba(35, 165, 89, 0.2);
+      border-color: rgba(35, 165, 89, 0.5);
+      color: #4ade80;
+    }
+    .dc-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dc-act-btn {
+      flex: 1;
+      min-width: 130px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(108, 119, 255, 0.45);
+      background: rgba(88, 101, 242, 0.16);
+      color: #e0e7ff;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dc-act-btn.danger {
+      border-color: rgba(255, 61, 87, 0.55);
+      background: rgba(255, 61, 87, 0.16);
+      color: #ff6b81;
+    }
+    .dc-act-btn:active { transform: scale(0.97); }
+
+    /* ==================== FEATURE #7: DEMO MODE BADGE & MODAL ==================== */
+    .demo-badge {
+      position: fixed;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 85;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid #fbbf24;
+      color: #fef08a;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+      animation: demoGlow 1.8s ease-in-out infinite;
+    }
+    .demo-badge.show { display: inline-flex; }
+    @keyframes demoGlow {
+      0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.42); }
+      50% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.85); }
+    }
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .demo-ev-btn {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .demo-ev-btn:active { transform: scale(0.95); }
+    .demo-ev-btn.goal { border-color: rgba(0, 230, 118, 0.5); color: #4ade80; }
+    .demo-ev-btn.yellow { border-color: rgba(250, 204, 21, 0.5); color: #fde047; }
+    .demo-ev-btn.red { border-color: rgba(255, 61, 87, 0.5); color: #ff6b81; }
+    .demo-ev-btn.exit { grid-column: 1 / -1; border-color: rgba(255, 61, 87, 0.65); background: rgba(255, 61, 87, 0.16); color: #ff8090; }
+
+    /* ==================== FEATURE #8: GAMES LAUNCHER MODAL ==================== */
+    .games-modal-box {
+      width: 97vw;
+      max-width: 97vw;
+      height: 92dvh;
+      max-height: 94dvh;
+      padding: 10px 14px;
+      gap: 8px;
+      border-color: rgba(56, 189, 248, 0.5);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .games-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .games-search {
+      flex: 1;
+      min-width: 140px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+    .games-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .games-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .games-pill.active {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+    }
+    .games-sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .games-sort-btn:active { transform: scale(0.95); }
+    .games-sort-btn.is-recent {
+      border-color: rgba(0, 230, 118, 0.5);
+      background: rgba(0, 230, 118, 0.16);
+      color: #bbf7d0;
+    }
+    .games-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 4px;
+      padding-bottom: 10px;
+    }
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 10px;
+    }
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0d1320;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .game-card:active { transform: scale(0.95); border-color: #38bdf8; }
+    .game-cover-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(155deg, #172554 0%, #0f172a 55%, #090d16 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .game-cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+    .game-cover-fallback {
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #bae6fd;
+      line-height: 1.2;
+    }
+    .game-plat-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(5, 8, 15, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e2e8f0;
+    }
+    .game-plat-badge.steam { border-color: rgba(56, 189, 248, 0.65); color: #7dd3fc; }
+    .game-plat-badge.xbox { border-color: rgba(34, 197, 94, 0.65); color: #86efac; }
+    .game-plat-badge.epic { border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    .game-plat-badge.ea { border-color: rgba(244, 63, 94, 0.65); color: #fda4af; }
+    .game-title {
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #eef4ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    /* ==================== FEATURE #9: POST-SESSION GAMING CARD ==================== */
+    .postgame-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 96;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.86);
+      padding: 16px;
+    }
+    .postgame-overlay.open { display: flex; }
+    .postgame-card {
+      width: 92vw;
+      max-width: 560px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, #0b1322 0%, #06090f 100%);
+      border: 1.5px solid rgba(0, 230, 118, 0.55);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92), 0 0 32px rgba(0, 230, 118, 0.16);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pg-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pg-eyebrow {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: #00e676;
+      text-transform: uppercase;
+    }
+    .pg-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+    .pg-dur {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .pg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .pg-stat {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+    .pg-stat-lbl {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .pg-stat-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .pg-stat-val.fps { color: #00e676; }
+    .pg-stat-val.temp { color: #fbbf24; }
+
+    /* ==================== FEATURE #10: STADIUM MODE OVERLAY ==================== */
+    .match-stadium-btn {
+      border: 1px solid rgba(0, 230, 118, 0.45);
+      background: rgba(0, 230, 118, 0.12);
+      color: #86efac;
+      border-radius: 7px;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+    .match-stadium-btn:active { transform: scale(0.92); }
+    .stadium-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 98;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #000000;
+      padding: 14px 20px;
+      user-select: none;
+      transition: background 0.25s ease;
+    }
+    .stadium-overlay.open { display: flex; }
+    .stadium-overlay.goal-flash {
+      animation: stadiumGoalFlash 1.2s ease-out;
+    }
+    @keyframes stadiumGoalFlash {
+      0% { background: rgba(0, 230, 118, 0.42); }
+      35% { background: rgba(0, 230, 118, 0.20); }
+      100% { background: #000000; }
+    }
+    .stadium-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .stadium-overlay.show-controls .stadium-controls {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .stadium-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      min-height: 0;
+    }
+    .stadium-clock-pill {
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: rgba(255, 61, 87, 0.22);
+      border: 1.5px solid #ff3d57;
+      color: #ff8090;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .stadium-clock-pill.post {
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(148, 163, 184, 0.5);
+      color: #cbd5e1;
+    }
+    .stadium-clock-pill.pre {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+    }
+    .stadium-board {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+    .stadium-team {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .stadium-team img {
+      width: clamp(54px, 18vh, 92px);
+      height: clamp(54px, 18vh, 92px);
+      object-fit: contain;
+    }
+    .stadium-team-name {
+      font-size: clamp(16px, 4.6vh, 26px);
+      font-weight: 900;
+      color: #ffffff;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .stadium-score {
+      font-size: clamp(54px, 24vh, 118px);
+      font-weight: 900;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .stadium-events {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      min-height: 28px;
+      max-width: 92vw;
+    }
+    .stadium-ev-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    /* USB Disconnect Standby Curtain & Countdown Toast */
+    #standbyCurtain {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      user-select: none;
+    }
+    #standbyCurtain.active { display: flex; }
+    #usbSleepToast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99998;
+      background: rgba(16, 20, 30, 0.96);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      color: #fef3c7;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    #usbSleepToast.show { display: flex; }
 
     /* Audio Output Picker Modal */
     .audio-modal-box {
@@ -4284,6 +5106,10 @@
     </div>
   </div>
 
+  <div class="demo-badge" id="demoBadge" onclick="openDemoModal()" title="Modo Demo activo · Tocá para controles">
+    <span>●</span><span>DEMO</span>
+  </div>
+
   <div class="modal-bg" id="powerModal" onclick="if(event.target===this) closePowerModal()">
     <div class="power-modal-box">
       <div class="audio-modal-head">
@@ -4292,9 +5118,18 @@
       </div>
       <div class="power-grid">
         <button class="pwr-opt pwr-lock" onclick="execPower('lock')">🔒 Bloquear</button>
-        <button class="pwr-opt pwr-sleep" onclick="execPower('sleep')">🌙 Suspender</button>
-        <button class="pwr-opt pwr-restart" onclick="execPower('restart')">🔄 Reiniciar</button>
-        <button class="pwr-opt pwr-off" onclick="execPower('shutdown')">⏻ Apagar</button>
+        <button class="pwr-opt pwr-sleep hold-required" data-power-action="sleep" data-power-label="🌙 Suspender">
+          <span class="hold-fill"></span>
+          <span class="hold-label"><span class="hold-title">🌙 Suspender</span><span class="hold-sub">Mantené 1.2s</span></span>
+        </button>
+        <button class="pwr-opt pwr-restart hold-required" data-power-action="restart" data-power-label="🔄 Reiniciar">
+          <span class="hold-fill"></span>
+          <span class="hold-label"><span class="hold-title">🔄 Reiniciar</span><span class="hold-sub">Mantené 1.2s</span></span>
+        </button>
+        <button class="pwr-opt pwr-off hold-required" data-power-action="shutdown" data-power-label="⏻ Apagar">
+          <span class="hold-fill"></span>
+          <span class="hold-label"><span class="hold-title">⏻ Apagar</span><span class="hold-sub">Mantené 1.2s</span></span>
+        </button>
         <button class="pwr-opt" id="oledDimBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleOledDim()">🌙 Atenuado Nocturno: OFF</button>
         <button class="pwr-opt" id="ecoModeBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleEcoMode()">⚡ Modo Ahorro (Eco): OFF</button>
         <div class="hw-bright-row" id="hwBrightRow">
@@ -4313,17 +5148,148 @@
     </div>
   </div>
 
-  <div class="modal-bg" id="audioModal" onclick="if(event.target===this) closeAudioModal()">
-    <div class="audio-modal-box">
-      <div class="audio-modal-head">
-        <span class="tag" style="color:#fbbf24; font-size:13.5px;">Salida de Audio</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeAudioModal()">Cerrar</button>
+  <div class="modal-bg" id="audioHubModal" onclick="if(event.target===this) closeAudioHubModal()">
+    <div class="audio-modal-box audio-hub-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="audio-modal-head" style="flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:9px;">
+          <span class="tag" style="color:#fbbf24; font-size:14.5px;">Audio &amp; Mezclador</span>
+          <span class="audio-hub-live-pill">EN VIVO</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="m-btn cancel" style="flex:0; padding:6px 12px; font-size:13px;" onclick="refreshAudioHubNow()">↻</button>
+          <button class="m-btn cancel" style="flex:0; padding:6px 16px; font-size:13px;" onclick="closeAudioHubModal()">Cerrar</button>
+        </div>
       </div>
-      <div class="audio-list" id="audioList">
-        <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>
+      <div class="audio-hub-cols">
+        <div class="audio-hub-col">
+          <div class="audio-hub-sub"><span>Salidas de Audio</span></div>
+          <div class="audio-list" id="audioList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+            <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>
+          </div>
+        </div>
+        <div class="audio-hub-col">
+          <div class="audio-hub-sub"><span>Mezclador de Apps</span></div>
+          <div class="audio-list" id="mixerList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+            <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
+  <div class="modal-bg" id="discordModal" onclick="if(event.target===this) closeDiscordModal()">
+    <div class="audio-modal-box discord-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="audio-modal-head">
+        <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+          <span class="tag" style="color:#818cf8; font-size:13.5px;">Discord Voz</span>
+          <span id="dcChannelTitle" style="font-size:12px; font-weight:800; color:#eef4ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin canal</span>
+        </div>
+        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDiscordModal()">Cerrar</button>
+      </div>
+      <div class="dc-participants" id="dcParticipants">
+        <div style="font-size:12.5px; color:var(--muted); text-align:center; padding:14px;">Sin datos de voz</div>
+      </div>
+      <div class="dc-actions">
+        <button class="dc-act-btn" id="dcVoiceModeBtn" onclick="discordVoiceAction('voicemode')">🎙️ Modo: --</button>
+        <button class="dc-act-btn danger" onclick="discordVoiceAction('leave')">📵 Desconectar de voz</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="demoModal" onclick="if(event.target===this) closeDemoModal()">
+    <div class="audio-modal-box" style="border-color:rgba(251,191,36,0.6); max-width:420px; width:92vw;">
+      <div class="audio-modal-head">
+        <span class="tag" style="color:#fbbf24; font-size:13.5px;">Simulador · Modo Demo</span>
+        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDemoModal()">Cerrar</button>
+      </div>
+      <div class="demo-grid">
+        <button class="demo-ev-btn goal" onclick="triggerDemoEvent('goal')">⚽ Gol</button>
+        <button class="demo-ev-btn yellow" onclick="triggerDemoEvent('yellow')">🟨 Amarilla</button>
+        <button class="demo-ev-btn red" onclick="triggerDemoEvent('red')">🟥 Roja</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('final')">🏁 Final</button>
+        <button class="demo-ev-btn" style="grid-column: span 2;" onclick="triggerDemoEvent('game_end')">🎮 Fin de Juego (Card)</button>
+        <button class="demo-ev-btn exit" onclick="exitDemoMode()">Salir de Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="gamesModal" onclick="if(event.target===this) closeGamesModal()">
+    <div class="audio-modal-box games-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="audio-modal-head" style="flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="tag" style="color:#38bdf8; font-size:14px;">Juegos</span>
+          <button class="games-sort-btn" id="gamesSortBtn" onclick="toggleGamesSort()" title="Cambiar orden">↕ A–Z</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="m-btn" style="flex:0; padding:6px 12px; font-size:12px; background:rgba(56,189,248,0.2); border:1px solid rgba(56,189,248,0.5); color:#bae6fd; white-space:nowrap;" onclick="runAction('steam'); closeGamesModal();">Abrir Steam</button>
+          <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeGamesModal()">Cerrar</button>
+        </div>
+      </div>
+      <div class="games-toolbar" id="gamesToolbar">
+        <input class="games-search" id="gamesSearchInput" type="search" placeholder="Buscar juego..." oninput="renderGamesView()" />
+        <div class="games-pills" id="gamesPlatPills">
+          <button class="games-pill active" data-plat="all" onclick="setGamesPlatform('all')">Todos</button>
+          <button class="games-pill" data-plat="steam" onclick="setGamesPlatform('steam')">Steam</button>
+          <button class="games-pill" data-plat="xbox" onclick="setGamesPlatform('xbox')">Xbox</button>
+          <button class="games-pill" data-plat="epic" onclick="setGamesPlatform('epic')">Epic</button>
+          <button class="games-pill" data-plat="ea" onclick="setGamesPlatform('ea')">EA</button>
+        </div>
+      </div>
+      <div class="games-scroll" id="gamesScroll" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+        <div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando biblioteca...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="postgame-overlay" id="postGameCard" onclick="if(event.target===this) closePostGameCard()">
+    <div class="postgame-card">
+      <div class="pg-head">
+        <div>
+          <div class="pg-eyebrow">Resumen de sesión</div>
+          <div class="pg-title" id="pgTitle">Juego</div>
+          <div class="pg-dur" id="pgDuration">Duración: --</div>
+        </div>
+        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closePostGameCard()">Cerrar</button>
+      </div>
+      <div class="pg-grid">
+        <div class="pg-stat"><div class="pg-stat-lbl">FPS Prom.</div><div class="pg-stat-val fps" id="pgFpsAvg">--</div></div>
+        <div class="pg-stat"><div class="pg-stat-lbl">FPS Máx.</div><div class="pg-stat-val fps" id="pgFpsMax">--</div></div>
+        <div class="pg-stat"><div class="pg-stat-lbl">1% Low</div><div class="pg-stat-val fps" id="pgFpsLow">--</div></div>
+        <div class="pg-stat"><div class="pg-stat-lbl">GPU Pico</div><div class="pg-stat-val temp" id="pgGpuTemp">--</div></div>
+        <div class="pg-stat"><div class="pg-stat-lbl">CPU Pico</div><div class="pg-stat-val temp" id="pgCpuTemp">--</div></div>
+        <div class="pg-stat"><div class="pg-stat-lbl">GPU Prom.</div><div class="pg-stat-val" id="pgGpuUsage">--</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stadium-overlay" id="stadiumOverlay" onclick="toggleStadiumControls()">
+    <div class="stadium-controls" onclick="event.stopPropagation()">
+      <span id="stadiumTourneyTag" style="font-size:12px; font-weight:900; letter-spacing:0.08em; color:#94a3b8;">EN VIVO</span>
+      <div style="display:flex; gap:8px;">
+        <button class="md-watch-btn" id="stadiumWatchBtn" onclick="toggleStadiumWatch()">🔔 Alertas</button>
+        <button class="m-btn cancel" style="flex:0; padding:5px 14px; font-size:12px;" onclick="closeStadiumMode()">Salir</button>
+      </div>
+    </div>
+    <div class="stadium-center">
+      <div class="stadium-clock-pill" id="stadiumClockPill">--</div>
+      <div class="stadium-board">
+        <div class="stadium-team">
+          <img id="stadiumHomeLogo" alt="" style="display:none;" />
+          <div class="stadium-team-name" id="stadiumHomeName">Local</div>
+        </div>
+        <div class="stadium-score" id="stadiumScore">0 - 0</div>
+        <div class="stadium-team">
+          <img id="stadiumAwayLogo" alt="" style="display:none;" />
+          <div class="stadium-team-name" id="stadiumAwayName">Visitante</div>
+        </div>
+      </div>
+      <div class="stadium-events" id="stadiumEvents"></div>
+    </div>
+    <div style="height:18px;"></div>
+  </div>
+
+  <div id="usbSleepToast" onclick="cancelUsbSleepFromUi()"></div>
+  <div id="standbyCurtain" onclick="wakeFromStandbyCurtain()"><span>TOCÁ PARA REANUDAR</span></div>
 
   <div class="modal-bg" id="matchDeleteModal" onclick="if(event.target===this) closeMatchDeleteModal()">
     <div class="modal-box">
@@ -4337,21 +5303,6 @@
     </div>
   </div>
 
-  <div class="modal-bg" id="mixerModal" onclick="if(event.target===this) closeMixerModal()">
-    <div class="audio-modal-box" style="border-color:rgba(245,158,11,0.5);">
-      <div class="audio-modal-head">
-        <span class="tag" style="color:#fbbf24; font-size:13.5px;">Mezclador de Apps</span>
-        <div style="display:flex; gap:8px;">
-          <button class="m-btn cancel" style="flex:0; padding:6px 11px; font-size:12.5px;" onclick="loadMixerSessions()">↻</button>
-          <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeMixerModal()">Cerrar</button>
-        </div>
-      </div>
-      <div class="audio-list" id="mixerList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-        <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-bg" id="matchDetailModal" onclick="if(event.target===this) closeMatchDetailModal()">
     <div class="audio-modal-box" style="border-color:rgba(0,230,118,0.48); max-width:680px; width:95vw; max-height:94dvh; padding:10px 14px; gap:8px;">
       <div class="md-modal-head">
@@ -4361,6 +5312,7 @@
         </div>
         <div class="md-venue-top" id="mdVenueTop"></div>
         <div class="md-head-right">
+          <button class="md-watch-btn" id="mdStadiumBtn" onclick="openStadiumFromDetailModal()" title="Abrir tablero de estadio">🏟️ Estadio</button>
           <button class="md-watch-btn" id="mdWatchBtn" onclick="toggleWatchCurrentMatch()" title="Activar notificaciones especiales">🔔 Alertas</button>
           <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:12px;" onclick="closeMatchDetailModal()">Cerrar</button>
         </div>
@@ -4676,9 +5628,9 @@
             </div>
           </div>
 
-          <div class="deck-buttons">
+          <div class="deck-buttons" id="deckButtons">
             <!-- ROW 1: Steam, SWGoH, Stremio, YT Music -->
-            <button class="sd-btn sd-steam" id="btn-steam" onclick="runAction('steam')">
+            <button class="sd-btn sd-steam" id="btn-steam" onclick="openGamesModal()">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.98 2a10 10 0 0 0-9.8 8.04l5.36 2.22a2.8 2.8 0 0 1 1.58-.48l2.4-3.48v-.05a3.75 3.75 0 1 1 3.75 3.75h-.09l-3.42 2.44a2.81 2.81 0 0 1-5.58.42L2.3 13.25A10 10 0 1 0 11.98 2zm3.29 4.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5zm0 1.12a1.13 1.13 0 1 1 0 2.26 1.13 1.13 0 0 1 0-2.26zM8.95 13.6a1.88 1.88 0 0 0-.84.2l1.46.6a1.4 1.4 0 0 1-1.07 2.58l-1.4-.58a1.88 1.88 0 1 0 1.85-2.8z"/></svg>
               <span>Steam</span>
             </button>
@@ -4750,7 +5702,7 @@
               <span id="micLabel">Mute Mic</span>
             </button>
 
-            <!-- ROW 3: Tareas, Mezclador, Salida Audio, Energía -->
+            <!-- ROW 3: Tareas, Audio, Captura, Energía -->
             <button class="sd-btn sd-task" id="btn-taskmgr" onclick="runAction('taskmgr')">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
@@ -4758,31 +5710,36 @@
               <span>Tareas</span>
             </button>
 
-            <button class="sd-btn sd-mixer" onclick="flashBtn(this); openMixerModal()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
-                <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
-                <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-              </svg>
-              <span>Mezclador</span>
-            </button>
-
-            <button class="sd-btn sd-audio" onclick="flashBtn(this); openAudioModal()">
+            <button class="sd-btn sd-audio-hub" id="btn-audiohub" onclick="flashBtn(this); openAudioHubModal()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
                 <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
               </svg>
-              <span>Salida Audio</span>
+              <span>Audio</span>
             </button>
 
-            <button class="sd-btn sd-power" onclick="openPowerModal()">
+            <button class="sd-btn sd-screenshot" id="btn-screenshot" onclick="flashBtn(this); runAction('screenshot')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+              <span>Captura</span>
+            </button>
+
+            <button class="sd-btn sd-power" id="btn-power" onclick="openPowerModal()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
                 <line x1="12" y1="2" x2="12" y2="12"/>
               </svg>
               <span>Energía</span>
             </button>
+          </div>
+          <div class="discord-voice-bar" id="discordVoiceBar" onclick="openDiscordModal()">
+            <div class="dv-left">
+              <span class="dv-dot"></span>
+              <span class="dv-chan" id="dvChanName">Canal de voz</span>
+            </div>
+            <span class="dv-count" id="dvCount">0</span>
           </div>
         </section>
       </div>
@@ -5617,19 +6574,74 @@
       return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
     }
 
-    async function openAudioModal() {
-      const modal = document.getElementById('audioModal');
-      const list = document.getElementById('audioList');
+    let audioHubDevTimer = null;
+    let audioHubSessTimer = null;
+    let lastAudioDevsSig = '';
+    let lastMixerSessSig = '';
+    let mixerDraggingProc = null;
+    let mixerDragClearTimer = null;
+    const appVolTimers = {};
+
+    function openAudioHubModal() {
+      const modal = document.getElementById('audioHubModal');
+      if (!modal) return;
       modal.classList.add('open');
-      list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>';
+      lastAudioDevsSig = '';
+      lastMixerSessSig = '';
+      loadAudioHubDevices(false);
+      loadAudioHubSessions(false);
+      clearInterval(audioHubDevTimer);
+      clearInterval(audioHubSessTimer);
+      audioHubDevTimer = setInterval(() => {
+        if (modal.classList.contains('open')) loadAudioHubDevices(true);
+      }, 2000);
+      audioHubSessTimer = setInterval(() => {
+        if (modal.classList.contains('open')) loadAudioHubSessions(true);
+      }, 2500);
+    }
+
+    function refreshAudioHubNow() {
+      lastAudioDevsSig = '';
+      lastMixerSessSig = '';
+      loadAudioHubDevices(false);
+      loadAudioHubSessions(false);
+    }
+
+    function closeAudioHubModal() {
+      const modal = document.getElementById('audioHubModal');
+      if (modal) modal.classList.remove('open');
+      clearInterval(audioHubDevTimer);
+      clearInterval(audioHubSessTimer);
+      audioHubDevTimer = null;
+      audioHubSessTimer = null;
+      mixerDraggingProc = null;
+    }
+
+    function openAudioModal() { openAudioHubModal(); }
+    function closeAudioModal() { closeAudioHubModal(); }
+    function openMixerModal() { openAudioHubModal(); }
+    function closeMixerModal() { closeAudioHubModal(); }
+
+    async function loadAudioHubDevices(silent) {
+      const list = document.getElementById('audioList');
+      if (!list) return;
+      if (!silent) {
+        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>';
+      }
       try {
         const res = await apiFetch('/api/audio/devices', { cache: 'no-store' });
         const devs = await res.json();
         if (!devs || !devs.length) {
-          list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No se encontraron salidas de audio</div>';
+          if (lastAudioDevsSig !== 'empty') {
+            lastAudioDevsSig = 'empty';
+            list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No se encontraron salidas de audio</div>';
+          }
           return;
         }
         devs.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
+        const sig = devs.map(d => (d.id || '') + ':' + (d.name || '') + ':' + (d.isDefault ? '1' : '0')).join('|');
+        if (silent && sig === lastAudioDevsSig) return;
+        lastAudioDevsSig = sig;
         list.innerHTML = '';
         devs.forEach(dev => {
           const btn = document.createElement('button');
@@ -5659,59 +6671,63 @@
           list.appendChild(btn);
         });
       } catch (e) {
-        list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer dispositivos</div>';
+        if (!silent) {
+          list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer dispositivos</div>';
+        }
       }
     }
 
-    function closeAudioModal() {
-      document.getElementById('audioModal').classList.remove('open');
-    }
-
     async function selectAudioDevice(id) {
-      closeAudioModal();
       try {
         const res = await apiFetch('/api/audio/select?id=' + encodeURIComponent(id), { method: 'POST' });
         const d = await res.json();
         if (d.message) showToast(d.message);
+        lastAudioDevsSig = '';
+        loadAudioHubDevices(true);
       } catch (e) {
         showToast('Error al cambiar audio');
       }
     }
 
-    const appVolTimers = {};
-    function openMixerModal() {
-      document.getElementById('mixerModal').classList.add('open');
-      loadMixerSessions();
-    }
-    function closeMixerModal() {
-      document.getElementById('mixerModal').classList.remove('open');
-    }
-    async function loadMixerSessions() {
+    function loadMixerSessions() { loadAudioHubSessions(false); }
+
+    async function loadAudioHubSessions(silent) {
       const list = document.getElementById('mixerList');
-      list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>';
+      if (!list) return;
+      if (silent && mixerDraggingProc) return;
+      if (!silent) {
+        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>';
+      }
       try {
         const res = await apiFetch('/api/audio/sessions', { cache: 'no-store' });
         const items = await res.json();
         if (!Array.isArray(items) || !items.length) {
-          list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No hay apps con audio activas</div>';
+          if (lastMixerSessSig !== 'empty') {
+            lastMixerSessSig = 'empty';
+            list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No hay apps con audio activas</div>';
+          }
           return;
         }
+        const sig = items.map(x => (x.proc || '') + ':' + (x.volume || 0) + ':' + (x.muted ? 1 : 0) + ':' + (x.active ? 1 : 0) + ':' + (x.isGame ? 1 : 0)).join('|');
+        if (silent && sig === lastMixerSessSig) return;
+        lastMixerSessSig = sig;
         list.innerHTML = '';
         items.forEach(item => {
           const row = document.createElement('div');
           row.className = 'mixer-row' + (item.isGame ? ' is-game' : '');
 
-          const nameCol = document.createElement('div');
-          nameCol.className = 'mixer-name-col';
-          const tagTxt = item.isGame ? 'JUEGO ACTIVO' : (item.active ? 'REPRODUCIENDO' : 'EN ESPERA');
-          nameCol.innerHTML = `<span class="mixer-name">${item.name}</span><span class="mixer-tag">${tagTxt}</span>`;
+          const topRow = document.createElement('div');
+          topRow.className = 'mixer-top-row';
+          topRow.innerHTML = `<span class="mixer-name">${escMd(item.name)}</span>`;
+
+          const ctrlRow = document.createElement('div');
+          ctrlRow.className = 'mixer-ctrl-row';
 
           const muteBtn = document.createElement('button');
           muteBtn.className = 'mixer-mute-btn' + (item.muted ? ' muted' : '');
-          muteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-          if (!item.muted) {
-            muteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
-          }
+          muteBtn.innerHTML = !item.muted
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>'
+            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
 
           const wrap = document.createElement('div');
           wrap.className = 'vol-slider-wrap';
@@ -5725,7 +6741,22 @@
           pctSpan.className = 'mixer-pct';
           pctSpan.textContent = item.volume + '%';
 
+          const startDrag = () => {
+            mixerDraggingProc = item.proc;
+            clearTimeout(mixerDragClearTimer);
+          };
+          const endDrag = () => {
+            clearTimeout(mixerDragClearTimer);
+            mixerDragClearTimer = setTimeout(() => { mixerDraggingProc = null; }, 1200);
+          };
+          sliderEl.addEventListener('touchstart', startDrag, { passive: true });
+          sliderEl.addEventListener('mousedown', startDrag);
+          sliderEl.addEventListener('touchend', endDrag, { passive: true });
+          sliderEl.addEventListener('mouseup', endDrag);
+          sliderEl.addEventListener('change', endDrag);
+
           sliderEl.addEventListener('input', () => {
+            startDrag();
             const v = parseInt(sliderEl.value, 10) || 0;
             fillEl.style.width = v + '%';
             pctSpan.textContent = v + '%';
@@ -5743,20 +6774,83 @@
               const isM = !!d.muted;
               muteBtn.classList.toggle('muted', isM);
               muteBtn.innerHTML = isM
-                ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
-                : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
             } catch (e) {}
           };
 
-          row.appendChild(nameCol);
-          row.appendChild(muteBtn);
-          row.appendChild(wrap);
-          row.appendChild(pctSpan);
+          ctrlRow.appendChild(muteBtn);
+          ctrlRow.appendChild(wrap);
+          ctrlRow.appendChild(pctSpan);
+          row.appendChild(topRow);
+          row.appendChild(ctrlRow);
           list.appendChild(row);
         });
       } catch (e) {
-        list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer mezclador</div>';
+        if (!silent) {
+          list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer mezclador</div>';
+        }
       }
+    }
+
+    // ==================== USB DISCONNECT SLEEP & STANDBY CURTAIN ====================
+    let usbSleepCountdownTimer = null;
+    let usbSleepRemaining = 0;
+
+    function updateUsbSleepToast() {
+      const el = document.getElementById('usbSleepToast');
+      if (!el) return;
+      if (usbSleepRemaining > 0) {
+        el.textContent = 'USB desconectado · Apagando pantalla en ' + usbSleepRemaining + 's (tocá para cancelar)';
+        el.classList.add('show');
+      } else {
+        el.classList.remove('show');
+      }
+    }
+
+    window.__onUsbConnection = function(connected, countdownSec) {
+      clearInterval(usbSleepCountdownTimer);
+      usbSleepCountdownTimer = null;
+      if (connected || !countdownSec || countdownSec <= 0) {
+        usbSleepRemaining = 0;
+        updateUsbSleepToast();
+        return;
+      }
+      usbSleepRemaining = Math.max(1, Math.round(countdownSec));
+      updateUsbSleepToast();
+      usbSleepCountdownTimer = setInterval(() => {
+        usbSleepRemaining--;
+        if (usbSleepRemaining <= 0) {
+          clearInterval(usbSleepCountdownTimer);
+          usbSleepCountdownTimer = null;
+          usbSleepRemaining = 0;
+        }
+        updateUsbSleepToast();
+      }, 1000);
+    };
+
+    window.__onStandbyBlackout = function(active) {
+      const curtain = document.getElementById('standbyCurtain');
+      if (!curtain) return;
+      if (active) {
+        curtain.classList.add('active');
+        usbSleepRemaining = 0;
+        updateUsbSleepToast();
+      } else {
+        curtain.classList.remove('active');
+      }
+    };
+
+    function cancelUsbSleepFromUi() {
+      window.__onUsbConnection(true, 0);
+      if (window.PCMonitorNative && typeof window.PCMonitorNative.cancelDisconnectSleep === 'function') {
+        try { window.PCMonitorNative.cancelDisconnectSleep(); } catch (e) {}
+      }
+    }
+
+    function wakeFromStandbyCurtain() {
+      window.__onStandbyBlackout(false);
+      cancelUsbSleepFromUi();
     }
 
     async function runAction(id) {
@@ -6120,6 +7214,10 @@
           const el = document.getElementById('btn-' + k);
           if (el) el.classList.toggle('is-open', !!d.apps[k]);
         });
+        Object.keys(d.apps).forEach(k => {
+          const el = document.getElementById('btn-' + k);
+          if (el) el.classList.toggle('is-open', !!d.apps[k]);
+        });
       }
       if (d.discord) {
         const dm = document.getElementById('btn-dmute');
@@ -6127,6 +7225,7 @@
         if (dm) dm.classList.toggle('is-open', !!(d.discord.connected && (d.discord.muted || d.discord.deafened)));
         if (dd) dd.classList.toggle('is-open', !!(d.discord.connected && d.discord.deafened));
       }
+      if (typeof updateDiscordVoiceUI === 'function') updateDiscordVoiceUI(d.discord);
       if (d.audio) {
         if (!volDragging) {
           document.getElementById('volSlider').value = d.audio.volume;
@@ -6202,8 +7301,13 @@
         lastStatsData = d;
         lastFpsActive = (d.fps !== null && d.fps > 0);
 
-        // Live theme sync from PCMonitor desktop window
+        // Live theme & customization prefs sync from PCMonitor desktop window
         if (d.theme) applyTheme(d.theme);
+        if (d.prefs && typeof applyServerPrefs === 'function') applyServerPrefs(d.prefs);
+        if (typeof updateDemoBadge === 'function') updateDemoBadge(!!d.demoMode);
+        if (typeof trackPostGameSession === 'function') trackPostGameSession(d);
+        if (typeof updateDiscordVoiceUI === 'function' && currentPageIdx !== 1) updateDiscordVoiceUI(d.discord);
+        if (typeof syncPrefsBackupOnConnect === 'function') syncPrefsBackupOnConnect();
 
         // Auto-reload when index.html changes on PC (only in browser mode; APK caches cleanly via MainActivity)
         if (!IS_NATIVE_APK && d.uiVersion) {
@@ -7038,6 +8142,7 @@
     function toggleAutoRotate() {
       autoRotateOn = !autoRotateOn;
       try { localStorage.setItem(FUTBOL_AUTO_KEY, autoRotateOn ? '1' : '0'); } catch (e) {}
+      if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       if (autoRotateOn && activeFutbolTab !== 'torneos') {
         const liveTabs = getLiveFutbolTabs(lastWidgetsData);
         const primaryLive = liveTabs.filter(t => t !== 'otros');
@@ -7057,6 +8162,7 @@
       activeFutbolTab = tab;
       if (userInitiated) lastManualFutbolTabAt = Date.now();
       try { localStorage.setItem(FUTBOL_TAB_KEY, tab); } catch (e) {}
+      if (userInitiated && typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       document.querySelectorAll('#futbolTabs .f-tab').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
       });
@@ -7145,6 +8251,7 @@
           out[t] = Array.from(getHiddenSet(t)).slice(-200);
         });
         localStorage.setItem(HIDDEN_MATCHES_KEY, JSON.stringify(out));
+        if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       } catch (e) {}
     }
 
@@ -7389,6 +8496,7 @@
     function toggleMatchSubs() {
       mdShowSubs = !mdShowSubs;
       try { localStorage.setItem(MD_SUBS_KEY, mdShowSubs ? '1' : '0'); } catch (e) {}
+      if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       if (!currentDetailMatch) return;
       if (currentDetailMatch.activeView !== 'events') {
         currentDetailMatch.activeView = 'events';
@@ -7906,32 +9014,42 @@
       const uvColor = uvMax >= 8 ? 'var(--red)' : (uvMax >= 6 ? 'var(--amber)' : (uvMax >= 3 ? '#fde047' : 'var(--fps)'));
       const rainColor = rainProb >= 40 ? '#38bdf8' : 'var(--text)';
 
-      // Extract 3-hourly intervals (00:00 .. 21:00) for selected day
+      // Extract hourly intervals: Hoy = current hour through 00:00 of next day; other days = 00:00 .. next day 00:00
       const hr = w && w.weather && w.weather.hourly;
       let hoursHtml = '';
       if (hr && Array.isArray(hr.time)) {
-        const prefix = dStr + 'T';
+        const nextDayStr = times[idx + 1] || '';
+        const nextMidnight = nextDayStr ? (nextDayStr + 'T00:00') : '';
+        const nowLocal = new Date();
+        const pad2 = n => (n < 10 ? '0' : '') + n;
+        const startTs = (idx === 0)
+          ? (dStr + 'T' + pad2(nowLocal.getHours()) + ':00')
+          : (dStr + 'T00:00');
+        const endTs = nextMidnight || (dStr + 'T23:00');
         const slots = [];
         for (let h = 0; h < hr.time.length; h++) {
           const ts = hr.time[h] || '';
-          if (!ts.startsWith(prefix)) continue;
+          if (ts < startTs || ts > endTs) continue;
+          const isNextDayMidnight = (nextMidnight && ts === nextMidnight);
+          const isNowSlot = (idx === 0 && ts === startTs);
           const hhStr = ts.slice(11, 13);
           const hhNum = parseInt(hhStr, 10);
-          if (isNaN(hhNum) || (hhNum % 3 !== 0)) continue;
           const hTmp = Math.round(hr.temperature_2m[h]);
           const hProb = Array.isArray(hr.precipitation_probability) ? Math.round(hr.precipitation_probability[h] || 0) : 0;
           const hCode = Array.isArray(hr.weather_code) ? hr.weather_code[h] : 0;
           const hDay = Array.isArray(hr.is_day) ? hr.is_day[h] === 1 : (hhNum >= 6 && hhNum <= 19);
           const hMeta = weatherMeta(hCode, hDay);
-          slots.push(`<div class="hr-cell">
-            <span class="hr-time">${hhStr}:00</span>
+          const labelTxt = isNowSlot ? 'AHORA' : (isNextDayMidnight ? '00:00' : `${hhStr}:00`);
+          const extraCls = isNowSlot ? ' is-now' : (isNextDayMidnight ? ' is-nextday' : '');
+          slots.push(`<div class="hr-cell${extraCls}">
+            <span class="hr-time">${labelTxt}</span>
             ${weatherSvg(hMeta.icon, 18)}
             <span class="hr-temp">${hTmp}°</span>
             <span class="hr-rain${hProb >= 30 ? ' wet' : ''}">💧 ${hProb}%</span>
           </div>`);
         }
         if (slots.length) {
-          hoursHtml = `<div class="df-hours-hdr">Evolución del día (cada 3 hs)</div><div class="df-hours-grid">${slots.join('')}</div>`;
+          hoursHtml = `<div class="df-hours-hdr">Evolución del día (cada 1 h)</div><div class="df-hours-grid" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">${slots.join('')}</div>`;
         }
       }
 
@@ -8012,12 +9130,14 @@
     function saveWatchedMatches() {
       try {
         localStorage.setItem(WATCHED_MATCHES_KEY, JSON.stringify(Array.from(watchedMatchIds).slice(-30)));
+        if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       } catch (e) {}
     }
 
     function saveUnwatchedAutoMatches() {
       try {
         localStorage.setItem(UNWATCHED_AUTO_KEY, JSON.stringify(Array.from(unwatchedAutoMatchIds).slice(-40)));
+        if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
       } catch (e) {}
     }
 
@@ -9030,8 +10150,88 @@
       });
     }
 
+    const FAV_TEAMS_KEY = 'pcmon_fav_teams';
+    const DEFAULT_FAV_TEAMS = ['Boca Juniors', 'San Martín de Tucumán', 'Argentina'];
+    let lastPrefsSleepSec = -1;
+
+    function normTeamText(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function loadConfiguredFavTeams() {
+      try {
+        const raw = localStorage.getItem(FAV_TEAMS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (e) {}
+      return DEFAULT_FAV_TEAMS.slice();
+    }
+
+    let configuredFavTeams = loadConfiguredFavTeams();
+    let configuredFavTeamsNorm = configuredFavTeams.map(normTeamText).filter(Boolean);
+
+    function applyServerPrefs(prefs) {
+      if (!prefs || typeof prefs !== 'object') return;
+      if (typeof prefs.disconnectSleepSeconds === 'number' && prefs.disconnectSleepSeconds !== lastPrefsSleepSec) {
+        lastPrefsSleepSec = prefs.disconnectSleepSeconds;
+        if (window.PCMonitorNative && typeof window.PCMonitorNative.setDisconnectSleepSeconds === 'function') {
+          try { window.PCMonitorNative.setDisconnectSleepSeconds(prefs.disconnectSleepSeconds); } catch (e) {}
+        }
+      }
+      if (Array.isArray(prefs.favoriteTeams)) {
+        const clean = prefs.favoriteTeams.map(t => String(t || '').trim()).filter(Boolean);
+        const oldSig = configuredFavTeams.join('|');
+        const newSig = clean.join('|');
+        if (newSig !== oldSig) {
+          configuredFavTeams = clean;
+          configuredFavTeamsNorm = clean.map(normTeamText).filter(Boolean);
+          try { localStorage.setItem(FAV_TEAMS_KEY, JSON.stringify(clean)); } catch (e) {}
+          if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
+            renderFutbolSection(lastWidgetsData);
+          }
+        }
+      }
+      if (Array.isArray(prefs.customButtons) && typeof applyCustomButtons === 'function') {
+        applyCustomButtons(prefs.customButtons);
+      }
+      if (!prefs.weatherAuto && prefs.weatherCity) {
+        try {
+          const raw = localStorage.getItem(GEO_CACHE_KEY);
+          const cur = raw ? JSON.parse(raw) : null;
+          if (!cur || cur.city !== prefs.weatherCity) {
+            localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({
+              city: prefs.weatherCity,
+              lat: (cur && cur.lat) || '-26.816',
+              lon: (cur && cur.lon) || '-65.2154',
+              ts: Date.now()
+            }));
+          }
+        } catch (e) {}
+      }
+    }
+
+    function isConfiguredFavMatch(ev) {
+      if (!configuredFavTeamsNorm.length) return false;
+      const comp = ev && ev.competitions && ev.competitions[0];
+      if (!comp || !Array.isArray(comp.competitors)) return false;
+      return comp.competitors.some(c => {
+        const id = c && c.team && String(c.team.id || '');
+        const nm = normTeamText((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '');
+        return configuredFavTeamsNorm.some(fav => {
+          if (fav.includes('boca') && id === '5') return true;
+          if ((fav.includes('san martin') && fav.includes('tucum')) && id === '17814') return true;
+          if (fav === 'argentina' && id === '202') return true;
+          if (fav === 'san martin de tucuman' && /san martin.*tucum|san martin\s*\(t\)/.test(nm)) return true;
+          if (fav.length >= 3 && nm && (nm === fav || nm.includes(fav))) return true;
+          return false;
+        });
+      });
+    }
+
     function isFavClubMatch(ev) {
-      return isBocaMatch(ev) || isSanMartinTucMatch(ev);
+      return isConfiguredFavMatch(ev);
     }
 
     function isCanceledOrInvalidMatch(ev) {
@@ -9085,8 +10285,13 @@
         else if (totalGoals >= 3) pts += 6;
       }
 
-      const names = ((h.team && h.team.displayName) || '') + ' ' + ((a.team && a.team.displayName) || '');
-      if (MARQUEE_OTHER_TEAMS_RE.test(names)) pts += 40;
+      const hName = ((h.team && h.team.displayName) || '');
+      const aName = ((a.team && a.team.displayName) || '');
+      const names = hName + ' ' + aName;
+      const hMarquee = MARQUEE_OTHER_TEAMS_RE.test(hName);
+      const aMarquee = MARQUEE_OTHER_TEAMS_RE.test(aName);
+      if (hMarquee || aMarquee) pts += 40;
+      if (hMarquee && aMarquee) pts += 35;
       if (/inter miami|benfica|palmeiras|flamengo|botafogo|al[- ]nassr/i.test(names)) pts += 15;
 
       const sSlug = String((ev.season && ev.season.slug) || '').toLowerCase();
@@ -9124,10 +10329,12 @@
 
       if (lists) {
         if (tab === 'boca') {
-          // Pull Boca & San Martin (T) from ARG/schedules plus Argentina national team from SELECCIONES
-          pushGroup(lists.arg, isFavClubMatch);
-          pushGroup(lists.boca, isFavClubMatch);
-          pushGroup(lists.selecciones, isArgentinaMatch);
+          // Pull all user-configured "LOS MÁS GRANDES" teams across every available league
+          pushGroup(lists.arg, isConfiguredFavMatch);
+          pushGroup(lists.boca, isConfiguredFavMatch);
+          pushGroup(lists.selecciones, isConfiguredFavMatch);
+          pushGroup(lists.europa, isConfiguredFavMatch);
+          pushGroup(lists.otros, isConfiguredFavMatch);
         } else if (tab === 'otros') {
           // Exclude any event already displayed on primary tabs
           const primaryIds = new Set();
@@ -10098,9 +11305,9 @@
           if (isDiff !== 0) return isDiff;
           return (new Date(b.ev.date).getTime() || 0) - (new Date(a.ev.date).getTime() || 0);
         });
-        topMatches = buildChronologicalAnchorList(oLive.concat(oPre.slice(0, 24), oPost.slice(0, 6)), {
-          maxPre: 24,
-          maxPost: 6,
+        topMatches = buildChronologicalAnchorList(oLive.concat(oPre.slice(0, 12), oPost.slice(0, 3)), {
+          maxPre: 12,
+          maxPost: 3,
           preferFuture: true
         });
       } else {
@@ -10136,6 +11343,7 @@
           <div class="match-top">
             ${statusHtml}
             <div class="match-top-right">
+              ${isLive ? `<button class="match-stadium-btn" title="Modo Estadio" onclick="event.stopPropagation(); openStadiumById('${escMd(item.id)}')">🏟️</button>` : ''}
               ${watched ? '<span class="watch-bell-tag" title="Alertas especiales activas">🔔</span>' : ''}
               ${stageTxt ? `<span class="stage-tag">${stageTxt}</span>` : ''}
               <span class="comp-tag ${item.cls}">${item.tag}</span>
@@ -10283,6 +11491,7 @@
       const goalSwitchedTab = checkLiveGoalAlerts(w);
       if (!goalSwitchedTab) renderFutbolSection(w);
       syncOpenMatchDetailHeader(w);
+      if (typeof syncStadiumOverlay === 'function') syncStadiumOverlay(w);
     }
 
     // ==================== STANDALONE ANDROID MODE (OPEN-METEO + ESPN VIA NATIVE HTTP) ====================
@@ -11201,6 +12410,864 @@
     document.addEventListener('visibilitychange', () => {
       setAppVisibility(document.hidden);
     });
+
+    // ==================== FEATURE #3: DYNAMIC CUSTOM DECK BUTTONS ====================
+    const DECK_BUILTIN_ID_MAP = {
+      steam: 'btn-steam',
+      swgoh: 'btn-swgoh',
+      stremio: 'btn-stremio',
+      ytmusic: 'btn-ytmusic',
+      discord: 'btn-discord',
+      discordmute: 'btn-dmute',
+      discorddeafen: 'btn-ddeaf',
+      mutemic: 'micBtn',
+      taskmgr: 'btn-taskmgr',
+      audiohub: 'btn-audiohub',
+      screenshot: 'btn-screenshot',
+      power: 'btn-power'
+    };
+    const builtinDeckNodes = {};
+    let lastCustomButtonsSig = '';
+
+    (function cacheBuiltinDeckNodes() {
+      Object.keys(DECK_BUILTIN_ID_MAP).forEach(key => {
+        const el = document.getElementById(DECK_BUILTIN_ID_MAP[key]);
+        if (el) builtinDeckNodes[key] = el;
+      });
+    })();
+
+    function bindDiscordLongPress() {
+      const btn = document.getElementById('btn-discord');
+      if (!btn || btn._dcLongPressBound) return;
+      btn._dcLongPressBound = true;
+      let lpTimer = null;
+      let lpFired = false;
+      const clear = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+      const start = () => {
+        clear();
+        lpFired = false;
+        lpTimer = setTimeout(() => {
+          lpFired = true;
+          nativeVibrate('special_kickoff', [45]);
+          openDiscordModal();
+        }, 520);
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', clear);
+      btn.addEventListener('pointercancel', clear);
+      btn.addEventListener('pointerleave', clear);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      btn.addEventListener('click', (e) => {
+        if (lpFired) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          lpFired = false;
+        }
+      }, true);
+    }
+    bindDiscordLongPress();
+
+    const PRESET_ICON_SVGS = {
+      snip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>',
+      desktop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+      project: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="10" height="14" rx="2"/><rect x="14" y="6" width="8" height="12" rx="2"/></svg>',
+      monitoroff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2"/><path d="M8.5 3H20a2 2 0 0 1 2 2v10a2 2 0 0 1-.5 1.3"/><line x1="2" y1="2" x2="22" y2="22"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+      lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      clipboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>',
+      alttab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M17 9h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-8"/></svg>',
+      closewin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>',
+      explorer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      downloads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      calc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16" y2="19"/></svg>',
+      notepad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>',
+      settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+      switchaudio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
+      volmute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+      playpause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 14 12 5 20 5 4"/><line x1="17" y1="5" x2="17" y2="19"/><line x1="21" y1="5" x2="21" y2="19"/></svg>',
+      nexttrack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>',
+      prevtrack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>',
+      discordvoice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      pip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+      demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      chrome: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/></svg>',
+      spotify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 15c2.5-1 5.5-1 8 0"/><path d="M7 12c3.2-1.2 6.8-1.2 10 0"/><path d="M6.5 9c3.8-1.4 7.2-1.4 11 0"/></svg>',
+      youtube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>',
+      twitch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2H3v16h5v4l4-4h5l4-4V2z"/><line x1="11" y1="7" x2="11" y2="11"/><line x1="16" y1="7" x2="16" y2="11"/></svg>',
+      whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+      gemini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10z"/></svg>'
+    };
+
+    function buildCustomButtonIconHtml(btn) {
+      const iconKey = String(btn.icon || btn.id || '').trim().toLowerCase();
+      if (PRESET_ICON_SVGS[iconKey]) return PRESET_ICON_SVGS[iconKey];
+      if (btn.icon && String(btn.icon).trim().length > 0 && String(btn.icon).trim().length <= 4) {
+        return `<span style="font-size:clamp(18px,5.2vh,24px); line-height:1; color:inherit;">${escMd(btn.icon)}</span>`;
+      }
+      if (btn.kind === 'url') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+      }
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>';
+    }
+
+    function applyCustomButtons(buttons) {
+      if (!Array.isArray(buttons) || !buttons.length) return;
+      const container = document.getElementById('deckButtons');
+      if (!container) return;
+      const sig = buttons.map(b => [b.id, b.label, b.kind, b.target, b.enabled ? 1 : 0, b.icon || '', b.monitor || ''].join(':')).join('|');
+      if (sig === lastCustomButtonsSig) return;
+      lastCustomButtonsSig = sig;
+
+      const enabledList = buttons.filter(b => b && b.id && b.enabled !== false);
+      const frag = document.createDocumentFragment();
+      enabledList.forEach(b => {
+        const key = String(b.id);
+        if (builtinDeckNodes[key]) {
+          const el = builtinDeckNodes[key];
+          if (key === 'steam') el.onclick = () => openGamesModal();
+          else if (key === 'audiohub') el.onclick = function () { flashBtn(this); openAudioHubModal(); };
+          else if (key === 'power') el.onclick = () => openPowerModal();
+          else if (key === 'screenshot') el.onclick = function () { flashBtn(this); runAction('screenshot'); };
+          else if (key === 'discordmute' || key === 'discorddeafen') el.onclick = function () { flashBtn(this); runAction(key); };
+          else el.onclick = () => runAction(key);
+
+          const labelSpan = (key === 'mutemic') ? null : el.querySelector('span');
+          if (labelSpan && b.label) labelSpan.textContent = b.label;
+          frag.appendChild(el);
+        } else {
+          const btnEl = document.createElement('button');
+          btnEl.className = 'sd-btn sd-custom';
+          btnEl.id = 'btn-' + key;
+          btnEl.innerHTML = buildCustomButtonIconHtml(b) + `<span>${escMd(b.label || key)}</span>`;
+          if (key === 'discordvoice') {
+            btnEl.onclick = function () { flashBtn(this); openDiscordModal(); };
+          } else if (key === 'pip') {
+            btnEl.onclick = function () { flashBtn(this); goPage(3); };
+          } else {
+            btnEl.onclick = function () { flashBtn(this); runAction(key); };
+          }
+          frag.appendChild(btnEl);
+        }
+      });
+
+      container.innerHTML = '';
+      container.appendChild(frag);
+      // Adjust rows cleanly if user enables more than 12 buttons
+      const rows = Math.max(3, Math.ceil(enabledList.length / 4));
+      container.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+      bindDiscordLongPress();
+      if (lastStatsData && currentPageIdx === 1) renderPage1Stats(lastStatsData);
+    }
+
+    // ==================== FEATURE #5: HOLD-TO-CONFIRM POWER ACTIONS ====================
+    (function initPowerHoldButtons() {
+      const HOLD_MS = 1200;
+      const btns = document.querySelectorAll('#powerModal .pwr-opt.hold-required');
+      btns.forEach(btn => {
+        const fill = btn.querySelector('.hold-fill');
+        const titleEl = btn.querySelector('.hold-title');
+        const subEl = btn.querySelector('.hold-sub');
+        const origTitle = btn.getAttribute('data-power-label') || (titleEl ? titleEl.textContent : '');
+        const actionId = btn.getAttribute('data-power-action');
+        let rafId = null;
+        let startTs = 0;
+        let holding = false;
+
+        const cancelHold = () => {
+          holding = false;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+          btn.classList.remove('is-holding');
+          if (fill) fill.style.width = '0%';
+          if (titleEl) titleEl.textContent = origTitle;
+          if (subEl) subEl.textContent = 'Mantené 1.2s';
+        };
+
+        const tick = (now) => {
+          if (!holding) return;
+          const pct = Math.min(1, (now - startTs) / HOLD_MS);
+          if (fill) fill.style.width = (pct * 100).toFixed(1) + '%';
+          if (pct >= 1) {
+            cancelHold();
+            nativeVibrate('low20', [90, 40, 120]);
+            if (actionId) execPower(actionId);
+            return;
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          holding = true;
+          startTs = performance.now();
+          btn.classList.add('is-holding');
+          if (titleEl) titleEl.textContent = 'Mantené presionado...';
+          if (subEl) subEl.textContent = 'Soltá para cancelar';
+          rafId = requestAnimationFrame(tick);
+        });
+        btn.addEventListener('pointerup', cancelHold);
+        btn.addEventListener('pointerleave', cancelHold);
+        btn.addEventListener('pointercancel', cancelHold);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
+    })();
+
+    // ==================== FEATURE #6: DISCORD AVANZADO ====================
+    let lastDiscordData = null;
+    let discordModalPollTimer = null;
+
+    function updateDiscordVoiceUI(dc) {
+      if (dc) lastDiscordData = dc;
+      const bar = document.getElementById('discordVoiceBar');
+      const chEl = document.getElementById('dvChanName');
+      const cntEl = document.getElementById('dvCount');
+      const hasChannel = !!(dc && dc.channelName);
+      if (bar) bar.classList.toggle('show', hasChannel);
+      if (hasChannel) {
+        const parts = Array.isArray(dc.participants) ? dc.participants : [];
+        if (chEl) chEl.textContent = dc.channelName;
+        if (cntEl) cntEl.textContent = String(parts.length) + (parts.length === 1 ? ' usuario' : ' usuarios');
+      }
+      const modal = document.getElementById('discordModal');
+      if (modal && modal.classList.contains('open')) renderDiscordModal(dc || lastDiscordData);
+    }
+
+    function renderDiscordModal(dc) {
+      const chTitle = document.getElementById('dcChannelTitle');
+      const list = document.getElementById('dcParticipants');
+      const vmBtn = document.getElementById('dcVoiceModeBtn');
+      if (!chTitle || !list || !vmBtn) return;
+
+      if (!dc || !dc.channelName) {
+        chTitle.textContent = dc && dc.connected ? 'Conectado · Sin canal de voz' : 'Discord no conectado';
+        vmBtn.textContent = '🎙️ Modo: --';
+        list.innerHTML = '<div style="font-size:12.5px; color:var(--muted); text-align:center; padding:18px;">No estás en ningún canal de voz ahora.</div>';
+        return;
+      }
+
+      chTitle.textContent = '🔊 ' + dc.channelName;
+      const modeLbl = dc.voiceMode === 'PUSH_TO_TALK' ? 'Pulsar para hablar (PTT)' : 'Actividad de voz (VAD)';
+      vmBtn.textContent = '🎙️ ' + modeLbl;
+
+      const parts = Array.isArray(dc.participants) ? dc.participants : [];
+      if (!parts.length) {
+        list.innerHTML = '<div style="font-size:12.5px; color:var(--muted); text-align:center; padding:18px;">Canal vacío</div>';
+        return;
+      }
+
+      list.innerHTML = parts.map(p => {
+        const name = String(p.name || 'Usuario');
+        const initial = name.charAt(0).toUpperCase();
+        const speaking = !!p.speaking;
+        const badges = [];
+        if (speaking) badges.push('<span class="dc-badge live">Hablando</span>');
+        if (p.deafened) badges.push('<span class="dc-badge">Ensordecido</span>');
+        else if (p.muted) badges.push('<span class="dc-badge">Muteado</span>');
+        return `<div class="dc-user-row ${speaking ? 'speaking' : ''}">
+          <div class="dc-user-left">
+            <div class="dc-avatar">${escMd(initial)}</div>
+            <div class="dc-name">${escMd(name)}</div>
+          </div>
+          <div class="dc-badges">${badges.join('')}</div>
+        </div>`;
+      }).join('');
+    }
+
+    async function refreshDiscordDetails() {
+      try {
+        const res = await apiFetch('/api/discord/details', { cache: 'no-store' });
+        if (!res.ok) return;
+        const dc = await res.json();
+        updateDiscordVoiceUI(dc);
+      } catch (e) {}
+    }
+
+    function openDiscordModal() {
+      const modal = document.getElementById('discordModal');
+      if (!modal) return;
+      modal.classList.add('open');
+      renderDiscordModal(lastDiscordData);
+      refreshDiscordDetails();
+      clearInterval(discordModalPollTimer);
+      discordModalPollTimer = setInterval(() => {
+        if (modal.classList.contains('open')) refreshDiscordDetails();
+      }, 1500);
+    }
+
+    function closeDiscordModal() {
+      const modal = document.getElementById('discordModal');
+      if (modal) modal.classList.remove('open');
+      clearInterval(discordModalPollTimer);
+      discordModalPollTimer = null;
+    }
+
+    async function discordVoiceAction(cmd) {
+      try {
+        const res = await apiFetch('/api/discord/action?cmd=' + encodeURIComponent(cmd), { method: 'POST' });
+        const d = await res.json();
+        if (d.message) showToast(d.message);
+        else if (d.error) showToast(d.error);
+        if (cmd === 'leave') closeDiscordModal();
+        setTimeout(refreshDiscordDetails, 350);
+      } catch (e) {
+        showToast('Error al enviar comando a Discord');
+      }
+    }
+
+    // ==================== FEATURE #7: DEMO MODE BADGE & CONTROLS ====================
+    let isDemoModeActive = false;
+
+    function updateDemoBadge(isDemo) {
+      isDemoModeActive = !!isDemo;
+      const badge = document.getElementById('demoBadge');
+      if (badge) badge.classList.toggle('show', isDemoModeActive);
+    }
+
+    function openDemoModal() {
+      const modal = document.getElementById('demoModal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function closeDemoModal() {
+      const modal = document.getElementById('demoModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    async function triggerDemoEvent(type) {
+      try {
+        const res = await apiFetch('/api/demo/event?type=' + encodeURIComponent(type), { method: 'POST' });
+        const d = await res.json();
+        if (d.message) showToast(d.message);
+        else if (d.error) showToast(d.error);
+        if (type === 'game_end') {
+          pendingDemoGameEnd = true;
+        }
+        closeDemoModal();
+        setTimeout(() => {
+          if (typeof pollWidgets === 'function') pollWidgets();
+          if (typeof schedulePoll === 'function') schedulePoll(true);
+        }, 250);
+      } catch (e) {
+        showToast('Error en evento demo');
+      }
+    }
+
+    async function exitDemoMode() {
+      try {
+        await apiFetch('/api/demo/toggle?state=0', { method: 'POST' });
+        updateDemoBadge(false);
+        closeDemoModal();
+        showToast('Modo Demo desactivado');
+        setTimeout(() => {
+          if (typeof pollWidgets === 'function') pollWidgets();
+          if (typeof schedulePoll === 'function') schedulePoll(true);
+        }, 300);
+      } catch (e) {
+        showToast('Error al salir de Demo');
+      }
+    }
+
+    // ==================== FEATURE #8: STEAM + NON-STEAM GAME LAUNCHER ====================
+    const GAMES_SORT_KEY = 'pcmonitor_games_sort_v1';
+    let gamesLibraryData = null;
+    let activeGamesPlatform = 'all';
+    let gamesSortMode = (function () {
+      try {
+        const s = localStorage.getItem(GAMES_SORT_KEY);
+        return (s === 'recent' || s === 'alpha') ? s : 'alpha';
+      } catch (e) { return 'alpha'; }
+    })();
+
+    function updateGamesSortBtn() {
+      const btn = document.getElementById('gamesSortBtn');
+      if (!btn) return;
+      const isRecent = (gamesSortMode === 'recent');
+      btn.textContent = isRecent ? '🕒 Recientes' : '↕ A–Z';
+      btn.classList.toggle('is-recent', isRecent);
+    }
+
+    function toggleGamesSort() {
+      gamesSortMode = (gamesSortMode === 'recent') ? 'alpha' : 'recent';
+      try { localStorage.setItem(GAMES_SORT_KEY, gamesSortMode); } catch (e) {}
+      updateGamesSortBtn();
+      renderGamesView();
+    }
+
+    function openGamesModal() {
+      const modal = document.getElementById('gamesModal');
+      if (!modal) return;
+      updateGamesSortBtn();
+      modal.classList.add('open');
+      loadGamesLibrary();
+    }
+
+    function closeGamesModal() {
+      const modal = document.getElementById('gamesModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function setGamesPlatform(plat) {
+      activeGamesPlatform = plat;
+      document.querySelectorAll('#gamesPlatPills .games-pill').forEach(p => {
+        p.classList.toggle('active', p.getAttribute('data-plat') === plat);
+      });
+      renderGamesView();
+    }
+
+    async function loadGamesLibrary() {
+      const scroll = document.getElementById('gamesScroll');
+      if (!gamesLibraryData && scroll) {
+        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando biblioteca...</div>';
+      }
+      try {
+        const res = await apiFetch('/api/games', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        gamesLibraryData = await res.json();
+        renderGamesView();
+      } catch (e) {
+        if (scroll) {
+          scroll.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:24px;">Sin conexión con la PC</div>';
+        }
+      }
+    }
+
+    function renderGamesView() {
+      const scroll = document.getElementById('gamesScroll');
+      if (!scroll) return;
+      if (!gamesLibraryData || !gamesLibraryData.ok) {
+        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando...</div>';
+        return;
+      }
+
+      const q = String((document.getElementById('gamesSearchInput') || {}).value || '').trim().toLowerCase();
+      const all = Array.isArray(gamesLibraryData.games) ? gamesLibraryData.games : [];
+      const filtered = all.filter(g => {
+        const plat = String(g.platform || '').toLowerCase();
+        if (activeGamesPlatform !== 'all' && plat !== activeGamesPlatform) return false;
+        if (q && String(g.title || '').toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:26px;">No hay juegos que coincidan con el filtro.</div>';
+        return;
+      }
+
+      filtered.sort((a, b) => {
+        if (gamesSortMode === 'recent') {
+          const diff = (Number(b.lastPlayed) || 0) - (Number(a.lastPlayed) || 0);
+          if (diff !== 0) return diff;
+        }
+        return String(a.title || '').localeCompare(String(b.title || ''), 'es', { sensitivity: 'base' });
+      });
+
+      scroll.innerHTML = `<div class="games-grid">${filtered.map(g => {
+        const plat = String(g.platform || 'pc').toLowerCase();
+        const coverSrc = apiUrl('/api/games/cover?id=' + encodeURIComponent(g.id));
+        const safeTitle = escMd(g.title || 'Juego');
+        const safeId = escMd(g.id);
+        return `<div class="game-card" onclick="launchGameById('${safeId}')">
+          <div class="game-cover-wrap">
+            <img src="${coverSrc}" alt="${safeTitle}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+            <div class="game-cover-fallback" style="display:none;">${safeTitle}</div>
+            <span class="game-plat-badge ${plat}">${escMd(plat)}</span>
+          </div>
+          <div class="game-title">${safeTitle}</div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    async function launchGameById(id) {
+      if (gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
+        const g = gamesLibraryData.games.find(x => String(x.id) === String(id));
+        if (g) g.lastPlayed = Math.floor(Date.now() / 1000);
+        renderGamesView();
+      }
+      try {
+        showToast('Iniciando juego...');
+        const res = await apiFetch('/api/games/launch?id=' + encodeURIComponent(id), { method: 'POST' });
+        const d = await res.json();
+        showToast(d.message || (d.ok ? 'Juego iniciado' : 'No se pudo iniciar'));
+        if (d.ok) closeGamesModal();
+      } catch (e) {
+        showToast('Error al iniciar el juego');
+      }
+    }
+
+    // ==================== FEATURE #9: POST-SESSION GAMING CARD ====================
+    let pendingDemoGameEnd = false;
+    const postGameTracker = {
+      active: false,
+      appName: '',
+      startTs: 0,
+      fpsSamples: [],
+      peakGpuTemp: 0,
+      peakCpuTemp: 0,
+      gpuUsageSum: 0,
+      gpuUsageCnt: 0,
+      offTicks: 0
+    };
+
+    function isExcludedPostGameApp(name) {
+      return /swgoh|galaxy of heroes/i.test(String(name || ''));
+    }
+
+    function resetPostGameTracker() {
+      postGameTracker.active = false;
+      postGameTracker.appName = '';
+      postGameTracker.startTs = 0;
+      postGameTracker.fpsSamples = [];
+      postGameTracker.peakGpuTemp = 0;
+      postGameTracker.peakCpuTemp = 0;
+      postGameTracker.gpuUsageSum = 0;
+      postGameTracker.gpuUsageCnt = 0;
+      postGameTracker.offTicks = 0;
+    }
+
+    function fmtSessionDuration(ms) {
+      const totalSec = Math.max(0, Math.round(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${s}s`;
+      return `${s}s`;
+    }
+
+    function showPostGameCard(summary) {
+      const el = document.getElementById('postGameCard');
+      if (!el) return;
+      document.getElementById('pgTitle').textContent = summary.appName || 'Sesión de juego';
+      document.getElementById('pgDuration').textContent = 'Duración: ' + fmtSessionDuration(summary.durationMs);
+      document.getElementById('pgFpsAvg').textContent = summary.avgFps !== null ? summary.avgFps : '--';
+      document.getElementById('pgFpsMax').textContent = summary.maxFps !== null ? summary.maxFps : '--';
+      document.getElementById('pgFpsLow').textContent = summary.low1 !== null ? summary.low1 : '--';
+      document.getElementById('pgGpuTemp').textContent = summary.peakGpuTemp > 0 ? (Math.round(summary.peakGpuTemp) + '°C') : '--';
+      document.getElementById('pgCpuTemp').textContent = summary.peakCpuTemp > 0 ? (Math.round(summary.peakCpuTemp) + '°C') : '--';
+      document.getElementById('pgGpuUsage').textContent = summary.avgGpuUsage !== null ? (Math.round(summary.avgGpuUsage) + '%') : '--';
+      el.classList.add('open');
+    }
+
+    function closePostGameCard() {
+      const el = document.getElementById('postGameCard');
+      if (el) el.classList.remove('open');
+    }
+
+    function finalizePostGameSession(forceDemo) {
+      const durMs = Date.now() - postGameTracker.startTs;
+      const appName = postGameTracker.appName;
+      if ((!forceDemo && durMs < 20000) || isExcludedPostGameApp(appName) || !postGameTracker.fpsSamples.length) {
+        resetPostGameTracker();
+        return;
+      }
+      const sorted = postGameTracker.fpsSamples.slice().sort((a, b) => a - b);
+      const sum = sorted.reduce((acc, v) => acc + v, 0);
+      const avgFps = Math.round(sum / sorted.length);
+      const maxFps = Math.round(sorted[sorted.length - 1]);
+      const lowIdx = Math.max(0, Math.floor(sorted.length * 0.01));
+      const low1 = Math.round(sorted[lowIdx]);
+      const avgGpuUsage = postGameTracker.gpuUsageCnt > 0 ? (postGameTracker.gpuUsageSum / postGameTracker.gpuUsageCnt) : null;
+      showPostGameCard({
+        appName,
+        durationMs: durMs,
+        avgFps,
+        maxFps,
+        low1,
+        peakGpuTemp: postGameTracker.peakGpuTemp,
+        peakCpuTemp: postGameTracker.peakCpuTemp,
+        avgGpuUsage
+      });
+      resetPostGameTracker();
+    }
+
+    function trackPostGameSession(d) {
+      if (!d) return;
+      const hasFps = (d.fps !== null && d.fps > 0 && !!d.activeApp);
+      if (hasFps) {
+        if (isExcludedPostGameApp(d.activeApp)) {
+          resetPostGameTracker();
+          return;
+        }
+        // Auto-dismiss post-game card if a new game starts
+        if (!postGameTracker.active) {
+          closePostGameCard();
+          postGameTracker.active = true;
+          postGameTracker.appName = d.activeApp;
+          postGameTracker.startTs = Date.now();
+          postGameTracker.fpsSamples = [];
+          postGameTracker.peakGpuTemp = 0;
+          postGameTracker.peakCpuTemp = 0;
+          postGameTracker.gpuUsageSum = 0;
+          postGameTracker.gpuUsageCnt = 0;
+        } else if (postGameTracker.appName !== d.activeApp) {
+          postGameTracker.appName = d.activeApp;
+        }
+        postGameTracker.offTicks = 0;
+        postGameTracker.fpsSamples.push(Number(d.fps));
+        if (postGameTracker.fpsSamples.length > 3600) postGameTracker.fpsSamples.shift();
+        if (d.gpu && d.gpu.temp !== null && d.gpu.temp > postGameTracker.peakGpuTemp) postGameTracker.peakGpuTemp = d.gpu.temp;
+        if (d.cpu && d.cpu.temp !== null && d.cpu.temp > postGameTracker.peakCpuTemp) postGameTracker.peakCpuTemp = d.cpu.temp;
+        if (d.gpu && d.gpu.usage !== null) {
+          postGameTracker.gpuUsageSum += Number(d.gpu.usage);
+          postGameTracker.gpuUsageCnt++;
+        }
+      } else if (postGameTracker.active) {
+        postGameTracker.offTicks++;
+        if (pendingDemoGameEnd || postGameTracker.offTicks >= 6) {
+          const force = pendingDemoGameEnd || !!d.demoMode;
+          pendingDemoGameEnd = false;
+          finalizePostGameSession(force);
+        }
+      } else if (pendingDemoGameEnd) {
+        pendingDemoGameEnd = false;
+        showPostGameCard({
+          appName: 'Cyberpunk 2077 (Demo)',
+          durationMs: 42 * 60000 + 18000,
+          avgFps: 118,
+          maxFps: 144,
+          low1: 89,
+          peakGpuTemp: 72,
+          peakCpuTemp: 66,
+          avgGpuUsage: 94
+        });
+      }
+    }
+
+    // ==================== FEATURE #10: STADIUM MODE OVERLAY ====================
+    let stadiumMatchId = null;
+    let stadiumLastScoreSig = '';
+    let stadiumControlsTimer = null;
+
+    function findMatchByIdInWidgets(w, matchId) {
+      if (!w || !w.futbolLists || !matchId) return null;
+      const keys = Object.keys(w.futbolLists);
+      for (let k = 0; k < keys.length; k++) {
+        const arr = w.futbolLists[keys[k]];
+        if (!Array.isArray(arr)) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const grp = arr[i];
+          const evs = grp && grp.data && grp.data.events;
+          if (!Array.isArray(evs)) continue;
+          for (let j = 0; j < evs.length; j++) {
+            const ev = evs[j];
+            if (String(ev.id || '') === String(matchId)) {
+              return { id: String(ev.id), tag: grp.tag || 'PARTIDO', ev: ev };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function openStadiumFromDetailModal() {
+      if (!currentDetailMatch) return;
+      const id = currentDetailMatch.eventId || currentDetailMatch.id;
+      closeMatchDetailModal();
+      openStadiumById(id);
+    }
+
+    function openStadiumById(matchId) {
+      if (!matchId) return;
+      stadiumMatchId = String(matchId);
+      stadiumLastScoreSig = '';
+      const overlay = document.getElementById('stadiumOverlay');
+      if (!overlay) return;
+      overlay.classList.add('open');
+      overlay.classList.remove('show-controls');
+      syncStadiumOverlay(lastWidgetsData);
+    }
+
+    function closeStadiumMode() {
+      stadiumMatchId = null;
+      stadiumLastScoreSig = '';
+      const overlay = document.getElementById('stadiumOverlay');
+      if (overlay) {
+        overlay.classList.remove('open');
+        overlay.classList.remove('show-controls');
+      }
+      clearTimeout(stadiumControlsTimer);
+    }
+
+    function toggleStadiumControls() {
+      const overlay = document.getElementById('stadiumOverlay');
+      if (!overlay) return;
+      const show = !overlay.classList.contains('show-controls');
+      overlay.classList.toggle('show-controls', show);
+      clearTimeout(stadiumControlsTimer);
+      if (show) {
+        stadiumControlsTimer = setTimeout(() => overlay.classList.remove('show-controls'), 4000);
+      }
+    }
+
+    function toggleStadiumWatch() {
+      if (!stadiumMatchId || !lastWidgetsData) return;
+      const found = findMatchByIdInWidgets(lastWidgetsData, stadiumMatchId);
+      if (!found) return;
+      toggleWatchMatch(found);
+      syncStadiumOverlay(lastWidgetsData);
+    }
+
+    function syncStadiumOverlay(w) {
+      const overlay = document.getElementById('stadiumOverlay');
+      if (!overlay || !overlay.classList.contains('open') || !stadiumMatchId || !w) return;
+      const found = findMatchByIdInWidgets(w, stadiumMatchId);
+      if (!found) return;
+      const ev = found.ev;
+      const comp = ev.competitions && ev.competitions[0];
+      if (!comp || !comp.competitors || comp.competitors.length < 2) return;
+      const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
+      const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
+      const st = getEventStatus(ev);
+      const isLive = st.state === 'in';
+      const isPost = st.state === 'post';
+
+      const hScore = (isLive || isPost) ? String(getCompScore(home)) : '-';
+      const aScore = (isLive || isPost) ? String(getCompScore(away)) : '-';
+      const scoreSig = hScore + '-' + aScore;
+
+      document.getElementById('stadiumTourneyTag').textContent = found.tag || 'PARTIDO';
+      document.getElementById('stadiumHomeName').textContent = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
+      document.getElementById('stadiumAwayName').textContent = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
+      document.getElementById('stadiumScore').textContent = `${hScore} - ${aScore}`;
+
+      const hLogo = getCompLogo(home);
+      const aLogo = getCompLogo(away);
+      const hImg = document.getElementById('stadiumHomeLogo');
+      const aImg = document.getElementById('stadiumAwayLogo');
+      if (hImg) { hImg.src = hLogo || ''; hImg.style.display = hLogo ? 'block' : 'none'; }
+      if (aImg) { aImg.src = aLogo || ''; aImg.style.display = aLogo ? 'block' : 'none'; }
+
+      const pill = document.getElementById('stadiumClockPill');
+      if (pill) {
+        if (isLive) {
+          pill.className = 'stadium-clock-pill';
+          pill.textContent = 'EN VIVO · ' + (st.shortDetail || '');
+        } else if (isPost) {
+          pill.className = 'stadium-clock-pill post';
+          pill.textContent = 'FINAL';
+        } else {
+          pill.className = 'stadium-clock-pill pre';
+          pill.textContent = st.shortDetail || 'PRÓXIMO';
+        }
+      }
+
+      const wBtn = document.getElementById('stadiumWatchBtn');
+      if (wBtn) {
+        const watched = isMatchWatched(stadiumMatchId, ev);
+        wBtn.classList.toggle('on', watched);
+        wBtn.textContent = watched ? '🔔 Alertas ON' : '🔔 Alertas';
+      }
+
+      const evStrip = document.getElementById('stadiumEvents');
+      if (evStrip) {
+        const details = Array.isArray(comp.details) ? comp.details.slice(-6) : [];
+        evStrip.innerHTML = details.map(dt => {
+          const clk = (dt.clock && dt.clock.displayValue) ? dt.clock.displayValue : '';
+          const ath = (dt.athletesInvolved && dt.athletesInvolved[0] && dt.athletesInvolved[0].displayName) || '';
+          const typeTxt = (dt.type && dt.type.text) || '';
+          let icon = '•';
+          if (dt.scoringPlay) icon = '⚽';
+          else if (dt.redCard || /red/i.test(typeTxt)) icon = '🟥';
+          else if (dt.yellowCard || /yellow/i.test(typeTxt)) icon = '🟨';
+          return `<span class="stadium-ev-chip">${icon} ${escMd(clk)} ${escMd(ath || typeTxt)}</span>`;
+        }).join('');
+      }
+
+      if (stadiumLastScoreSig && scoreSig !== stadiumLastScoreSig && isLive) {
+        overlay.classList.remove('goal-flash');
+        void overlay.offsetWidth;
+        overlay.classList.add('goal-flash');
+      }
+      stadiumLastScoreSig = scoreSig;
+    }
+
+    // ==================== FEATURE #11: AUTOMATIC PHONE PREFS BACKUP ====================
+    const PREFS_BACKUP_KEYS = [
+      FAV_TEAMS_KEY,
+      FUTBOL_TAB_KEY,
+      FUTBOL_AUTO_KEY,
+      HIDDEN_MATCHES_KEY,
+      WATCHED_MATCHES_KEY,
+      UNWATCHED_AUTO_KEY,
+      MD_SUBS_KEY,
+      GEO_CACHE_KEY
+    ];
+    const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
+    let prefsBackupLoadedOnce = false;
+    let prefsBackupUploadTimer = null;
+
+    function collectTrackedPhonePrefs() {
+      const prefs = {};
+      PREFS_BACKUP_KEYS.forEach(k => {
+        try {
+          const v = localStorage.getItem(k);
+          if (v !== null) prefs[k] = v;
+        } catch (e) {}
+      });
+      return prefs;
+    }
+
+    async function uploadPrefsBackupNow() {
+      try {
+        const updatedAt = Date.now();
+        try { localStorage.setItem(PREFS_UPDATED_AT_KEY, String(updatedAt)); } catch (e) {}
+        const payload = {
+          updatedAt: updatedAt,
+          prefs: collectTrackedPhonePrefs()
+        };
+        await apiFetch('/api/prefs/backup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    function schedulePrefsBackupUpload() {
+      if (pcOfflineMode) return;
+      clearTimeout(prefsBackupUploadTimer);
+      prefsBackupUploadTimer = setTimeout(() => {
+        uploadPrefsBackupNow();
+      }, 5000);
+    }
+
+    async function syncPrefsBackupOnConnect() {
+      if (prefsBackupLoadedOnce || pcOfflineMode) return;
+      prefsBackupLoadedOnce = true;
+      try {
+        const res = await apiFetch('/api/prefs/backup', { cache: 'no-store' });
+        if (!res.ok) return;
+        const remote = await res.json();
+        const localUpdated = parseInt(localStorage.getItem(PREFS_UPDATED_AT_KEY) || '0', 10) || 0;
+        const localPrefs = collectTrackedPhonePrefs();
+        const localEmpty = Object.keys(localPrefs).length === 0;
+
+        if (remote && remote.exists !== false && remote.prefs && typeof remote.prefs === 'object') {
+          const remoteUpdated = Number(remote.updatedAt || 0);
+          if (localEmpty || remoteUpdated > localUpdated) {
+            let changed = false;
+            PREFS_BACKUP_KEYS.forEach(k => {
+              if (Object.prototype.hasOwnProperty.call(remote.prefs, k) && typeof remote.prefs[k] === 'string') {
+                if (localStorage.getItem(k) !== remote.prefs[k]) {
+                  try { localStorage.setItem(k, remote.prefs[k]); changed = true; } catch (e) {}
+                }
+              }
+            });
+            try { localStorage.setItem(PREFS_UPDATED_AT_KEY, String(remoteUpdated)); } catch (e) {}
+            if (changed) {
+              configuredFavTeams = loadConfiguredFavTeams();
+              configuredFavTeamsNorm = configuredFavTeams.map(normTeamText).filter(Boolean);
+              hiddenMatchesByTab = loadHiddenMatchesByTab();
+              if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
+                renderFutbolSection(lastWidgetsData);
+              }
+            }
+            return;
+          }
+        }
+        if (!localEmpty) {
+          schedulePrefsBackupUpload();
+        }
+      } catch (e) {}
+    }
 
     schedulePoll(true);
   </script>

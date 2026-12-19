@@ -34,6 +34,101 @@ namespace PCMonitor
         private static string Lat = "-26.816";
         private static string Lon = "-65.2154";
         private static bool GeoLoaded = false;
+        private static volatile bool WeatherDirty = false;
+
+        public class CityOption
+        {
+            public string Name;
+            public string Display;
+            public string Lat;
+            public string Lon;
+            public override string ToString() { return Display ?? Name ?? ""; }
+        }
+
+        public static void ForceWeatherRefresh()
+        {
+            GeoLoaded = false;
+            WeatherDirty = true;
+            Program.TouchClient();
+        }
+
+        public static List<CityOption> SearchCities(string query)
+        {
+            List<CityOption> list = new List<CityOption>();
+            if (string.IsNullOrEmpty(query) || query.Trim().Length < 2) return list;
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+                string url = "https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(query.Trim()) + "&count=6&language=es&format=json";
+                string json = FetchUrl(url);
+                if (string.IsNullOrEmpty(json)) return list;
+
+                int rIdx = json.IndexOf("\"results\"", StringComparison.OrdinalIgnoreCase);
+                if (rIdx < 0) return list;
+                int arrStart = json.IndexOf('[', rIdx);
+                if (arrStart < 0) return list;
+
+                int pos = arrStart + 1;
+                while (pos < json.Length && list.Count < 6)
+                {
+                    int objStart = json.IndexOf('{', pos);
+                    if (objStart < 0) break;
+                    int depth = 0;
+                    int objEnd = -1;
+                    bool inStr = false;
+                    bool esc = false;
+                    for (int i = objStart; i < json.Length; i++)
+                    {
+                        char ch = json[i];
+                        if (esc) { esc = false; continue; }
+                        if (ch == '\\') { esc = true; continue; }
+                        if (ch == '"') { inStr = !inStr; continue; }
+                        if (!inStr)
+                        {
+                            if (ch == '{') depth++;
+                            else if (ch == '}')
+                            {
+                                depth--;
+                                if (depth == 0) { objEnd = i; break; }
+                            }
+                        }
+                    }
+                    if (objEnd < 0) break;
+                    string obj = json.Substring(objStart, objEnd - objStart + 1);
+                    pos = objEnd + 1;
+
+                    string name = AppConfig.ExtractJsonString(obj, "name");
+                    string admin1 = AppConfig.ExtractJsonString(obj, "admin1");
+                    string country = AppConfig.ExtractJsonString(obj, "country");
+                    Match mLat = Regex.Match(obj, "\"latitude\"\\s*:\\s*([-0-9.]+)");
+                    Match mLon = Regex.Match(obj, "\"longitude\"\\s*:\\s*([-0-9.]+)");
+                    if (!string.IsNullOrEmpty(name) && mLat.Success && mLon.Success)
+                    {
+                        StringBuilder disp = new StringBuilder();
+                        disp.Append(name);
+                        if (!string.IsNullOrEmpty(admin1) && !string.Equals(admin1, name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            disp.Append(", ").Append(admin1);
+                        }
+                        if (!string.IsNullOrEmpty(country))
+                        {
+                            disp.Append(" (").Append(country).Append(")");
+                        }
+                        CityOption opt = new CityOption();
+                        opt.Name = name;
+                        opt.Display = disp.ToString();
+                        opt.Lat = mLat.Groups[1].Value;
+                        opt.Lon = mLon.Groups[1].Value;
+                        list.Add(opt);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("WidgetManager.SearchCities", ex);
+            }
+            return list;
+        }
 
         private static string FetchUrl(string url)
         {
@@ -71,6 +166,14 @@ namespace PCMonitor
 
         private static void EnsureGeo()
         {
+            if (!AppConfig.WeatherAuto)
+            {
+                City = string.IsNullOrEmpty(AppConfig.WeatherCity) ? "Tucumán" : AppConfig.WeatherCity;
+                Lat = string.IsNullOrEmpty(AppConfig.WeatherLat) ? "-26.816" : AppConfig.WeatherLat;
+                Lon = string.IsNullOrEmpty(AppConfig.WeatherLon) ? "-65.2154" : AppConfig.WeatherLon;
+                GeoLoaded = true;
+                return;
+            }
             if (GeoLoaded) return;
             string geo = FetchUrl("http://ip-api.com/json/?fields=city,lat,lon");
             if (!string.IsNullOrEmpty(geo))
@@ -175,7 +278,9 @@ namespace PCMonitor
             {
                 bool hasReady;
                 lock (LockObj) { hasReady = (CachedJson != "{\"ready\":false}"); }
-                if (hasReady && !Program.IsClientActive(120))
+                bool forceWeatherNow = WeatherDirty;
+                if (forceWeatherNow) WeatherDirty = false;
+                if (hasReady && !forceWeatherNow && !Program.IsClientActive(120))
                 {
                     Program.WaitIdleOrWake(5000);
                     continue;
@@ -189,8 +294,8 @@ namespace PCMonitor
                     bool doFullSweep = (lastFullSweepUtc == DateTime.MinValue || (DateTime.UtcNow - lastFullSweepUtc).TotalSeconds >= 90);
                     bool onlyLive = !doFullSweep;
 
-                    // Refresh weather every 10 minutes
-                    if ((DateTime.UtcNow - lastWeatherUtc).TotalSeconds >= 600 || lastWeather == "null")
+                    // Refresh weather every 10 minutes or when forced by user customization
+                    if (forceWeatherNow || (DateTime.UtcNow - lastWeatherUtc).TotalSeconds >= 600 || lastWeather == "null")
                     {
                         string wUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + Lat +
                                       "&longitude=" + Lon +
@@ -205,22 +310,26 @@ namespace PCMonitor
                         }
                     }
 
-                    // Fetch current scoreboards in parallel (all leagues every 90s, LIVE-only leagues every 5s)
-                    FetchScoreboardsParallel(argSlugs, argData, argLive, onlyLive);
-
-                    // Fetch live Primera Nacional scoreboard (filtered for San Martin de Tucuman id=17814)
-                    if (!onlyLive || arg2Live)
+                    bool skipMatchesForWeatherOnly = (forceWeatherNow && hasReady);
+                    if (!skipMatchesForWeatherOnly)
                     {
-                        string fArg2 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/scoreboard");
-                        if (!string.IsNullOrEmpty(fArg2)) arg2Board = fArg2;
-                        arg2Live = (arg2Board.IndexOf("\"17814\"", StringComparison.Ordinal) >= 0 && arg2Board.IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
+                        // Fetch current scoreboards in parallel (all leagues every 90s, LIVE-only leagues every 5s)
+                        FetchScoreboardsParallel(argSlugs, argData, argLive, onlyLive);
+
+                        // Fetch live Primera Nacional scoreboard (filtered for San Martin de Tucuman id=17814)
+                        if (!onlyLive || arg2Live)
+                        {
+                            string fArg2 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/scoreboard");
+                            if (!string.IsNullOrEmpty(fArg2)) arg2Board = fArg2;
+                            arg2Live = (arg2Board.IndexOf("\"17814\"", StringComparison.Ordinal) >= 0 && arg2Board.IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
+                        }
+
+                        FetchScoreboardsParallel(selSlugs, selData, selLive, onlyLive);
+                        FetchScoreboardsParallel(eurSlugs, eurData, eurLive, onlyLive);
+                        FetchScoreboardsParallel(otrosSlugs, otrosData, otrosLive, onlyLive);
+
+                        if (doFullSweep) lastFullSweepUtc = DateTime.UtcNow;
                     }
-
-                    FetchScoreboardsParallel(selSlugs, selData, selLive, onlyLive);
-                    FetchScoreboardsParallel(eurSlugs, eurData, eurLive, onlyLive);
-                    FetchScoreboardsParallel(otrosSlugs, otrosData, otrosLive, onlyLive);
-
-                    if (doFullSweep) lastFullSweepUtc = DateTime.UtcNow;
 
                     if (arg2Live) hasLiveMatch = true;
                     for (int c = 0; c < argLive.Length; c++) if (argLive[c]) hasLiveMatch = true;
@@ -399,6 +508,7 @@ namespace PCMonitor
                 int waitSec = hasLiveMatch ? 5 : 90;
                 for (int i = 0; i < waitSec && Program.Running; i++)
                 {
+                    if (WeatherDirty) break;
                     if (!Program.IsClientActive(120)) break;
                     Thread.Sleep(1000);
                 }
@@ -407,6 +517,7 @@ namespace PCMonitor
 
         public static string GetCachedJson()
         {
+            if (DemoSimulator.Enabled) return DemoSimulator.BuildWidgetsJson();
             lock (LockObj) { return CachedJson; }
         }
 
@@ -562,6 +673,7 @@ namespace PCMonitor
 
         public static string GetMatchSummaryJson(string eventId)
         {
+            if (DemoSimulator.Enabled) return DemoSimulator.GetMatchSummaryJson(eventId);
             if (string.IsNullOrEmpty(eventId) || eventId.Length < 4 || eventId.Length > 16)
             {
                 return "{\"ok\":false,\"error\":\"ID invalido\"}";

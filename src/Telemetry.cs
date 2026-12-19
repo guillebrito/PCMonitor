@@ -157,6 +157,7 @@ namespace PCMonitor
 
         private static void HideEaDesktopAfterSwgohCloseAsync()
         {
+            if (!AppConfig.SwgohHideEaApp) return;
             lock (SwgohEaLock)
             {
                 if ((DateTime.UtcNow - LastEaHideTriggerUtc).TotalSeconds < 6) return;
@@ -381,10 +382,10 @@ namespace PCMonitor
                 if (!active)
                 {
                     bool watchClose;
-                    lock (StremioAudioLock) { watchClose = LastStremioOpen; }
+                    lock (StremioAudioLock) { watchClose = LastStremioOpen && AppConfig.StremioAutoAudio; }
                     if (!watchClose)
                     {
-                        lock (SwgohEaLock) { watchClose = LastSwgohOpen; }
+                        lock (SwgohEaLock) { watchClose = LastSwgohOpen && AppConfig.SwgohHideEaApp; }
                     }
                     if (watchClose)
                     {
@@ -626,7 +627,7 @@ namespace PCMonitor
                     stremioClosed = true;
                 }
             }
-            if (stremioClosed) RestoreStremioAudioIfNeeded();
+            if (stremioClosed && AppConfig.StremioAutoAudio) RestoreStremioAudioIfNeeded();
 
             bool swgohClosed = false;
             lock (SwgohEaLock)
@@ -638,7 +639,7 @@ namespace PCMonitor
                     swgohClosed = true;
                 }
             }
-            if (swgohClosed) HideEaDesktopAfterSwgohCloseAsync();
+            if (swgohClosed && AppConfig.SwgohHideEaApp) HideEaDesktopAfterSwgohCloseAsync();
         }
 
         private static Screen GetTargetScreen(bool useSecondary)
@@ -969,7 +970,7 @@ namespace PCMonitor
             ReadAfterburner(ab);
             bool nv;
             lock (StatsLock) { nv = NvAvailable; }
-            return "NVIDIA: " + (nv ? "OK" : "No") + "   |   MSI Afterburner: " + (ab.Count > 0 ? "Conectado" : "Cerrado") + (IsClientActive() ? "   |   Celular activo" : "   |   En reposo");
+            return "NVIDIA: " + (nv ? "OK" : "No") + "   |   Afterburner: " + (ab.Count > 0 ? "OK" : "No") + "   |   USB: " + UsbPhoneWatcher.GetStatusText();
         }
 
         public static string GetStatsJsonCached()
@@ -996,6 +997,10 @@ namespace PCMonitor
 
         public static string BuildStatsJson()
         {
+            if (DemoSimulator.Enabled)
+            {
+                return DemoSimulator.BuildStatsJson(Interlocked.Read(ref CachedUiVersion), CurrentTheme, AppConfig.BuildClientConfigJson());
+            }
             Dictionary<string, double> ab = new Dictionary<string, double>();
             ReadAfterburner(ab);
             bool abActive = ab.Count > 0;
@@ -1097,6 +1102,7 @@ namespace PCMonitor
             sb.Append("\"timestamp\":").Append(tsMs).Append(",");
             sb.Append("\"uiVersion\":").Append(uiVer).Append(",");
             sb.Append("\"theme\":\"").Append(Esc(CurrentTheme)).Append("\",");
+            sb.Append("\"demoMode\":false,");
             sb.Append("\"afterburner\":").Append(abActive ? "true" : "false").Append(",");
             sb.Append("\"rtss\":").Append((rtssFps >= 0) ? "true" : "false").Append(",");
             sb.Append("\"nvidia\":").Append(nvOk ? "true" : "false").Append(",");
@@ -1178,6 +1184,8 @@ namespace PCMonitor
             sb.Append("},");
 
             sb.Append("\"discord\":").Append(DiscordRpcManager.BuildJson()).Append(",");
+
+            sb.Append("\"prefs\":").Append(AppConfig.BuildClientConfigJson()).Append(",");
 
             sb.Append("\"media\":").Append(MediaManager.BuildJson());
 

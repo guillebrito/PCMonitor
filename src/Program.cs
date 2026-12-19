@@ -65,10 +65,15 @@ namespace PCMonitor
         private const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
         private const byte VK_CONTROL = 0x11;
         private const byte VK_SHIFT = 0x10;
+        private const byte VK_MENU = 0x12;
+        private const byte VK_TAB = 0x09;
+        private const byte VK_F4 = 0x73;
         private const byte VK_D = 0x44;
         private const byte VK_F = 0x46;
         private const byte VK_M = 0x4D;
         private const byte VK_P = 0x50;
+        private const byte VK_S = 0x53;
+        private const byte VK_V = 0x56;
 
         private const uint WM_CLOSE = 0x0010;
         private const int SW_MAXIMIZE = 3;
@@ -134,6 +139,11 @@ namespace PCMonitor
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern uint PrivateExtractIcons(string szFileName, int nIconIndex, int cxIcon, int cyIcon, IntPtr[] phicon, uint[] piconid, uint nIcons, uint flags);
+
+        private const uint HANDLE_FLAG_INHERIT = 0x00000001;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
@@ -287,12 +297,11 @@ namespace PCMonitor
                 CpuName = GetCpuName();
                 RamSpeedMHz = GetRamSpeedMHz();
 
-                StartBackgroundWorkers();
-
                 try
                 {
                     Listener = new TcpListener(IPAddress.Any, Port);
                     Listener.Start();
+                    try { SetHandleInformation(Listener.Server.Handle, HANDLE_FLAG_INHERIT, 0); } catch { }
                 }
                 catch (Exception ex)
                 {
@@ -306,6 +315,8 @@ namespace PCMonitor
                     ShutdownAll();
                     return;
                 }
+
+                StartBackgroundWorkers();
 
                 Thread httpThread = new Thread(HttpAcceptLoop);
                 httpThread.IsBackground = true;
@@ -472,9 +483,16 @@ namespace PCMonitor
         public static List<string> GetLocalUrls(out string primaryUrl)
         {
             List<string> result = new List<string>();
-            primaryUrl = "http://localhost:" + Port;
+            primaryUrl = "http://127.0.0.1:" + Port;
+            string adbFixedUrl = null;
             string usbUrl = null;
             string firstUrl = null;
+
+            if (UsbPhoneWatcher.PhoneUsbConnected || File.Exists(AppConfig.AdbPath))
+            {
+                adbFixedUrl = "http://127.0.0.1:" + Port;
+                result.Add(adbFixedUrl + (UsbPhoneWatcher.PhoneUsbConnected ? "   [USB Fija - ADB Conectado]" : "   [USB Fija - ADB]"));
+            }
 
             try
             {
@@ -503,7 +521,8 @@ namespace PCMonitor
             }
             catch { }
 
-            if (usbUrl != null) primaryUrl = usbUrl;
+            if (adbFixedUrl != null) primaryUrl = adbFixedUrl;
+            else if (usbUrl != null) primaryUrl = usbUrl;
             else if (firstUrl != null) primaryUrl = firstUrl;
 
             return result;
@@ -579,6 +598,10 @@ namespace PCMonitor
             Thread widgetThread = new Thread(WidgetManager.RunLoop);
             widgetThread.IsBackground = true;
             widgetThread.Start();
+
+            Thread usbThread = new Thread(UsbPhoneWatcher.RunLoop);
+            usbThread.IsBackground = true;
+            usbThread.Start();
         }
 
         private static void HttpAcceptLoop()
@@ -588,6 +611,7 @@ namespace PCMonitor
                 try
                 {
                     TcpClient client = Listener.AcceptTcpClient();
+                    try { SetHandleInformation(client.Client.Handle, HANDLE_FLAG_INHERIT, 0); } catch { }
                     ThreadPool.QueueUserWorkItem(HandleClient, client);
                 }
                 catch (SocketException)
@@ -634,6 +658,26 @@ namespace PCMonitor
             keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
             keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
             keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        private static void SendWinShiftKey(byte vk)
+        {
+            keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
+            keybd_event(VK_SHIFT, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(45);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        private static void SendAltKey(byte vk)
+        {
+            keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(45);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
 
         private static string HandleAction(string actionId)
@@ -696,24 +740,27 @@ namespace PCMonitor
                         CloseProcessCleanly("stremio", "stremio-shell", "stremio-runtime");
                         lock (StatsLock) { AppStremio = false; }
                         lock (StremioAudioLock) { LastStremioOpen = false; }
-                        bool restored = RestoreStremioAudioIfNeeded();
+                        bool restored = AppConfig.StremioAutoAudio ? RestoreStremioAudioIfNeeded() : false;
                         return "{\"ok\":true,\"message\":\"Cerrando Stremio" + (restored ? " · Audio restaurado" : "") + "\"}";
                     }
 
-                    string curDev = AudioManager.GetDefaultPlaybackDeviceId();
-                    string altDev = AudioManager.FindPlaybackDeviceIdByName(AppConfig.StremioAudioDevice);
                     bool switched = false;
-                    if (!string.IsNullOrEmpty(altDev))
+                    if (AppConfig.StremioAutoAudio)
                     {
-                        if (!string.Equals(curDev, altDev, StringComparison.OrdinalIgnoreCase))
+                        string curDev = AudioManager.GetDefaultPlaybackDeviceId();
+                        string altDev = AudioManager.FindPlaybackDeviceIdByName(AppConfig.StremioAudioDevice);
+                        if (!string.IsNullOrEmpty(altDev))
                         {
-                            lock (StremioAudioLock)
+                            if (!string.Equals(curDev, altDev, StringComparison.OrdinalIgnoreCase))
                             {
-                                PrevAudioBeforeStremio = curDev;
-                                StremioAudioSwitched = !string.IsNullOrEmpty(curDev);
+                                lock (StremioAudioLock)
+                                {
+                                    PrevAudioBeforeStremio = curDev;
+                                    StremioAudioSwitched = !string.IsNullOrEmpty(curDev);
+                                }
+                                AudioManager.SelectPlaybackDevice(altDev);
+                                switched = true;
                             }
-                            AudioManager.SelectPlaybackDevice(altDev);
-                            switched = true;
                         }
                     }
                     lock (StremioAudioLock)
@@ -723,30 +770,33 @@ namespace PCMonitor
                     }
 
                     Process.Start(AppConfig.StremioPath);
-                    ThreadPool.QueueUserWorkItem(delegate
+                    if (AppConfig.StremioMonitor2Fullscreen)
                     {
-                        try
+                        ThreadPool.QueueUserWorkItem(delegate
                         {
-                            for (int i = 0; i < 60; i++)
+                            try
                             {
-                                List<IntPtr> w = FindVisibleWindowsForProcess("stremio", null, false);
-                                if (w.Count == 0) w = FindVisibleWindowsForProcess("stremio-shell", null, false);
-                                if (w.Count > 0)
+                                for (int i = 0; i < 60; i++)
                                 {
-                                    PlaceWindowOnScreen(w[0], false, true);
-                                    Thread.Sleep(1500);
-                                    SetForegroundWindow(w[0]);
-                                    Thread.Sleep(200);
-                                    keybd_event(VK_F, 0, 0, UIntPtr.Zero);
-                                    Thread.Sleep(40);
-                                    keybd_event(VK_F, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-                                    break;
+                                    List<IntPtr> w = FindVisibleWindowsForProcess("stremio", null, false);
+                                    if (w.Count == 0) w = FindVisibleWindowsForProcess("stremio-shell", null, false);
+                                    if (w.Count > 0)
+                                    {
+                                        PlaceWindowOnScreen(w[0], false, true);
+                                        Thread.Sleep(1500);
+                                        SetForegroundWindow(w[0]);
+                                        Thread.Sleep(200);
+                                        keybd_event(VK_F, 0, 0, UIntPtr.Zero);
+                                        Thread.Sleep(40);
+                                        keybd_event(VK_F, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                                        break;
+                                    }
+                                    Thread.Sleep(250);
                                 }
-                                Thread.Sleep(250);
                             }
-                        }
-                        catch { }
-                    });
+                            catch { }
+                        });
+                    }
                     return "{\"ok\":true,\"message\":\"Abriendo Stremio" + (switched ? " · " + Esc(AppConfig.StremioAudioDevice) : "") + "\"}";
                 }
                 if (id == "swgoh")
@@ -756,7 +806,7 @@ namespace PCMonitor
                         CloseProcessCleanly("SWGoH");
                         lock (StatsLock) { AppSwgoh = false; }
                         lock (SwgohEaLock) { LastSwgohOpen = false; }
-                        HideEaDesktopAfterSwgohCloseAsync();
+                        if (AppConfig.SwgohHideEaApp) HideEaDesktopAfterSwgohCloseAsync();
                         return "{\"ok\":true,\"message\":\"Cerrando SWGoH\"}";
                     }
                     lock (SwgohEaLock) { SwgohLaunchUtc = DateTime.UtcNow; }
@@ -856,6 +906,83 @@ namespace PCMonitor
                     TriggerScreenshot();
                     return "{\"ok\":true,\"message\":\"Captura guardada\"}";
                 }
+                if (id == "snip")
+                {
+                    SendWinShiftKey(VK_S);
+                    return "{\"ok\":true,\"message\":\"Recorte de pantalla\"}";
+                }
+                if (id == "clipboard")
+                {
+                    SendWinKey(VK_V);
+                    return "{\"ok\":true,\"message\":\"Portapapeles\"}";
+                }
+                if (id == "alttab")
+                {
+                    SendAltKey(VK_TAB);
+                    return "{\"ok\":true,\"message\":\"Cambiar ventana\"}";
+                }
+                if (id == "closewin")
+                {
+                    SendAltKey(VK_F4);
+                    return "{\"ok\":true,\"message\":\"Cerrando ventana activa\"}";
+                }
+                if (id == "playpause")
+                {
+                    if (!MediaManager.Control("playpause")) SendMediaKey(VK_MEDIA_PLAY_PAUSE);
+                    return "{\"ok\":true,\"message\":\"Play / Pausa\"}";
+                }
+                if (id == "nexttrack")
+                {
+                    if (!MediaManager.Control("next")) SendMediaKey(VK_MEDIA_NEXT_TRACK);
+                    return "{\"ok\":true,\"message\":\"Siguiente pista\"}";
+                }
+                if (id == "prevtrack")
+                {
+                    if (!MediaManager.Control("prev")) SendMediaKey(VK_MEDIA_PREV_TRACK);
+                    return "{\"ok\":true,\"message\":\"Pista anterior\"}";
+                }
+                if (id == "volmute")
+                {
+                    bool m = AudioManager.ToggleMasterMute();
+                    lock (StatsLock) { MasterMuted = m; }
+                    return "{\"ok\":true,\"muted\":" + (m ? "true" : "false") + ",\"message\":\"" + (m ? "PC silenciada" : "Sonido restaurado") + "\"}";
+                }
+                if (id == "explorer")
+                {
+                    Process.Start("explorer.exe");
+                    return "{\"ok\":true,\"message\":\"Explorador abierto\"}";
+                }
+                if (id == "downloads")
+                {
+                    string dlDir = Directory.Exists(@"E:\Descargas")
+                        ? @"E:\Descargas"
+                        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                    Process.Start("explorer.exe", dlDir);
+                    return "{\"ok\":true,\"message\":\"Carpeta Descargas\"}";
+                }
+                if (id == "calc")
+                {
+                    Process.Start("calc.exe");
+                    return "{\"ok\":true,\"message\":\"Calculadora\"}";
+                }
+                if (id == "notepad")
+                {
+                    Process.Start("notepad.exe");
+                    return "{\"ok\":true,\"message\":\"Bloc de notas\"}";
+                }
+                if (id == "settings")
+                {
+                    ProcessStartInfo setPsi = new ProcessStartInfo("ms-settings:");
+                    setPsi.UseShellExecute = true;
+                    Process.Start(setPsi);
+                    return "{\"ok\":true,\"message\":\"Ajustes de Windows\"}";
+                }
+                if (id == "demo")
+                {
+                    bool next = !DemoSimulator.Enabled;
+                    DemoSimulator.SetEnabled(next);
+                    return "{\"ok\":true,\"demoMode\":" + (next ? "true" : "false") + ",\"message\":\"" + (next ? "Modo Demo activado" : "Modo Demo desactivado") + "\"}";
+                }
                 if (id == "lock")
                 {
                     ThreadPool.QueueUserWorkItem(delegate
@@ -891,6 +1018,66 @@ namespace PCMonitor
                         try { Process.Start("shutdown", "/s /t 0"); } catch { }
                     });
                     return "{\"ok\":true,\"message\":\"Apagando PC...\"}";
+                }
+                AppConfig.CustomButtonConfig customBtn = AppConfig.FindCustomButton((actionId ?? "").Trim());
+                if (customBtn != null && !string.IsNullOrEmpty(customBtn.Target))
+                {
+                    string kind = (customBtn.Kind ?? "").Trim().ToLowerInvariant();
+                    string target = customBtn.Target.Trim();
+                    string label = string.IsNullOrEmpty(customBtn.Label) ? customBtn.Id : customBtn.Label;
+                    if (kind == "url")
+                    {
+                        if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                            target.Contains("://"))
+                        {
+                            ProcessStartInfo urlPsi = new ProcessStartInfo(target);
+                            urlPsi.UseShellExecute = true;
+                            Process.Start(urlPsi);
+                            return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                        }
+                        return "{\"ok\":false,\"message\":\"URL no válida\"}";
+                    }
+                    if (kind == "app")
+                    {
+                        if (!File.Exists(target))
+                        {
+                            return "{\"ok\":false,\"message\":\"No se encontró: " + Esc(target) + "\"}";
+                        }
+                        string procName = Path.GetFileNameWithoutExtension(target);
+                        string mon = (customBtn.Monitor ?? "auto").Trim().ToLowerInvariant();
+                        List<IntPtr> openWins = FindVisibleWindowsForProcess(procName, null, true);
+                        if (openWins.Count > 0)
+                        {
+                            for (int i = 0; i < openWins.Count; i++) PostMessage(openWins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                            return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                        }
+                        List<IntPtr> minWins = FindVisibleWindowsForProcess(procName, null, false);
+                        if (minWins.Count > 0)
+                        {
+                            if (mon == "primary" || mon == "secondary")
+                            {
+                                PlaceWindowOnScreen(minWins[0], mon == "secondary", true);
+                            }
+                            else
+                            {
+                                ShowWindow(minWins[0], SW_RESTORE);
+                                SetForegroundWindow(minWins[0]);
+                            }
+                            return "{\"ok\":true,\"message\":\"Enfocando " + Esc(label) + "\"}";
+                        }
+                        ProcessStartInfo appPsi = new ProcessStartInfo(target);
+                        appPsi.WorkingDirectory = Path.GetDirectoryName(target);
+                        appPsi.UseShellExecute = true;
+                        Process.Start(appPsi);
+                        if (mon == "primary" || mon == "secondary")
+                        {
+                            bool useSec = (mon == "secondary");
+                            string capProc = procName;
+                            WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess(capProc, null, false); }, useSec, true);
+                        }
+                        return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                    }
                 }
                 return "{\"ok\":false,\"message\":\"Acción desconocida\"}";
             }
@@ -1106,7 +1293,9 @@ namespace PCMonitor
                                 IsNvidiaProcessRunning(),
                                 hits,
                                 misses,
-                                Interlocked.Read(ref ProcessSnapshotCount));
+                                Interlocked.Read(ref ProcessSnapshotCount),
+                                UsbPhoneWatcher.PhoneUsbConnected,
+                                UsbPhoneWatcher.ConnectedPhoneSerial);
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
                         }
                         else if (path == "/api/widgets")
@@ -1174,13 +1363,49 @@ namespace PCMonitor
                             string json = AudioManager.GetAppSessionsJson(LastActiveApp, AppYtMusic);
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
                         }
+                        else if (path == "/api/games")
+                        {
+                            string json = GameLauncherManager.GetLibraryJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/games/cover")
+                        {
+                            string gid = GetQueryParam(query, "id");
+                            string mime;
+                            byte[] img = GameLauncherManager.GetCoverBytes(gid, out mime);
+                            if (img != null && img.Length > 0)
+                            {
+                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 3600);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                            }
+                        }
+                        else if (path == "/api/discord/details")
+                        {
+                            string json = DiscordRpcManager.BuildJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/demo/status")
+                        {
+                            string json = "{\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
+                        else if (path == "/api/prefs/backup" && method == "GET")
+                        {
+                            string json = PrefsBackupManager.GetBackupJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
                         else if (path == "/api/pip/hide" || path == "/api/pip/stop" ||
                                  path == "/api/media/playpause" || path == "/api/media/next" ||
                                  path == "/api/media/prev" || path == "/api/media/seek" ||
                                  path == "/api/volume" || path == "/api/volume/step" ||
                                  path == "/api/volume/mute" || path == "/api/audio/select" ||
                                  path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
-                                 path == "/api/action")
+                                 path == "/api/action" || path == "/api/games/launch" ||
+                                 path == "/api/discord/action" || path == "/api/demo/toggle" ||
+                                 path == "/api/demo/event" || (path == "/api/prefs/backup" && method == "POST"))
                         {
                             if (!IsAuthorizedForWrite(lines, query))
                             {
@@ -1298,6 +1523,87 @@ namespace PCMonitor
                             {
                                 string id = GetQueryParam(query, "id");
                                 string resp = HandleAction(id);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/games/launch")
+                            {
+                                string gid = GetQueryParam(query, "id");
+                                string resp = GameLauncherManager.LaunchGame(gid);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/discord/action")
+                            {
+                                string cmd = GetQueryParam(query, "cmd").Trim().ToLowerInvariant();
+                                string resp;
+                                if (cmd == "leave")
+                                {
+                                    bool ok = DiscordRpcManager.LeaveVoiceChannel();
+                                    resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"message\":\"" + (ok ? "Desconectado de voz" : "Sin canal de voz activo") + "\"}";
+                                }
+                                else if (cmd == "voicemode")
+                                {
+                                    string mode = DiscordRpcManager.ToggleVoiceMode();
+                                    if (string.IsNullOrEmpty(mode))
+                                    {
+                                        resp = "{\"ok\":false,\"message\":\"Discord no conectado\"}";
+                                    }
+                                    else
+                                    {
+                                        resp = "{\"ok\":true,\"voiceMode\":\"" + Esc(mode) + "\",\"message\":\"Modo de voz: " + Esc(mode == "PUSH_TO_TALK" ? "PTT" : "VAD") + "\"}";
+                                    }
+                                }
+                                else if (cmd == "mute")
+                                {
+                                    if (DiscordRpcManager.IsConnected)
+                                    {
+                                        bool newM = DiscordRpcManager.ToggleMute();
+                                        resp = "{\"ok\":true,\"discordMuted\":" + (newM ? "true" : "false") + ",\"message\":\"" + (newM ? "Discord: Silenciado" : "Discord: Mic activo") + "\"}";
+                                    }
+                                    else
+                                    {
+                                        SendCtrlShiftKey(VK_M);
+                                        resp = "{\"ok\":true,\"message\":\"Discord: Silenciar (Ctrl+Shift+M)\"}";
+                                    }
+                                }
+                                else if (cmd == "deafen")
+                                {
+                                    if (DiscordRpcManager.IsConnected)
+                                    {
+                                        bool newD = DiscordRpcManager.ToggleDeafen();
+                                        resp = "{\"ok\":true,\"discordDeafened\":" + (newD ? "true" : "false") + ",\"message\":\"" + (newD ? "Discord: Ensordecido" : "Discord: Audio activo") + "\"}";
+                                    }
+                                    else
+                                    {
+                                        SendCtrlShiftKey(VK_D);
+                                        resp = "{\"ok\":true,\"message\":\"Discord: Ensordecer (Ctrl+Shift+D)\"}";
+                                    }
+                                }
+                                else
+                                {
+                                    resp = "{\"ok\":false,\"error\":\"Comando desconocido\"}";
+                                }
+                                InvalidateStatsCache();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/demo/toggle")
+                            {
+                                string st = GetQueryParam(query, "state").Trim().ToLowerInvariant();
+                                bool enable = (st == "1" || st == "true");
+                                DemoSimulator.SetEnabled(enable);
+                                InvalidateStatsCache();
+                                string resp = "{\"ok\":true,\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/demo/event")
+                            {
+                                string evType = GetQueryParam(query, "type").Trim().ToLowerInvariant();
+                                string resp = DemoSimulator.TriggerEvent(evType);
+                                InvalidateStatsCache();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/prefs/backup" && method == "POST")
+                            {
+                                string resp = PrefsBackupManager.SaveBackupJson(reqBody);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
                             }
                         }

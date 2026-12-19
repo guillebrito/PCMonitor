@@ -6,6 +6,8 @@ pcmonitor.log
 # Backups locales y estado temporal
 _backup/
 theme.txt
+phone_prefs_backup.json
+recent_games.json
 
 # Binario compilado localmente (se compila desde src/*.cs)
 PCMonitor.exe

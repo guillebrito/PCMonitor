@@ -1,33 +1,28 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Globalization;
 using System.IO;
-using System.IO.Compression;
-using System.IO.MemoryMappedFiles;
 using System.IO.Pipes;
-using System.Management;
 using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Windows.Forms;
-using Microsoft.Win32;
-using Windows.Media.Control;
-using Windows.Storage.Streams;
-
 
 namespace PCMonitor
 {
     // ==================== DISCORD LOCAL RPC (IPC NAMED PIPE) ====================
     static class DiscordRpcManager
     {
+        private class VoiceParticipant
+        {
+            public string UserId = "";
+            public string Username = "";
+            public bool Speaking = false;
+            public bool Mute = false;
+            public bool Deaf = false;
+            public bool SelfMute = false;
+            public bool SelfDeaf = false;
+        }
+
         private static readonly object PipeLock = new object();
         private static readonly object StateLock = new object();
         private static NamedPipeClientStream Pipe;
@@ -41,6 +36,12 @@ namespace PCMonitor
         private static bool Connected = false;
         private static bool Muted = false;
         private static bool Deafened = false;
+        private static string ChannelId = "";
+        private static string ChannelName = "";
+        private static string GuildId = "";
+        private static string VoiceMode = "VOICE_ACTIVITY";
+        private static readonly List<VoiceParticipant> Participants = new List<VoiceParticipant>();
+        private static string SubscribedChannelId = "";
         private static int NonceCounter = 1;
 
         public static bool IsConnected
@@ -55,8 +56,105 @@ namespace PCMonitor
 
         private static string MatchStr(string json, string key)
         {
-            Match m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
-            return m.Success ? m.Groups[1].Value : "";
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return "";
+            string v = AppConfig.ExtractJsonString(json, key);
+            return v ?? "";
+        }
+
+        private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)
+        {
+            if (startIdx < 0 || startIdx >= s.Length || s[startIdx] != openCh) return -1;
+            int depth = 0;
+            bool inStr = false;
+            bool esc = false;
+            for (int i = startIdx; i < s.Length; i++)
+            {
+                char ch = s[i];
+                if (esc) { esc = false; continue; }
+                if (ch == '\\' && inStr) { esc = true; continue; }
+                if (ch == '"') { inStr = !inStr; continue; }
+                if (!inStr)
+                {
+                    if (ch == openCh) depth++;
+                    else if (ch == closeCh)
+                    {
+                        depth--;
+                        if (depth == 0) return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        private static string ExtractJsonObject(string json, string key)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return null;
+            string needle = "\"" + key + "\"";
+            int idx = 0;
+            while (idx < json.Length)
+            {
+                int pos = json.IndexOf(needle, idx, StringComparison.OrdinalIgnoreCase);
+                if (pos < 0) return null;
+                int p = pos + needle.Length;
+                while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
+                if (p < json.Length && json[p] == ':')
+                {
+                    p++;
+                    while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
+                    if (p < json.Length && json[p] == '{')
+                    {
+                        int end = FindBalancedEnd(json, p, '{', '}');
+                        if (end > p) return json.Substring(p, end - p + 1);
+                    }
+                    return null;
+                }
+                idx = pos + needle.Length;
+            }
+            return null;
+        }
+
+        private static string ExtractJsonArray(string json, string key)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return null;
+            string needle = "\"" + key + "\"";
+            int idx = 0;
+            while (idx < json.Length)
+            {
+                int pos = json.IndexOf(needle, idx, StringComparison.OrdinalIgnoreCase);
+                if (pos < 0) return null;
+                int p = pos + needle.Length;
+                while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
+                if (p < json.Length && json[p] == ':')
+                {
+                    p++;
+                    while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
+                    if (p < json.Length && json[p] == '[')
+                    {
+                        int end = FindBalancedEnd(json, p, '[', ']');
+                        if (end > p) return json.Substring(p, end - p + 1);
+                    }
+                    return null;
+                }
+                idx = pos + needle.Length;
+            }
+            return null;
+        }
+
+        private static List<string> SplitTopLevelObjects(string arrayJson)
+        {
+            List<string> list = new List<string>();
+            if (string.IsNullOrEmpty(arrayJson)) return list;
+            int i = 0;
+            while (i < arrayJson.Length)
+            {
+                int start = arrayJson.IndexOf('{', i);
+                if (start < 0) break;
+                int end = FindBalancedEnd(arrayJson, start, '{', '}');
+                if (end < 0) break;
+                list.Add(arrayJson.Substring(start, end - start + 1));
+                i = end + 1;
+            }
+            return list;
         }
 
         private static bool LoadConfig()
@@ -73,7 +171,11 @@ namespace PCMonitor
                 RefreshToken = MatchStr(txt, "refreshToken");
                 return !string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(ClientSecret);
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.LoadConfig", ex);
+                return false;
+            }
         }
 
         private static void SaveConfig()
@@ -88,9 +190,21 @@ namespace PCMonitor
                 sb.Append("  \"accessToken\": \"").Append(Program.Esc(AccessToken)).Append("\",\r\n");
                 sb.Append("  \"refreshToken\": \"").Append(Program.Esc(RefreshToken)).Append("\"\r\n");
                 sb.Append("}\r\n");
-                File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
+                File.WriteAllText(ConfigPath, sb.ToString(), new UTF8Encoding(false));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.SaveConfig", ex);
+            }
+        }
+
+        private static void ResetVoiceStateLocked()
+        {
+            ChannelId = "";
+            ChannelName = "";
+            GuildId = "";
+            SubscribedChannelId = "";
+            Participants.Clear();
         }
 
         private static void SendFrame(int opcode, string json)
@@ -106,6 +220,11 @@ namespace PCMonitor
                 Pipe.Write(payload, 0, payload.Length);
                 Pipe.Flush();
             }
+        }
+
+        private static void SafeSendCommand(string json)
+        {
+            try { SendFrame(1, json); } catch { }
         }
 
         private static bool ReadExact(Stream s, byte[] buf, int count)
@@ -162,7 +281,10 @@ namespace PCMonitor
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.ExchangeToken", ex);
+            }
             return false;
         }
 
@@ -170,12 +292,222 @@ namespace PCMonitor
         {
             Match mm = Regex.Match(json, "\"mute\"\\s*:\\s*(true|false)");
             Match md = Regex.Match(json, "\"deaf\"\\s*:\\s*(true|false)");
-            if (mm.Success || md.Success)
+            string modeObj = ExtractJsonObject(json, "mode");
+            string modeType = "";
+            if (!string.IsNullOrEmpty(modeObj))
+            {
+                modeType = MatchStr(modeObj, "type");
+                if (modeType != "VOICE_ACTIVITY" && modeType != "PUSH_TO_TALK") modeType = "";
+            }
+            if (mm.Success || md.Success || !string.IsNullOrEmpty(modeType))
             {
                 lock (StateLock)
                 {
                     if (mm.Success) Muted = (mm.Groups[1].Value == "true");
                     if (md.Success) Deafened = (md.Groups[1].Value == "true");
+                    if (!string.IsNullOrEmpty(modeType)) VoiceMode = modeType;
+                }
+            }
+        }
+
+        private static VoiceParticipant ParseVoiceStateEntry(string vsJson)
+        {
+            string userObj = ExtractJsonObject(vsJson, "user");
+            string userId = !string.IsNullOrEmpty(userObj) ? MatchStr(userObj, "id") : MatchStr(vsJson, "user_id");
+            if (string.IsNullOrEmpty(userId)) return null;
+
+            string nick = MatchStr(vsJson, "nick");
+            string globalName = !string.IsNullOrEmpty(userObj) ? MatchStr(userObj, "global_name") : "";
+            string username = !string.IsNullOrEmpty(userObj) ? MatchStr(userObj, "username") : "";
+            string displayName = !string.IsNullOrEmpty(nick) ? nick : (!string.IsNullOrEmpty(globalName) ? globalName : username);
+            if (string.IsNullOrEmpty(displayName)) displayName = "Usuario";
+
+            string stateObj = ExtractJsonObject(vsJson, "voice_state") ?? vsJson;
+            VoiceParticipant vp = new VoiceParticipant();
+            vp.UserId = userId;
+            vp.Username = displayName;
+            vp.Mute = AppConfig.ExtractJsonBool(stateObj, "mute", false);
+            vp.Deaf = AppConfig.ExtractJsonBool(stateObj, "deaf", false);
+            vp.SelfMute = AppConfig.ExtractJsonBool(stateObj, "self_mute", false);
+            vp.SelfDeaf = AppConfig.ExtractJsonBool(stateObj, "self_deaf", false);
+            vp.Speaking = false;
+            return vp;
+        }
+
+        private static void SubscribeChannelEvents(string channelId)
+        {
+            if (string.IsNullOrEmpty(channelId)) return;
+            string[] evts = new string[]
+            {
+                "VOICE_STATE_CREATE",
+                "VOICE_STATE_UPDATE",
+                "VOICE_STATE_DELETE",
+                "SPEAKING_START",
+                "SPEAKING_STOP"
+            };
+
+            string prevCh;
+            lock (StateLock)
+            {
+                prevCh = SubscribedChannelId;
+                if (string.Equals(prevCh, channelId, StringComparison.Ordinal)) return;
+                SubscribedChannelId = channelId;
+            }
+
+            if (!string.IsNullOrEmpty(prevCh))
+            {
+                for (int i = 0; i < evts.Length; i++)
+                {
+                    SafeSendCommand("{\"cmd\":\"UNSUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(prevCh) + "\"},\"nonce\":\"unsub_" + (NonceCounter++) + "\"}");
+                }
+            }
+
+            for (int i = 0; i < evts.Length; i++)
+            {
+                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\"},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
+            }
+        }
+
+        private static void HandleSelectedVoiceChannelData(string json)
+        {
+            if (json.Contains("\"evt\":\"ERROR\"")) return;
+            string dataObj = ExtractJsonObject(json, "data");
+            if (string.IsNullOrEmpty(dataObj))
+            {
+                lock (StateLock) { ResetVoiceStateLocked(); }
+                return;
+            }
+
+            string chId = MatchStr(dataObj, "id");
+            if (string.IsNullOrEmpty(chId))
+            {
+                lock (StateLock) { ResetVoiceStateLocked(); }
+                return;
+            }
+
+            string chName = MatchStr(dataObj, "name");
+            string guildId = MatchStr(dataObj, "guild_id");
+            string vsArr = ExtractJsonArray(dataObj, "voice_states");
+
+            List<VoiceParticipant> parsed = new List<VoiceParticipant>();
+            if (!string.IsNullOrEmpty(vsArr))
+            {
+                List<string> objs = SplitTopLevelObjects(vsArr);
+                for (int i = 0; i < objs.Count; i++)
+                {
+                    VoiceParticipant vp = ParseVoiceStateEntry(objs[i]);
+                    if (vp != null) parsed.Add(vp);
+                }
+            }
+
+            lock (StateLock)
+            {
+                bool sameChannel = string.Equals(ChannelId, chId, StringComparison.Ordinal);
+                Dictionary<string, bool> prevSpeaking = new Dictionary<string, bool>(StringComparer.Ordinal);
+                if (sameChannel)
+                {
+                    for (int i = 0; i < Participants.Count; i++)
+                    {
+                        if (Participants[i].Speaking) prevSpeaking[Participants[i].UserId] = true;
+                    }
+                }
+                ChannelId = chId;
+                ChannelName = !string.IsNullOrEmpty(chName) ? chName : (sameChannel ? ChannelName : "Canal de voz");
+                GuildId = guildId;
+                if (parsed.Count > 0 || !sameChannel)
+                {
+                    Participants.Clear();
+                    for (int i = 0; i < parsed.Count; i++)
+                    {
+                        if (prevSpeaking.ContainsKey(parsed[i].UserId)) parsed[i].Speaking = true;
+                        Participants.Add(parsed[i]);
+                    }
+                }
+            }
+
+            SubscribeChannelEvents(chId);
+        }
+
+        private static void HandleVoiceChannelSelect(string json)
+        {
+            string dataObj = ExtractJsonObject(json, "data");
+            if (string.IsNullOrEmpty(dataObj)) return;
+            string chId = MatchStr(dataObj, "channel_id");
+            if (string.IsNullOrEmpty(chId))
+            {
+                lock (StateLock) { ResetVoiceStateLocked(); }
+                return;
+            }
+            string guildId = MatchStr(dataObj, "guild_id");
+            lock (StateLock)
+            {
+                if (!string.Equals(ChannelId, chId, StringComparison.Ordinal))
+                {
+                    Participants.Clear();
+                    ChannelName = "";
+                }
+                ChannelId = chId;
+                GuildId = guildId;
+            }
+            SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + (NonceCounter++) + "\"}");
+            SubscribeChannelEvents(chId);
+        }
+
+        private static void UpsertParticipant(string dataObj)
+        {
+            VoiceParticipant vp = ParseVoiceStateEntry(dataObj);
+            if (vp == null) return;
+            lock (StateLock)
+            {
+                for (int i = 0; i < Participants.Count; i++)
+                {
+                    if (string.Equals(Participants[i].UserId, vp.UserId, StringComparison.Ordinal))
+                    {
+                        bool wasSpeaking = Participants[i].Speaking;
+                        string oldName = Participants[i].Username;
+                        Participants[i].Username = !string.IsNullOrEmpty(vp.Username) ? vp.Username : oldName;
+                        Participants[i].Mute = vp.Mute;
+                        Participants[i].Deaf = vp.Deaf;
+                        Participants[i].SelfMute = vp.SelfMute;
+                        Participants[i].SelfDeaf = vp.SelfDeaf;
+                        Participants[i].Speaking = (vp.Mute || vp.Deaf || vp.SelfMute || vp.SelfDeaf) ? false : wasSpeaking;
+                        return;
+                    }
+                }
+                Participants.Add(vp);
+            }
+        }
+
+        private static void RemoveParticipant(string dataObj)
+        {
+            string userObj = ExtractJsonObject(dataObj, "user");
+            string userId = !string.IsNullOrEmpty(userObj) ? MatchStr(userObj, "id") : MatchStr(dataObj, "user_id");
+            if (string.IsNullOrEmpty(userId)) return;
+            lock (StateLock)
+            {
+                for (int i = Participants.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(Participants[i].UserId, userId, StringComparison.Ordinal))
+                    {
+                        Participants.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        private static void SetParticipantSpeaking(string dataObj, bool speaking)
+        {
+            string userId = MatchStr(dataObj, "user_id");
+            if (string.IsNullOrEmpty(userId)) return;
+            lock (StateLock)
+            {
+                for (int i = 0; i < Participants.Count; i++)
+                {
+                    if (string.Equals(Participants[i].UserId, userId, StringComparison.Ordinal))
+                    {
+                        Participants[i].Speaking = speaking;
+                        return;
+                    }
                 }
             }
         }
@@ -220,7 +552,7 @@ namespace PCMonitor
                     NamedPipeClientStream p = ConnectPipe();
                     if (p == null)
                     {
-                        lock (StateLock) { Connected = false; Muted = false; Deafened = false; }
+                        lock (StateLock) { Connected = false; Muted = false; Deafened = false; ResetVoiceStateLocked(); }
                         Thread.Sleep(3000);
                         continue;
                     }
@@ -293,10 +625,52 @@ namespace PCMonitor
                             }
                             else
                             {
-                                lock (StateLock) { Connected = true; }
-                                SendFrame(1, "{\"cmd\":\"GET_VOICE_SETTINGS\",\"args\":{},\"nonce\":\"vs_" + (NonceCounter++) + "\"}");
-                                SendFrame(1, "{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_SETTINGS_UPDATE\",\"args\":{},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
+                                lock (StateLock) { Connected = true; ResetVoiceStateLocked(); }
+                                SafeSendCommand("{\"cmd\":\"GET_VOICE_SETTINGS\",\"args\":{},\"nonce\":\"vs_" + (NonceCounter++) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_SETTINGS_UPDATE\",\"args\":{},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + (NonceCounter++) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_CHANNEL_SELECT\",\"args\":{},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
                             }
+                            continue;
+                        }
+
+                        if (msg.Contains("\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\""))
+                        {
+                            HandleSelectedVoiceChannelData(msg);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"evt\":\"VOICE_CHANNEL_SELECT\""))
+                        {
+                            HandleVoiceChannelSelect(msg);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"evt\":\"VOICE_STATE_CREATE\"") || msg.Contains("\"evt\":\"VOICE_STATE_UPDATE\""))
+                        {
+                            string dataObj = ExtractJsonObject(msg, "data");
+                            if (!string.IsNullOrEmpty(dataObj)) UpsertParticipant(dataObj);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"evt\":\"VOICE_STATE_DELETE\""))
+                        {
+                            string dataObj = ExtractJsonObject(msg, "data");
+                            if (!string.IsNullOrEmpty(dataObj)) RemoveParticipant(dataObj);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"evt\":\"SPEAKING_START\""))
+                        {
+                            string dataObj = ExtractJsonObject(msg, "data");
+                            if (!string.IsNullOrEmpty(dataObj)) SetParticipantSpeaking(dataObj, true);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"evt\":\"SPEAKING_STOP\""))
+                        {
+                            string dataObj = ExtractJsonObject(msg, "data");
+                            if (!string.IsNullOrEmpty(dataObj)) SetParticipantSpeaking(dataObj, false);
                             continue;
                         }
 
@@ -306,10 +680,13 @@ namespace PCMonitor
                         }
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError("DiscordRpcManager.RunLoop", ex);
+                }
                 finally
                 {
-                    lock (StateLock) { Connected = false; Muted = false; Deafened = false; }
+                    lock (StateLock) { Connected = false; Muted = false; Deafened = false; ResetVoiceStateLocked(); }
                     lock (PipeLock)
                     {
                         try { if (Pipe != null) Pipe.Dispose(); } catch { }
@@ -357,13 +734,77 @@ namespace PCMonitor
             return target;
         }
 
+        public static bool LeaveVoiceChannel()
+        {
+            bool isConn;
+            lock (StateLock)
+            {
+                isConn = Connected;
+                ResetVoiceStateLocked();
+            }
+            if (!isConn) return false;
+            try
+            {
+                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":null,\"force\":true},\"nonce\":\"lvc_" + (NonceCounter++) + "\"}";
+                SendFrame(1, json);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.LeaveVoiceChannel", ex);
+                return false;
+            }
+        }
+
+        public static string ToggleVoiceMode()
+        {
+            string target;
+            lock (StateLock)
+            {
+                target = (VoiceMode == "PUSH_TO_TALK") ? "VOICE_ACTIVITY" : "PUSH_TO_TALK";
+                VoiceMode = target;
+            }
+            try
+            {
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mode\":{\"type\":\"" + target + "\"}},\"nonce\":\"vm_" + (NonceCounter++) + "\"}";
+                SendFrame(1, json);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.ToggleVoiceMode", ex);
+            }
+            return target;
+        }
+
         public static string BuildJson()
         {
             lock (StateLock)
             {
-                return "{\"connected\":" + (Connected ? "true" : "false") +
-                       ",\"muted\":" + (Muted ? "true" : "false") +
-                       ",\"deafened\":" + (Deafened ? "true" : "false") + "}";
+                StringBuilder sb = new StringBuilder();
+                sb.Append("{");
+                sb.Append("\"connected\":").Append(Connected ? "true" : "false").Append(",");
+                sb.Append("\"muted\":").Append(Muted ? "true" : "false").Append(",");
+                sb.Append("\"deafened\":").Append(Deafened ? "true" : "false").Append(",");
+                sb.Append("\"channelId\":\"").Append(Program.Esc(ChannelId)).Append("\",");
+                sb.Append("\"channelName\":\"").Append(Program.Esc(ChannelName)).Append("\",");
+                sb.Append("\"guildId\":\"").Append(Program.Esc(GuildId)).Append("\",");
+                sb.Append("\"voiceMode\":\"").Append(Program.Esc(VoiceMode)).Append("\",");
+                sb.Append("\"participants\":[");
+                for (int i = 0; i < Participants.Count; i++)
+                {
+                    VoiceParticipant vp = Participants[i];
+                    if (i > 0) sb.Append(",");
+                    bool isMuted = vp.Mute || vp.SelfMute;
+                    bool isDeaf = vp.Deaf || vp.SelfDeaf;
+                    sb.Append("{\"id\":\"").Append(Program.Esc(vp.UserId))
+                      .Append("\",\"name\":\"").Append(Program.Esc(vp.Username))
+                      .Append("\",\"speaking\":").Append((vp.Speaking && !isMuted && !isDeaf) ? "true" : "false")
+                      .Append(",\"muted\":").Append(isMuted ? "true" : "false")
+                      .Append(",\"deafened\":").Append(isDeaf ? "true" : "false")
+                      .Append("}");
+                }
+                sb.Append("]}");
+                return sb.ToString();
             }
         }
     }

@@ -17,8 +17,198 @@ namespace PCMonitor
         public static string ApiToken = "";
         public static int IdleTimeoutSeconds = 20;
 
+        // Customization & USB Fixed-IP settings
+        public static bool WeatherAuto = true;
+        public static string WeatherCity = "Tucumán";
+        public static string WeatherLat = "-26.816";
+        public static string WeatherLon = "-65.2154";
+        public static string FavoriteTeams = "Boca Juniors,San Martín de Tucumán,Argentina";
+        public static bool AutoUsbAdb = true;
+        public static string AdbPath = @"C:\Android\Sdk\platform-tools\adb.exe";
+        public static int DisconnectSleepSeconds = 20;
+        public static string SteamApiKey = "";
+        public static bool DemoMode = false;
+
+        // Explicit special rules (user-requested defaults, all configurable/removable)
+        // Regla especial pedida: cambiar salida a Altavoces 2.1 al abrir Stremio y restaurar al cerrar
+        public static bool StremioAutoAudio = true;
+        // Regla especial pedida: abrir Stremio en monitor 2 y presionar F para pantalla completa
+        public static bool StremioMonitor2Fullscreen = true;
+        // Regla especial pedida: ocultar ventana de EA Desktop al cerrar SWGoH
+        public static bool SwgohHideEaApp = true;
+
+        public class CustomButtonConfig
+        {
+            public string Id;
+            public string Label;
+            public string Kind;     // "builtin" | "app" | "url"
+            public string Target;
+            public bool Enabled;
+            public string Icon;
+            public string Monitor;  // "auto" | "primary" | "secondary"
+
+            public CustomButtonConfig()
+            {
+                Id = "";
+                Label = "";
+                Kind = "builtin";
+                Target = "";
+                Enabled = true;
+                Icon = "";
+                Monitor = "auto";
+            }
+
+            public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor)
+            {
+                Id = id ?? "";
+                Label = label ?? "";
+                Kind = string.IsNullOrEmpty(kind) ? "builtin" : kind;
+                Target = target ?? "";
+                Enabled = enabled;
+                Icon = icon ?? "";
+                Monitor = string.IsNullOrEmpty(monitor) ? "auto" : monitor;
+            }
+
+            public CustomButtonConfig Clone()
+            {
+                return new CustomButtonConfig(Id, Label, Kind, Target, Enabled, Icon, Monitor);
+            }
+        }
+
+        private static readonly object ButtonsLock = new object();
+        public static List<CustomButtonConfig> CustomButtons = CreateDefaultButtons();
+
+        private static string LastBaseDir = "";
+
+        private static List<CustomButtonConfig> CreateDefaultButtons()
+        {
+            List<CustomButtonConfig> list = new List<CustomButtonConfig>();
+            list.Add(new CustomButtonConfig("steam", "Steam", "builtin", "", true, "steam", "auto"));
+            list.Add(new CustomButtonConfig("swgoh", "SWGoH", "builtin", "", true, "swgoh", "auto"));
+            list.Add(new CustomButtonConfig("stremio", "Stremio", "builtin", "", true, "stremio", "secondary"));
+            list.Add(new CustomButtonConfig("ytmusic", "YT Music", "builtin", "", true, "ytmusic", "auto"));
+            list.Add(new CustomButtonConfig("discord", "Discord", "builtin", "", true, "discord", "auto"));
+            list.Add(new CustomButtonConfig("discordmute", "Silenciar", "builtin", "", true, "discordmute", "auto"));
+            list.Add(new CustomButtonConfig("discorddeafen", "Ensordecer", "builtin", "", true, "discorddeafen", "auto"));
+            list.Add(new CustomButtonConfig("mutemic", "Mute Mic", "builtin", "", true, "mutemic", "auto"));
+            list.Add(new CustomButtonConfig("taskmgr", "Tareas", "builtin", "", true, "taskmgr", "auto"));
+            list.Add(new CustomButtonConfig("audiohub", "Audio", "builtin", "", true, "audiohub", "auto"));
+            list.Add(new CustomButtonConfig("screenshot", "Captura", "builtin", "", true, "screenshot", "auto"));
+            list.Add(new CustomButtonConfig("power", "Energía", "builtin", "", true, "power", "auto"));
+            return list;
+        }
+
+        public static void ResetDefaultButtons()
+        {
+            lock (ButtonsLock)
+            {
+                CustomButtons = CreateDefaultButtons();
+            }
+        }
+
+        public static List<CustomButtonConfig> GetCustomButtonsSnapshot()
+        {
+            lock (ButtonsLock)
+            {
+                List<CustomButtonConfig> copy = new List<CustomButtonConfig>(CustomButtons.Count);
+                for (int i = 0; i < CustomButtons.Count; i++)
+                {
+                    if (CustomButtons[i] != null) copy.Add(CustomButtons[i].Clone());
+                }
+                return copy;
+            }
+        }
+
+        public static CustomButtonConfig FindCustomButton(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            lock (ButtonsLock)
+            {
+                for (int i = 0; i < CustomButtons.Count; i++)
+                {
+                    CustomButtonConfig b = CustomButtons[i];
+                    if (b != null && string.Equals(b.Id, id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return b.Clone();
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static string SanitizeKind(string kind)
+        {
+            if (string.IsNullOrEmpty(kind)) return "builtin";
+            string k = kind.Trim().ToLowerInvariant();
+            if (k == "app" || k == "url" || k == "builtin") return k;
+            return "builtin";
+        }
+
+        private static string SanitizeMonitor(string mon)
+        {
+            if (string.IsNullOrEmpty(mon)) return "auto";
+            string m = mon.Trim().ToLowerInvariant();
+            if (m == "primary" || m == "secondary" || m == "auto") return m;
+            return "auto";
+        }
+
+        private static List<CustomButtonConfig> ExtractCustomButtons(string json)
+        {
+            int p = FindKeyValueStart(json, "customButtons");
+            if (p < 0 || p >= json.Length || json[p] != '[') return null;
+
+            List<CustomButtonConfig> list = new List<CustomButtonConfig>();
+            int pos = p + 1;
+            while (pos < json.Length)
+            {
+                while (pos < json.Length && (char.IsWhiteSpace(json[pos]) || json[pos] == ',')) pos++;
+                if (pos >= json.Length || json[pos] == ']') break;
+                if (json[pos] != '{')
+                {
+                    pos++;
+                    continue;
+                }
+                int objStart = pos;
+                int depth = 0;
+                int objEnd = -1;
+                bool inStr = false;
+                bool esc = false;
+                for (int i = objStart; i < json.Length; i++)
+                {
+                    char ch = json[i];
+                    if (esc) { esc = false; continue; }
+                    if (ch == '\\' && inStr) { esc = true; continue; }
+                    if (ch == '"') { inStr = !inStr; continue; }
+                    if (!inStr)
+                    {
+                        if (ch == '{') depth++;
+                        else if (ch == '}')
+                        {
+                            depth--;
+                            if (depth == 0) { objEnd = i; break; }
+                        }
+                    }
+                }
+                if (objEnd < 0) break;
+                string obj = json.Substring(objStart, objEnd - objStart + 1);
+                pos = objEnd + 1;
+
+                string id = ExtractJsonString(obj, "id");
+                if (string.IsNullOrEmpty(id)) continue;
+                string label = ExtractJsonString(obj, "label") ?? id;
+                string kind = SanitizeKind(ExtractJsonString(obj, "kind"));
+                string target = ExtractJsonString(obj, "target") ?? "";
+                bool enabled = ExtractJsonBool(obj, "enabled", true);
+                string icon = ExtractJsonString(obj, "icon") ?? id;
+                string monitor = SanitizeMonitor(ExtractJsonString(obj, "monitor"));
+                list.Add(new CustomButtonConfig(id.Trim(), label.Trim(), kind, target.Trim(), enabled, icon.Trim(), monitor));
+            }
+            return list.Count > 0 ? list : null;
+        }
+
         public static void Load(string baseDir)
         {
+            LastBaseDir = baseDir ?? "";
             try
             {
                 string path = Path.Combine(baseDir, "config.json");
@@ -46,11 +236,175 @@ namespace PCMonitor
 
                 int idleSec = ExtractJsonInt(json, "idleTimeoutSeconds", IdleTimeoutSeconds);
                 if (idleSec >= 5 && idleSec <= 600) IdleTimeoutSeconds = idleSec;
+
+                WeatherAuto = ExtractJsonBool(json, "weatherAuto", WeatherAuto);
+
+                s = ExtractJsonString(json, "weatherCity");
+                if (!string.IsNullOrEmpty(s)) WeatherCity = s.Trim();
+
+                s = ExtractJsonString(json, "weatherLat");
+                if (!string.IsNullOrEmpty(s)) WeatherLat = s.Trim();
+
+                s = ExtractJsonString(json, "weatherLon");
+                if (!string.IsNullOrEmpty(s)) WeatherLon = s.Trim();
+
+                s = ExtractJsonString(json, "favoriteTeams");
+                if (s != null && s.Trim().Length > 0) FavoriteTeams = s.Trim();
+
+                AutoUsbAdb = ExtractJsonBool(json, "autoUsbAdb", AutoUsbAdb);
+
+                s = ExtractJsonString(json, "adbPath");
+                if (!string.IsNullOrEmpty(s)) AdbPath = s.Trim();
+
+                int dSleep = ExtractJsonInt(json, "disconnectSleepSeconds", DisconnectSleepSeconds);
+                if (dSleep >= 5 && dSleep <= 300) DisconnectSleepSeconds = dSleep;
+
+                s = ExtractJsonString(json, "steamApiKey");
+                if (s != null) SteamApiKey = s.Trim();
+
+                DemoMode = ExtractJsonBool(json, "demoMode", DemoMode);
+
+                StremioAutoAudio = ExtractJsonBool(json, "stremioAutoAudio", StremioAutoAudio);
+                StremioMonitor2Fullscreen = ExtractJsonBool(json, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
+                SwgohHideEaApp = ExtractJsonBool(json, "swgohHideEaApp", SwgohHideEaApp);
+
+                List<CustomButtonConfig> parsedButtons = ExtractCustomButtons(json);
+                if (parsedButtons != null && parsedButtons.Count > 0)
+                {
+                    lock (ButtonsLock) { CustomButtons = parsedButtons; }
+                }
+                else
+                {
+                    ResetDefaultButtons();
+                }
             }
             catch (Exception ex)
             {
                 AppLogger.LogError("AppConfig.Load", ex);
             }
+        }
+
+        public static void Save(string baseDir)
+        {
+            if (string.IsNullOrEmpty(baseDir)) baseDir = LastBaseDir;
+            if (string.IsNullOrEmpty(baseDir)) baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            try
+            {
+                string path = Path.Combine(baseDir, "config.json");
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("{");
+                sb.AppendLine("  \"port\": " + Port + ",");
+                sb.AppendLine("  \"steamPath\": \"" + Program.Esc(SteamPath) + "\",");
+                sb.AppendLine("  \"stremioPath\": \"" + Program.Esc(StremioPath) + "\",");
+                sb.AppendLine("  \"swgohPath\": \"" + Program.Esc(SwgohPath) + "\",");
+                sb.AppendLine("  \"stremioAudioDevice\": \"" + Program.Esc(StremioAudioDevice) + "\",");
+                sb.AppendLine("  \"apiToken\": \"" + Program.Esc(ApiToken) + "\",");
+                sb.AppendLine("  \"idleTimeoutSeconds\": " + IdleTimeoutSeconds + ",");
+                sb.AppendLine("  \"weatherAuto\": " + (WeatherAuto ? "true" : "false") + ",");
+                sb.AppendLine("  \"weatherCity\": \"" + Program.Esc(WeatherCity) + "\",");
+                sb.AppendLine("  \"weatherLat\": \"" + Program.Esc(WeatherLat) + "\",");
+                sb.AppendLine("  \"weatherLon\": \"" + Program.Esc(WeatherLon) + "\",");
+                sb.AppendLine("  \"favoriteTeams\": \"" + Program.Esc(FavoriteTeams) + "\",");
+                sb.AppendLine("  \"autoUsbAdb\": " + (AutoUsbAdb ? "true" : "false") + ",");
+                sb.AppendLine("  \"adbPath\": \"" + Program.Esc(AdbPath) + "\",");
+                sb.AppendLine("  \"disconnectSleepSeconds\": " + DisconnectSleepSeconds + ",");
+                sb.AppendLine("  \"steamApiKey\": \"" + Program.Esc(SteamApiKey) + "\",");
+                sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
+                sb.AppendLine("  \"specialRules\": {");
+                sb.AppendLine("    \"stremioAutoAudio\": " + (StremioAutoAudio ? "true" : "false") + ",");
+                sb.AppendLine("    \"stremioMonitor2Fullscreen\": " + (StremioMonitor2Fullscreen ? "true" : "false") + ",");
+                sb.AppendLine("    \"swgohHideEaApp\": " + (SwgohHideEaApp ? "true" : "false"));
+                sb.AppendLine("  },");
+                sb.AppendLine("  \"customButtons\": [");
+                List<CustomButtonConfig> btns = GetCustomButtonsSnapshot();
+                if (btns.Count == 0)
+                {
+                    btns = CreateDefaultButtons();
+                }
+                for (int i = 0; i < btns.Count; i++)
+                {
+                    CustomButtonConfig b = btns[i];
+                    sb.Append("    {\"id\":\"").Append(Program.Esc(b.Id))
+                      .Append("\",\"label\":\"").Append(Program.Esc(b.Label))
+                      .Append("\",\"kind\":\"").Append(Program.Esc(SanitizeKind(b.Kind)))
+                      .Append("\",\"target\":\"").Append(Program.Esc(b.Target))
+                      .Append("\",\"enabled\":").Append(b.Enabled ? "true" : "false")
+                      .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
+                      .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
+                      .Append("\"}");
+                    if (i < btns.Count - 1) sb.Append(",");
+                    sb.AppendLine();
+                }
+                sb.AppendLine("  ]");
+                sb.AppendLine("}");
+                string tmpPath = path + ".tmp";
+                File.WriteAllText(tmpPath, sb.ToString(), new UTF8Encoding(false));
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(tmpPath, path);
+                Program.InvalidateStatsCache();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("AppConfig.Save", ex);
+            }
+        }
+
+        public static string[] GetFavoriteTeamsList()
+        {
+            if (string.IsNullOrEmpty(FavoriteTeams)) return new string[0];
+            string[] raw = FavoriteTeams.Split(new char[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            List<string> list = new List<string>();
+            for (int i = 0; i < raw.Length; i++)
+            {
+                string t = raw[i].Trim();
+                if (t.Length == 0) continue;
+                bool exists = false;
+                for (int j = 0; j < list.Count; j++)
+                {
+                    if (string.Equals(list[j], t, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                }
+                if (!exists) list.Add(t);
+            }
+            return list.ToArray();
+        }
+
+        public static string BuildClientConfigJson()
+        {
+            string[] teams = GetFavoriteTeamsList();
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"weatherCity\":\"").Append(Program.Esc(WeatherCity)).Append("\",");
+            sb.Append("\"weatherAuto\":").Append(WeatherAuto ? "true" : "false").Append(",");
+            sb.Append("\"disconnectSleepSeconds\":").Append(DisconnectSleepSeconds).Append(",");
+            sb.Append("\"favoriteTeams\":[");
+            for (int i = 0; i < teams.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                sb.Append("\"").Append(Program.Esc(teams[i])).Append("\"");
+            }
+            sb.Append("],");
+            sb.Append("\"demoMode\":").Append(DemoSimulator.Enabled ? "true" : "false").Append(",");
+            sb.Append("\"specialRules\":{");
+            sb.Append("\"stremioAutoAudio\":").Append(StremioAutoAudio ? "true" : "false").Append(",");
+            sb.Append("\"stremioMonitor2Fullscreen\":").Append(StremioMonitor2Fullscreen ? "true" : "false").Append(",");
+            sb.Append("\"swgohHideEaApp\":").Append(SwgohHideEaApp ? "true" : "false");
+            sb.Append("},");
+            sb.Append("\"customButtons\":[");
+            List<CustomButtonConfig> btns = GetCustomButtonsSnapshot();
+            for (int i = 0; i < btns.Count; i++)
+            {
+                if (i > 0) sb.Append(",");
+                CustomButtonConfig b = btns[i];
+                sb.Append("{\"id\":\"").Append(Program.Esc(b.Id))
+                  .Append("\",\"label\":\"").Append(Program.Esc(b.Label))
+                  .Append("\",\"kind\":\"").Append(Program.Esc(SanitizeKind(b.Kind)))
+                  .Append("\",\"target\":\"").Append(Program.Esc(b.Target))
+                  .Append("\",\"enabled\":").Append(b.Enabled ? "true" : "false")
+                  .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
+                  .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
+                  .Append("\"}");
+            }
+            sb.Append("]}");
+            return sb.ToString();
         }
 
         private static int FindKeyValueStart(string json, string key)
@@ -124,6 +478,15 @@ namespace PCMonitor
             int val;
             return int.TryParse(json.Substring(start, p - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out val) ? val : defaultValue;
         }
+
+        public static bool ExtractJsonBool(string json, string key, bool defaultValue)
+        {
+            int p = FindKeyValueStart(json, key);
+            if (p < 0 || p >= json.Length) return defaultValue;
+            if (string.Compare(json, p, "true", 0, 4, StringComparison.OrdinalIgnoreCase) == 0) return true;
+            if (string.Compare(json, p, "false", 0, 5, StringComparison.OrdinalIgnoreCase) == 0) return false;
+            return defaultValue;
+        }
     }
 
     static class AppLogger
@@ -174,7 +537,7 @@ namespace PCMonitor
             }
         }
 
-        public static string BuildDiagJson(double uptimeSec, bool clientActive, bool nvidiaRunning, long cacheHits, long cacheMisses, long processSnapshots)
+        public static string BuildDiagJson(double uptimeSec, bool clientActive, bool nvidiaRunning, long cacheHits, long cacheMisses, long processSnapshots, bool usbConnected, string usbSerial)
         {
             double wsMB = 0;
             double privMB = 0;
@@ -197,6 +560,8 @@ namespace PCMonitor
             sb.Append("\"uptimeSec\":").Append(uptimeSec.ToString("F1", CultureInfo.InvariantCulture)).Append(",");
             sb.Append("\"clientActive\":").Append(clientActive ? "true" : "false").Append(",");
             sb.Append("\"nvidiaRunning\":").Append(nvidiaRunning ? "true" : "false").Append(",");
+            sb.Append("\"usbConnected\":").Append(usbConnected ? "true" : "false").Append(",");
+            sb.Append("\"usbSerial\":\"").Append(Program.Esc(usbSerial ?? "")).Append("\",");
             sb.Append("\"authEnabled\":").Append(!string.IsNullOrEmpty(AppConfig.ApiToken) ? "true" : "false").Append(",");
             sb.Append("\"statsCacheHits\":").Append(cacheHits).Append(",");
             sb.Append("\"statsCacheMisses\":").Append(cacheMisses).Append(",");

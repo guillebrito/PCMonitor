@@ -34,6 +34,15 @@ if ($RunningProcs) {
     Start-Sleep -Milliseconds 400
 }
 
+$NvOrphans = Get-CimInstance Win32_Process -Filter "Name = 'nvidia-smi.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*--query-gpu*' }
+if ($NvOrphans) {
+    foreach ($p in $NvOrphans) {
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Milliseconds 300
+}
+
 $CsFiles = Get-ChildItem -Path $SrcDir -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName }
 if (-not $CsFiles -or $CsFiles.Count -eq 0) { throw "No se encontraron archivos .cs en $SrcDir" }
 

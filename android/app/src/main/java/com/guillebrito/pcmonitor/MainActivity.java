@@ -10,6 +10,11 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -43,12 +48,40 @@ public class MainActivity extends AppCompatActivity {
     private PCMonitorBridge bridge;
     private WebViewAssetLoader assetLoader;
     private boolean batteryReceiverRegistered = false;
+    private boolean powerReceiverRegistered = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock wakeLock;
+    private boolean inStandbyBlackout = false;
+    private boolean sleepScheduled = false;
+    private int savedScreenOffTimeoutMs = -1;
+
+    private final Runnable disconnectSleepRunnable = new Runnable() {
+        @Override
+        public void run() {
+            sleepScheduled = false;
+            enterStandbySleep();
+        }
+    };
 
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (bridge != null && intent != null) {
                 bridge.pushBatteryToWebView(intent);
+            }
+        }
+    };
+
+    private final BroadcastReceiver powerReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String action = intent.getAction();
+            if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
+                wakeScreenForConnection();
+            } else if (Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
+                int sec = (bridge != null) ? bridge.getDisconnectSleepSeconds() : 20;
+                scheduleDisconnectSleep(sec);
             }
         }
     };
@@ -142,11 +175,36 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        if (!powerReceiverRegistered) {
+            IntentFilter pf = new IntentFilter();
+            pf.addAction(Intent.ACTION_POWER_CONNECTED);
+            pf.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            registerReceiver(powerReceiver, pf);
+            powerReceiverRegistered = true;
+        }
+
         webView.loadUrl(START_URL);
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        wakeScreenForConnection();
+    }
+
+    @SuppressWarnings("deprecation")
     private void configureWindow() {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                            | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -154,6 +212,128 @@ public class MainActivity extends AppCompatActivity {
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         applyImmersiveFullscreen();
+    }
+
+    @SuppressWarnings("deprecation")
+    public void wakeScreenForConnection() {
+        cancelDisconnectSleepInternal(false);
+        inStandbyBlackout = false;
+        restoreSystemScreenTimeout();
+
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    setShowWhenLocked(true);
+                    setTurnScreenOn(true);
+                }
+                if (bridge != null) {
+                    bridge.applySavedBrightness();
+                    bridge.notifyStandbyBlackout(false);
+                    bridge.notifyUsbConnection(true, 0);
+                }
+                applyImmersiveFullscreen();
+            }
+        });
+
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                if (wakeLock != null && wakeLock.isHeld()) {
+                    wakeLock.release();
+                }
+                wakeLock = pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                                | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                                | PowerManager.ON_AFTER_RELEASE,
+                        "pcmonitor:usb_wake");
+                wakeLock.acquire(8000L);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void scheduleDisconnectSleep(int seconds) {
+        int sec = Math.max(5, Math.min(300, seconds));
+        cancelDisconnectSleepInternal(false);
+        sleepScheduled = true;
+        if (bridge != null) {
+            bridge.notifyUsbConnection(false, sec);
+        }
+        mainHandler.postDelayed(disconnectSleepRunnable, sec * 1000L);
+    }
+
+    public void cancelDisconnectSleep() {
+        boolean hadPending = sleepScheduled || inStandbyBlackout;
+        cancelDisconnectSleepInternal(hadPending);
+        if (hadPending) {
+            inStandbyBlackout = false;
+            restoreSystemScreenTimeout();
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (bridge != null) {
+                bridge.applySavedBrightness();
+                bridge.notifyStandbyBlackout(false);
+            }
+        }
+    }
+
+    private void cancelDisconnectSleepInternal(boolean notifyJsCancelled) {
+        mainHandler.removeCallbacks(disconnectSleepRunnable);
+        sleepScheduled = false;
+        if (notifyJsCancelled && bridge != null) {
+            bridge.notifyUsbConnection(true, 0);
+        }
+    }
+
+    private void enterStandbySleep() {
+        inStandbyBlackout = true;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        try {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = 0.005f;
+            getWindow().setAttributes(lp);
+        } catch (Exception ignored) {
+        }
+        if (bridge != null) {
+            bridge.notifyStandbyBlackout(true);
+        }
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
+                if (savedScreenOffTimeoutMs < 0) {
+                    savedScreenOffTimeoutMs = Settings.System.getInt(
+                            getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 1800000);
+                }
+                Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 1000);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void restoreSystemScreenTimeout() {
+        if (savedScreenOffTimeoutMs < 0) return;
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
+                Settings.System.putInt(
+                        getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, savedScreenOffTimeoutMs);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            savedScreenOffTimeoutMs = -1;
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN) {
+            if (inStandbyBlackout || sleepScheduled) {
+                cancelDisconnectSleep();
+                if (inStandbyBlackout) {
+                    return true;
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @SuppressWarnings("deprecation")
@@ -216,6 +396,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (inStandbyBlackout || sleepScheduled) {
+            cancelDisconnectSleep();
+        }
+        restoreSystemScreenTimeout();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveFullscreen();
         if (bridge != null) {
             bridge.applySavedBrightness();
@@ -265,6 +450,18 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(disconnectSleepRunnable);
+        restoreSystemScreenTimeout();
+        if (wakeLock != null && wakeLock.isHeld()) {
+            try { wakeLock.release(); } catch (Exception ignored) {}
+        }
+        if (powerReceiverRegistered) {
+            try {
+                unregisterReceiver(powerReceiver);
+            } catch (Exception ignored) {
+            }
+            powerReceiverRegistered = false;
+        }
         if (bridge != null) {
             bridge.shutdown();
         }
