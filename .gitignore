@@ -1,11 +1,13 @@
-# Credenciales y tokens privados (nunca subir)
+# Credenciales, configuración y logs locales (nunca subir)
 discord.json
+config.json
+pcmonitor.log
 
 # Backups locales y estado temporal
 _backup/
 theme.txt
 
-# Binario compilado localmente (se compila desde PCMonitorServer.cs)
+# Binario compilado localmente (se compila desde src/*.cs)
 PCMonitor.exe
 
 # Android Gradle / builds / APKs locales

@@ -1,0 +1,607 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.IO.MemoryMappedFiles;
+using System.IO.Pipes;
+using System.Management;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+using Windows.Media.Control;
+using Windows.Storage.Streams;
+
+
+namespace PCMonitor
+{
+    // ==================== LIVE WIDGETS MANAGER (WEATHER, FUTBOL) ====================
+    static class WidgetManager
+    {
+        private static readonly object LockObj = new object();
+        private static string CachedJson = "{\"ready\":false}";
+        private static string City = "Tucumán";
+        private static string Lat = "-26.816";
+        private static string Lon = "-65.2154";
+        private static bool GeoLoaded = false;
+
+        private static string FetchUrl(string url)
+        {
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = "GET";
+                req.UserAgent = "PCMonitor/1.0";
+                req.Timeout = 6000;
+                req.ReadWriteTimeout = 6000;
+                req.AutomaticDecompression = DecompressionMethods.GZip;
+                req.Headers["Cache-Control"] = "no-cache";
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream st = resp.GetResponseStream())
+                using (StreamReader sr = new StreamReader(st, Encoding.UTF8))
+                {
+                    return sr.ReadToEnd();
+                }
+            }
+            catch { return null; }
+        }
+
+        private static void FetchScoreboardsParallel(string[] slugs, string[] data, bool[] liveFlags, bool onlyLive)
+        {
+            System.Threading.Tasks.ParallelOptions opts = new System.Threading.Tasks.ParallelOptions();
+            opts.MaxDegreeOfParallelism = 6;
+            System.Threading.Tasks.Parallel.For(0, slugs.Length, opts, delegate(int c)
+            {
+                if (onlyLive && !liveFlags[c]) return;
+                string f = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slugs[c] + "/scoreboard");
+                if (!string.IsNullOrEmpty(f)) data[c] = f;
+                liveFlags[c] = (data[c] != null && data[c].IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
+            });
+        }
+
+        private static void EnsureGeo()
+        {
+            if (GeoLoaded) return;
+            string geo = FetchUrl("http://ip-api.com/json/?fields=city,lat,lon");
+            if (!string.IsNullOrEmpty(geo))
+            {
+                Match mc = Regex.Match(geo, "\"city\"\\s*:\\s*\"([^\"]+)\"");
+                Match mla = Regex.Match(geo, "\"lat\"\\s*:\\s*([-0-9.]+)");
+                Match mlo = Regex.Match(geo, "\"lon\"\\s*:\\s*([-0-9.]+)");
+                if (mc.Success) City = mc.Groups[1].Value;
+                if (mla.Success) Lat = mla.Groups[1].Value;
+                if (mlo.Success) Lon = mlo.Groups[1].Value;
+                GeoLoaded = true;
+            }
+        }
+
+        private static List<string> ExtractRecentCalendarDates(string json, int maxPastDates, int maxFutureDates)
+        {
+            List<string> result = new List<string>();
+            if (string.IsNullOrEmpty(json)) return result;
+            try
+            {
+                Match calMatch = Regex.Match(json, "\"calendar\"\\s*:\\s*\\[([^\\]]+)\\]");
+                if (!calMatch.Success) return result;
+                MatchCollection dates = Regex.Matches(calMatch.Groups[1].Value, "\"(\\d{4})-(\\d{2})-(\\d{2})T");
+                List<string> past = new List<string>();
+                List<string> future = new List<string>();
+                string todayKey = DateTime.Now.ToString("yyyyMMdd");
+
+                for (int i = 0; i < dates.Count; i++)
+                {
+                    string d = dates[i].Groups[1].Value + dates[i].Groups[2].Value + dates[i].Groups[3].Value;
+                    if (string.CompareOrdinal(d, todayKey) < 0)
+                    {
+                        if (!past.Contains(d)) past.Add(d);
+                    }
+                    else
+                    {
+                        if (!future.Contains(d)) future.Add(d);
+                    }
+                }
+
+                // Take most recent past dates
+                int pStart = Math.Max(0, past.Count - maxPastDates);
+                for (int i = pStart; i < past.Count; i++) result.Add(past[i]);
+
+                // Take soonest future dates
+                int fEnd = Math.Min(future.Count, maxFutureDates);
+                for (int i = 0; i < fEnd; i++) result.Add(future[i]);
+            }
+            catch { }
+            return result;
+        }
+
+        public static void RunLoop()
+        {
+            string lastWeather = "null";
+
+            // 1) ARG + CONMEBOL
+            string[] argSlugs = new string[] { "arg.1", "arg.copa", "conmebol.libertadores", "conmebol.sudamericana", "conmebol.recopa" };
+            string[] argTags  = new string[] { "LPF", "COPA ARG.", "LIBERTADORES", "SUDAMERICANA", "RECOPA" };
+            string[] argData  = new string[] { "null", "null", "null", "null", "null" };
+            List<string> argHistory = new List<string>();
+
+            // 2) BOCA JUNIORS + SAN MARTÍN DE TUCUMÁN extra schedules (team 5 & team 17814)
+            string bocaLpfSchedule = "null";
+            string bocaAllFixtures = "null";
+            string smtArg2Schedule = "null";
+            string smtAllFixtures = "null";
+            string arg2Board = "null";
+
+            // 3) SELECCIONES (World Cup, Copa America, Qualifiers, Euro, Nations, Friendlies)
+            string[] selSlugs = new string[] { "fifa.world", "conmebol.america", "fifa.worldq.conmebol", "fifa.worldq.uefa", "uefa.nations", "uefa.euro", "fifa.friendly" };
+            string[] selTags  = new string[] { "MUNDIAL", "COPA AMÉRICA", "ELIM. SUD.", "ELIM. UEFA", "NATIONS", "EUROCOPA", "AMISTOSO" };
+            string[] selData  = new string[] { "null", "null", "null", "null", "null", "null", "null" };
+            List<string> selHistory = new List<string>();
+
+            // 4) EUROPA (Champions, Europa League, Top 4 Leagues)
+            string[] eurSlugs = new string[] { "uefa.champions", "uefa.europa", "eng.1", "esp.1", "ita.1", "ger.1" };
+            string[] eurTags  = new string[] { "CHAMPIONS", "EUROPA LG", "PREMIER", "LALIGA", "SERIE A", "BUNDESLIGA" };
+            string[] eurData  = new string[] { "null", "null", "null", "null", "null", "null" };
+            List<string> eurHistory = new List<string>();
+
+            // 5) OTROS (Option A curated external leagues & cups: Brasileirao, FA Cup, Copa del Rey, Coppa Italia, MLS, Portugal, Saudi)
+            string[] otrosSlugs = new string[] { "bra.1", "eng.fa", "esp.copa_del_rey", "ita.coppa_italia", "usa.1", "por.1", "ksa.1" };
+            string[] otrosTags  = new string[] { "BRASILEIRÃO", "FA CUP", "COPA REY", "COPPA ITA", "MLS", "PORTUGAL", "SAUDÍ" };
+            string[] otrosData  = new string[] { "null", "null", "null", "null", "null", "null", "null" };
+            List<string> otrosHistory = new List<string>();
+
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            ServicePointManager.DefaultConnectionLimit = 16;
+
+            bool[] argLive = new bool[argSlugs.Length];
+            bool arg2Live = false;
+            bool[] selLive = new bool[selSlugs.Length];
+            bool[] eurLive = new bool[eurSlugs.Length];
+            bool[] otrosLive = new bool[otrosSlugs.Length];
+
+            DateTime lastWeatherUtc = DateTime.MinValue;
+            DateTime lastHistoryUtc = DateTime.MinValue;
+            DateTime lastFullSweepUtc = DateTime.MinValue;
+
+            while (Program.Running)
+            {
+                bool hasReady;
+                lock (LockObj) { hasReady = (CachedJson != "{\"ready\":false}"); }
+                if (hasReady && !Program.IsClientActive(120))
+                {
+                    Program.WaitIdleOrWake(5000);
+                    continue;
+                }
+
+                bool hasLiveMatch = false;
+                try
+                {
+                    EnsureGeo();
+
+                    bool doFullSweep = (lastFullSweepUtc == DateTime.MinValue || (DateTime.UtcNow - lastFullSweepUtc).TotalSeconds >= 90);
+                    bool onlyLive = !doFullSweep;
+
+                    // Refresh weather every 10 minutes
+                    if ((DateTime.UtcNow - lastWeatherUtc).TotalSeconds >= 600 || lastWeather == "null")
+                    {
+                        string wUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + Lat +
+                                      "&longitude=" + Lon +
+                                      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day" +
+                                      "&hourly=temperature_2m,precipitation_probability,weather_code,is_day" +
+                                      "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset&timezone=auto&forecast_days=7";
+                        string w = FetchUrl(wUrl);
+                        if (!string.IsNullOrEmpty(w))
+                        {
+                            lastWeather = w;
+                            lastWeatherUtc = DateTime.UtcNow;
+                        }
+                    }
+
+                    // Fetch current scoreboards in parallel (all leagues every 90s, LIVE-only leagues every 5s)
+                    FetchScoreboardsParallel(argSlugs, argData, argLive, onlyLive);
+
+                    // Fetch live Primera Nacional scoreboard (filtered for San Martin de Tucuman id=17814)
+                    if (!onlyLive || arg2Live)
+                    {
+                        string fArg2 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/scoreboard");
+                        if (!string.IsNullOrEmpty(fArg2)) arg2Board = fArg2;
+                        arg2Live = (arg2Board.IndexOf("\"17814\"", StringComparison.Ordinal) >= 0 && arg2Board.IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
+                    }
+
+                    FetchScoreboardsParallel(selSlugs, selData, selLive, onlyLive);
+                    FetchScoreboardsParallel(eurSlugs, eurData, eurLive, onlyLive);
+                    FetchScoreboardsParallel(otrosSlugs, otrosData, otrosLive, onlyLive);
+
+                    if (doFullSweep) lastFullSweepUtc = DateTime.UtcNow;
+
+                    if (arg2Live) hasLiveMatch = true;
+                    for (int c = 0; c < argLive.Length; c++) if (argLive[c]) hasLiveMatch = true;
+                    for (int c = 0; c < selLive.Length; c++) if (selLive[c]) hasLiveMatch = true;
+                    for (int c = 0; c < eurLive.Length; c++) if (eurLive[c]) hasLiveMatch = true;
+                    for (int c = 0; c < otrosLive.Length; c++) if (otrosLive[c]) hasLiveMatch = true;
+
+                    // Fetch deeper history & Boca / San Martin (T) full schedules every 15 minutes
+                    if ((DateTime.UtcNow - lastHistoryUtc).TotalSeconds >= 900 || argHistory.Count == 0)
+                    {
+                        string bLpf = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.1/teams/5/schedule");
+                        if (!string.IsNullOrEmpty(bLpf)) bocaLpfSchedule = bLpf;
+
+                        string bFix = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/5/schedule?fixture=true");
+                        if (!string.IsNullOrEmpty(bFix)) bocaAllFixtures = bFix;
+
+                        string sArg2 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/teams/17814/schedule");
+                        if (!string.IsNullOrEmpty(sArg2)) smtArg2Schedule = sArg2;
+
+                        string sFix = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/17814/schedule?fixture=true");
+                        if (!string.IsNullOrEmpty(sFix)) smtAllFixtures = sFix;
+
+                        List<string> newArgHist = new List<string>();
+                        int[] pastCounts   = new int[] { 6, 2, 2, 2, 1 };
+                        int[] futureCounts = new int[] { 4, 3, 2, 2, 3 };
+                        for (int c = 0; c < argSlugs.Length; c++)
+                        {
+                            if (argData[c] == "null") continue;
+                            List<string> cDates = ExtractRecentCalendarDates(argData[c], pastCounts[c], futureCounts[c]);
+                            for (int d = 0; d < cDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + argSlugs[c] + "/scoreboard?dates=" + cDates[d]);
+                                if (!string.IsNullOrEmpty(hJson))
+                                {
+                                    newArgHist.Add("{\"tag\":\"" + argTags[c] + "\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newArgHist.Count > 0) argHistory = newArgHist;
+
+                        List<string> newSelHist = new List<string>();
+                        if (selData[6] != "null") // fifa.friendly calendar backfill
+                        {
+                            List<string> fDates = ExtractRecentCalendarDates(selData[6], 3, 5);
+                            for (int d = 0; d < fDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.friendly/scoreboard?dates=" + fDates[d]);
+                                if (!string.IsNullOrEmpty(hJson))
+                                {
+                                    newSelHist.Add("{\"tag\":\"AMISTOSO\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newSelHist.Count > 0) selHistory = newSelHist;
+
+                        // Fetch upcoming European League dates + Champions/Europa League matchdays over next 14 days
+                        List<string> newEurHist = new List<string>();
+                        for (int c = 2; c < eurSlugs.Length; c++)
+                        {
+                            if (eurData[c] == "null") continue;
+                            List<string> eDates = ExtractRecentCalendarDates(eurData[c], 0, 3);
+                            for (int d = 0; d < eDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + eurSlugs[c] + "/scoreboard?dates=" + eDates[d]);
+                                if (!string.IsNullOrEmpty(hJson))
+                                {
+                                    newEurHist.Add("{\"tag\":\"" + eurTags[c] + "\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        DateTime nowLocal = DateTime.Now;
+                        for (int offset = 0; offset <= 14; offset++)
+                        {
+                            DateTime dt = nowLocal.AddDays(offset);
+                            if (dt.DayOfWeek == DayOfWeek.Tuesday || dt.DayOfWeek == DayOfWeek.Wednesday)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=" + dt.ToString("yyyyMMdd"));
+                                if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                                {
+                                    newEurHist.Add("{\"tag\":\"CHAMPIONS\",\"data\":" + hJson + "}");
+                                }
+                            }
+                            if (dt.DayOfWeek == DayOfWeek.Thursday)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard?dates=" + dt.ToString("yyyyMMdd"));
+                                if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                                {
+                                    newEurHist.Add("{\"tag\":\"EUROPA LG\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newEurHist.Count > 0) eurHistory = newEurHist;
+
+                        // Fetch upcoming dates for OTROS leagues so future fixtures dominate over finished matches
+                        List<string> newOtrosHist = new List<string>();
+                        for (int c = 0; c < otrosSlugs.Length; c++)
+                        {
+                            if (otrosData[c] == "null") continue;
+                            List<string> oDates = ExtractRecentCalendarDates(otrosData[c], 0, 5);
+                            for (int d = 0; d < oDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + otrosSlugs[c] + "/scoreboard?dates=" + oDates[d]);
+                                if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                                {
+                                    newOtrosHist.Add("{\"tag\":\"" + otrosTags[c] + "\",\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newOtrosHist.Count > 0) otrosHistory = newOtrosHist;
+
+                        lastHistoryUtc = DateTime.UtcNow;
+                    }
+
+                    long tsMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+                    StringBuilder sb = new StringBuilder();
+                    sb.Append("{\"ready\":true,");
+                    sb.Append("\"updatedAt\":").Append(tsMs).Append(",");
+                    sb.Append("\"hasLive\":").Append(hasLiveMatch ? "true" : "false").Append(",");
+                    sb.Append("\"city\":\"").Append(Program.Esc(City)).Append("\",");
+                    sb.Append("\"weather\":").Append(lastWeather).Append(",");
+
+                    // Grouped football lists
+                    sb.Append("\"futbolLists\":{");
+
+                    sb.Append("\"arg\":[");
+                    for (int c = 0; c < argSlugs.Length; c++)
+                    {
+                        if (c > 0) sb.Append(",");
+                        sb.Append("{\"tag\":\"").Append(argTags[c]).Append("\",\"data\":").Append(argData[c]).Append("}");
+                    }
+                    for (int h = 0; h < argHistory.Count; h++) sb.Append(",").Append(argHistory[h]);
+                    sb.Append("],");
+
+                    sb.Append("\"boca\":[");
+                    sb.Append("{\"tag\":\"BOCA\",\"data\":").Append(bocaAllFixtures).Append("},");
+                    sb.Append("{\"tag\":\"LPF\",\"data\":").Append(bocaLpfSchedule).Append("},");
+                    sb.Append("{\"tag\":\"PRIMERA NAC.\",\"data\":").Append(arg2Board).Append("},");
+                    sb.Append("{\"tag\":\"SAN MARTÍN\",\"data\":").Append(smtAllFixtures).Append("},");
+                    sb.Append("{\"tag\":\"PRIMERA NAC.\",\"data\":").Append(smtArg2Schedule).Append("}");
+                    sb.Append("],");
+
+                    sb.Append("\"selecciones\":[");
+                    for (int c = 0; c < selSlugs.Length; c++)
+                    {
+                        if (c > 0) sb.Append(",");
+                        sb.Append("{\"tag\":\"").Append(selTags[c]).Append("\",\"data\":").Append(selData[c]).Append("}");
+                    }
+                    for (int h = 0; h < selHistory.Count; h++) sb.Append(",").Append(selHistory[h]);
+                    sb.Append("],");
+
+                    sb.Append("\"europa\":[");
+                    for (int c = 0; c < eurSlugs.Length; c++)
+                    {
+                        if (c > 0) sb.Append(",");
+                        sb.Append("{\"tag\":\"").Append(eurTags[c]).Append("\",\"data\":").Append(eurData[c]).Append("}");
+                    }
+                    for (int h = 0; h < eurHistory.Count; h++) sb.Append(",").Append(eurHistory[h]);
+                    sb.Append("],");
+
+                    sb.Append("\"otros\":[");
+                    for (int c = 0; c < otrosSlugs.Length; c++)
+                    {
+                        if (c > 0) sb.Append(",");
+                        sb.Append("{\"tag\":\"").Append(otrosTags[c]).Append("\",\"data\":").Append(otrosData[c]).Append("}");
+                    }
+                    for (int h = 0; h < otrosHistory.Count; h++) sb.Append(",").Append(otrosHistory[h]);
+                    sb.Append("]");
+
+                    sb.Append("}}");
+
+                    lock (LockObj) { CachedJson = sb.ToString(); }
+                }
+                catch { }
+
+                // Refresh every 5s (LIVE-only leagues) when a match is LIVE, otherwise full sweep every 90s
+                int waitSec = hasLiveMatch ? 5 : 90;
+                for (int i = 0; i < waitSec && Program.Running; i++)
+                {
+                    if (!Program.IsClientActive(120)) break;
+                    Thread.Sleep(1000);
+                }
+            }
+        }
+
+        public static string GetCachedJson()
+        {
+            lock (LockObj) { return CachedJson; }
+        }
+
+        private class LeagueCacheEntry
+        {
+            public string Json;
+            public DateTime FetchedUtc;
+        }
+
+        private static readonly object LeagueLock = new object();
+        private static readonly Dictionary<string, LeagueCacheEntry> LeagueCache = new Dictionary<string, LeagueCacheEntry>(StringComparer.OrdinalIgnoreCase);
+
+        private static bool IsAllowedLeagueSlug(string slug)
+        {
+            if (string.IsNullOrEmpty(slug)) return false;
+            string[] allowed = new string[]
+            {
+                "arg.1", "arg.copa", "conmebol.libertadores", "conmebol.sudamericana", "bra.1",
+                "fifa.world", "conmebol.america", "uefa.euro", "global.finalissima", "fifa.worldq.conmebol",
+                "uefa.champions", "uefa.europa", "eng.1", "esp.1", "ita.1", "ger.1"
+            };
+            for (int i = 0; i < allowed.Length; i++)
+            {
+                if (string.Equals(slug, allowed[i], StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        private static string ExtractSeasonYear(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return "";
+            Match m = Regex.Match(json, "\"season\"\\s*:\\s*\\{[^}]*\"year\"\\s*:\\s*(\\d{4})");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        public static string GetLeagueDetailJson(string slug)
+        {
+            if (!IsAllowedLeagueSlug(slug))
+            {
+                return "{\"ok\":false,\"error\":\"Torneo no soportado\"}";
+            }
+
+            lock (LeagueLock)
+            {
+                LeagueCacheEntry existing;
+                if (LeagueCache.TryGetValue(slug, out existing))
+                {
+                    if ((DateTime.UtcNow - existing.FetchedUtc).TotalSeconds < 600 && !string.IsNullOrEmpty(existing.Json))
+                    {
+                        return existing.Json;
+                    }
+                }
+            }
+
+            string standings = FetchUrl("https://site.api.espn.com/apis/v2/sports/soccer/" + slug + "/standings");
+            if (string.IsNullOrEmpty(standings)) standings = "null";
+
+            string standingsApertura = "null";
+            if (string.Equals(slug, "arg.1", StringComparison.OrdinalIgnoreCase))
+            {
+                string ap = FetchUrl("https://site.api.espn.com/apis/v2/sports/soccer/arg.1/standings?seasontype=1");
+                if (!string.IsNullOrEmpty(ap)) standingsApertura = ap;
+            }
+
+            string statistics = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slug + "/statistics");
+            if (string.IsNullOrEmpty(statistics)) statistics = "null";
+
+            string mainBoard = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slug + "/scoreboard");
+            if (string.IsNullOrEmpty(mainBoard)) mainBoard = "null";
+
+            List<string> extraBoards = new List<string>();
+            bool isFullCupYear = string.Equals(slug, "arg.copa", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slug, "conmebol.libertadores", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slug, "conmebol.sudamericana", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slug, "fifa.world", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slug, "conmebol.america", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(slug, "uefa.euro", StringComparison.OrdinalIgnoreCase);
+
+            if (isFullCupYear && mainBoard != "null")
+            {
+                string sYear = ExtractSeasonYear(mainBoard);
+                if (!string.IsNullOrEmpty(sYear))
+                {
+                    string yJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slug + "/scoreboard?dates=" + sYear + "&limit=250");
+                    if (!string.IsNullOrEmpty(yJson) && yJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                    {
+                        extraBoards.Add(yJson);
+                    }
+                }
+            }
+
+            if (extraBoards.Count == 0 && mainBoard != "null")
+            {
+                int pastDays = string.Equals(slug, "arg.1", StringComparison.OrdinalIgnoreCase) ? 9 : 2;
+                int futureDays = string.Equals(slug, "arg.1", StringComparison.OrdinalIgnoreCase) ? 4 : 3;
+                List<string> cDates = ExtractRecentCalendarDates(mainBoard, pastDays, futureDays);
+                for (int d = 0; d < cDates.Count; d++)
+                {
+                    string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slug + "/scoreboard?dates=" + cDates[d]);
+                    if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                    {
+                        extraBoards.Add(hJson);
+                    }
+                }
+            }
+
+            if (extraBoards.Count == 0 && (string.Equals(slug, "uefa.champions", StringComparison.OrdinalIgnoreCase) || string.Equals(slug, "uefa.europa", StringComparison.OrdinalIgnoreCase)))
+            {
+                DateTime nowLocal = DateTime.Now;
+                bool isUcl = string.Equals(slug, "uefa.champions", StringComparison.OrdinalIgnoreCase);
+                for (int offset = 0; offset <= 14; offset++)
+                {
+                    DateTime dt = nowLocal.AddDays(offset);
+                    bool matchDay = isUcl
+                        ? (dt.DayOfWeek == DayOfWeek.Tuesday || dt.DayOfWeek == DayOfWeek.Wednesday)
+                        : (dt.DayOfWeek == DayOfWeek.Thursday);
+                    if (!matchDay) continue;
+                    string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + slug + "/scoreboard?dates=" + dt.ToString("yyyyMMdd"));
+                    if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                    {
+                        extraBoards.Add(hJson);
+                    }
+                }
+            }
+
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"ok\":true,");
+            sb.Append("\"slug\":\"").Append(Program.Esc(slug)).Append("\",");
+            sb.Append("\"standings\":").Append(standings).Append(",");
+            sb.Append("\"standingsApertura\":").Append(standingsApertura).Append(",");
+            sb.Append("\"statistics\":").Append(statistics).Append(",");
+            sb.Append("\"scoreboards\":[");
+            sb.Append(mainBoard);
+            for (int i = 0; i < extraBoards.Count; i++)
+            {
+                sb.Append(",").Append(extraBoards[i]);
+            }
+            sb.Append("]}");
+
+            string result = sb.ToString();
+            lock (LeagueLock)
+            {
+                LeagueCacheEntry entry = new LeagueCacheEntry();
+                entry.Json = result;
+                entry.FetchedUtc = DateTime.UtcNow;
+                LeagueCache[slug] = entry;
+            }
+            return result;
+        }
+
+        private static readonly object SummaryLock = new object();
+        private static readonly Dictionary<string, LeagueCacheEntry> SummaryCache = new Dictionary<string, LeagueCacheEntry>(StringComparer.Ordinal);
+
+        public static string GetMatchSummaryJson(string eventId)
+        {
+            if (string.IsNullOrEmpty(eventId) || eventId.Length < 4 || eventId.Length > 16)
+            {
+                return "{\"ok\":false,\"error\":\"ID invalido\"}";
+            }
+            for (int i = 0; i < eventId.Length; i++)
+            {
+                if (eventId[i] < '0' || eventId[i] > '9')
+                {
+                    return "{\"ok\":false,\"error\":\"ID invalido\"}";
+                }
+            }
+
+            lock (SummaryLock)
+            {
+                LeagueCacheEntry existing;
+                if (SummaryCache.TryGetValue(eventId, out existing))
+                {
+                    if ((DateTime.UtcNow - existing.FetchedUtc).TotalSeconds < 45 && !string.IsNullOrEmpty(existing.Json))
+                    {
+                        return existing.Json;
+                    }
+                }
+            }
+
+            string raw = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=" + eventId);
+            if (string.IsNullOrEmpty(raw))
+            {
+                return "{\"ok\":false,\"error\":\"Sin datos\"}";
+            }
+
+            string wrapped = "{\"ok\":true,\"summary\":" + raw + "}";
+            lock (SummaryLock)
+            {
+                if (SummaryCache.Count > 40) SummaryCache.Clear();
+                LeagueCacheEntry entry = new LeagueCacheEntry();
+                entry.Json = wrapped;
+                entry.FetchedUtc = DateTime.UtcNow;
+                SummaryCache[eventId] = entry;
+            }
+            return wrapped;
+        }
+    }
+}

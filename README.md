@@ -33,11 +33,17 @@ cd PCMonitor
 ```
 
 ### 2. Compilar e iniciar en la PC
-No necesitás Visual Studio; compilá `PCMonitor.exe` con `csc.exe` de Windows:
+No necesitás Visual Studio. Desde PowerShell podés usar el script automático (valida JS, sincroniza `assets\index.html`, compila `src\*.cs` y ejecuta `PCMonitor.exe`):
 ```powershell
-& 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /out:'PCMonitor.exe' /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Runtime.dll /r:'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll' /r:'C:\Windows\System32\WinMetadata\Windows.Media.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Storage.winmd' 'PCMonitorServer.cs'
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
 ```
-Luego abrí `Iniciar PCMonitor.bat` (o `PCMonitor.exe`). Queda escuchando en el puerto `8080` en los iconos ocultos de Windows.
+*(También admite `-Apk` para compilar el APK y `-Install` para instalarlo por ADB.)*
+
+Si preferís compilar solo el ejecutable manualmente con `csc.exe`:
+```powershell
+& 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /out:'PCMonitor.exe' /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Runtime.dll /r:'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll' /r:'C:\Windows\System32\WinMetadata\Windows.Media.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Storage.winmd' 'src\*.cs'
+```
+Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Opcionalmente podés crear `config.json` (ignorado por Git) para personalizar rutas de apps, puerto, `idleTimeoutSeconds` o `apiToken`.
 
 ### 3. Instalar en el celular
 - **App Android (APK):**
@@ -77,7 +83,8 @@ Para que los botones **Silenciar** y **Ensordecer** se sincronicen en tiempo rea
 
 ```text
 PCMonitor/
-├── PCMonitorServer.cs   # Servidor HTTP, telemetría, audio, Discord RPC y PiP
+├── src/                 # Servidor modular C# 5.0 (HTTP, telemetría, audio, Discord, PiP, widgets)
+├── build.ps1            # Script único: valida JS, sincroniza assets, compila PC y APK
 ├── index.html           # Interfaz OLED (APK y PWA)
 ├── trophies/            # Copas PNG para Torneos
 ├── android/             # Proyecto Android (Gradle + WebView nativo)
