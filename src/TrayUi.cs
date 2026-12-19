@@ -457,8 +457,10 @@ namespace PCMonitor
         private TextBox BtnLabelBox;
         private ComboBox BtnKindCombo;
         private ComboBox BtnMonitorCombo;
+        private Label BtnTargetLbl;
         private TextBox BtnTargetBox;
         private Button BtnBrowse;
+        private Button BtnConfigureFree;
         private Label DeckFeedbackLbl;
         private CheckBox RuleStremioAudioCheck;
         private Button RuleStremioAudioRemoveBtn;
@@ -1213,6 +1215,7 @@ namespace PCMonitor
             BtnKindCombo.Items.Add("Integrado");
             BtnKindCombo.Items.Add("Programa (.exe)");
             BtnKindCombo.Items.Add("Página Web");
+            BtnKindCombo.Items.Add("Espacio libre");
             AttachDarkCombo(BtnKindCombo);
             BtnKindCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnKindCombo);
@@ -1229,7 +1232,7 @@ namespace PCMonitor
             BtnMonitorCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnMonitorCombo);
 
-            MakeMutedLabel(deckCard, "Destino (.exe o URL):", 326, 136, 180, 15);
+            BtnTargetLbl = MakeMutedLabel(deckCard, "Destino (.exe o URL):", 326, 136, 220, 15);
             BtnTargetBox = new TextBox();
             BtnTargetBox.BorderStyle = BorderStyle.FixedSingle;
             BtnTargetBox.Location = new Point(326, 152);
@@ -1240,6 +1243,10 @@ namespace PCMonitor
 
             BtnBrowse = MakeButton(deckCard, "...", 520, 151, 34, 24, "secondary");
             BtnBrowse.Click += delegate { BrowseButtonTarget(); };
+
+            BtnConfigureFree = MakeButton(deckCard, "Cambiar este botón...", 326, 151, 228, 26, "primary");
+            BtnConfigureFree.Visible = false;
+            BtnConfigureFree.Click += delegate { ConfigureFreeSlot(); };
 
             BtnRestoreDefaults = MakeButton(deckCard, "Restaurar pred.", 326, 190, 102, 29, "secondary");
             BtnRestoreDefaults.Click += delegate { RestoreDefaultButtons(); };
@@ -1337,8 +1344,9 @@ namespace PCMonitor
                 e.Graphics.SmoothingMode = SmoothingMode.Default;
             }
 
-            Color labelColor = btn.Enabled ? Palette.Text : Palette.Muted;
-            string labelText = string.IsNullOrEmpty(btn.Label) ? btn.Id : btn.Label;
+            bool isFree = string.Equals(btn.Kind, "free", StringComparison.OrdinalIgnoreCase);
+            Color labelColor = !btn.Enabled ? Palette.Muted : (isFree ? Palette.Accent : Palette.Text);
+            string labelText = string.IsNullOrEmpty(btn.Label) ? (isFree ? "Libre" : btn.Id) : btn.Label;
             using (Font f = new Font("Segoe UI", 8.8f, FontStyle.Bold))
             {
                 TextRenderer.DrawText(
@@ -1351,25 +1359,33 @@ namespace PCMonitor
                 );
             }
 
-            string meta = btn.Kind;
-            if (!string.IsNullOrEmpty(btn.Monitor) && btn.Monitor != "auto")
+            string meta;
+            if (isFree)
             {
-                meta = meta + " · " + btn.Monitor;
+                meta = "[LIBRE] · Configurable";
             }
-            if (!string.IsNullOrEmpty(btn.Target))
+            else
             {
-                string tgt = btn.Target;
-                if (tgt.Length > 24) tgt = "..." + tgt.Substring(tgt.Length - 21);
-                meta = meta + " · " + tgt;
+                meta = btn.Kind;
+                if (!string.IsNullOrEmpty(btn.Monitor) && btn.Monitor != "auto")
+                {
+                    meta = meta + " · " + btn.Monitor;
+                }
+                if (!string.IsNullOrEmpty(btn.Target))
+                {
+                    string tgt = btn.Target;
+                    if (tgt.Length > 24) tgt = "..." + tgt.Substring(tgt.Length - 21);
+                    meta = meta + " · " + tgt;
+                }
             }
-            using (Font fm = new Font("Segoe UI", 7.6f, FontStyle.Regular))
+            using (Font fm = new Font("Segoe UI", 7.6f, isFree ? FontStyle.Bold : FontStyle.Regular))
             {
                 TextRenderer.DrawText(
                     e.Graphics,
                     meta,
                     fm,
                     new Rectangle(e.Bounds.X + 136, e.Bounds.Y, e.Bounds.Width - 140, e.Bounds.Height),
-                    selected ? Palette.Accent2 : Palette.Muted,
+                    isFree ? Palette.Accent2 : (selected ? Palette.Accent2 : Palette.Muted),
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
                 );
             }
@@ -1438,7 +1454,11 @@ namespace PCMonitor
                 {
                     BtnKindCombo.Enabled = false;
                     BtnTargetBox.Enabled = false;
+                    BtnTargetBox.Visible = true;
                     BtnBrowse.Enabled = false;
+                    BtnBrowse.Visible = true;
+                    BtnConfigureFree.Visible = false;
+                    BtnTargetLbl.Text = "Destino (.exe o URL):";
                     BtnDelete.Enabled = false;
                     BtnLabelBox.Text = "";
                     BtnTargetBox.Text = "";
@@ -1447,13 +1467,15 @@ namespace PCMonitor
 
                 AppConfig.CustomButtonConfig b = WorkingButtons[idx];
                 bool isBuiltin = string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase);
+                bool isFree = string.Equals(b.Kind, "free", StringComparison.OrdinalIgnoreCase);
                 bool isCore = IsCoreBuiltinId(b.Id);
 
                 BtnEnabledCheck.Checked = b.Enabled;
                 BtnLabelBox.Text = b.Label ?? "";
                 BtnTargetBox.Text = b.Target ?? "";
 
-                if (string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase)) BtnKindCombo.SelectedIndex = 1;
+                if (isFree) BtnKindCombo.SelectedIndex = 3;
+                else if (string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase)) BtnKindCombo.SelectedIndex = 1;
                 else if (string.Equals(b.Kind, "url", StringComparison.OrdinalIgnoreCase)) BtnKindCombo.SelectedIndex = 2;
                 else BtnKindCombo.SelectedIndex = 0;
 
@@ -1461,14 +1483,37 @@ namespace PCMonitor
                 else if (string.Equals(b.Monitor, "secondary", StringComparison.OrdinalIgnoreCase)) BtnMonitorCombo.SelectedIndex = 2;
                 else BtnMonitorCombo.SelectedIndex = 0;
 
-                BtnKindCombo.Enabled = !isBuiltin;
-                BtnTargetBox.Enabled = !isBuiltin;
-                BtnBrowse.Enabled = !isBuiltin;
-                BtnDelete.Enabled = !isCore;
+                UpdateSlotEditorMode(isBuiltin, isFree);
+                BtnDelete.Enabled = has;
             }
             finally
             {
                 SuppressBtnEdit = false;
+            }
+        }
+
+        private void UpdateSlotEditorMode(bool isBuiltin, bool isFree)
+        {
+            BtnKindCombo.Enabled = !isBuiltin;
+            if (isFree || isBuiltin)
+            {
+                BtnTargetLbl.Text = isFree ? "Espacio libre (reemplazar aquí):" : "Botón predeterminado (reemplazar aquí):";
+                BtnTargetBox.Visible = false;
+                BtnTargetBox.Enabled = false;
+                BtnBrowse.Visible = false;
+                BtnBrowse.Enabled = false;
+                BtnConfigureFree.Text = isFree ? "Configurar espacio..." : "Cambiar por otro botón...";
+                BtnConfigureFree.Visible = true;
+                BtnConfigureFree.Enabled = true;
+            }
+            else
+            {
+                BtnTargetLbl.Text = "Destino (.exe o URL):";
+                BtnConfigureFree.Visible = false;
+                BtnTargetBox.Visible = true;
+                BtnBrowse.Visible = true;
+                BtnTargetBox.Enabled = true;
+                BtnBrowse.Enabled = true;
             }
         }
 
@@ -1477,7 +1522,7 @@ namespace PCMonitor
             if (string.IsNullOrEmpty(id)) return false;
             string k = id.Trim().ToLowerInvariant();
             return k == "steam" || k == "swgoh" || k == "stremio" || k == "ytmusic" ||
-                   k == "discord" || k == "discordmute" || k == "discorddeafen" || k == "mutemic" ||
+                   k == "discord" || k == "mutemic" ||
                    k == "taskmgr" || k == "audiohub" || k == "screenshot" || k == "power";
         }
 
@@ -1493,13 +1538,101 @@ namespace PCMonitor
             if (!string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase))
             {
                 int kIdx = BtnKindCombo.SelectedIndex;
-                b.Kind = (kIdx == 2) ? "url" : "app";
-                b.Target = BtnTargetBox.Text.Trim();
+                if (kIdx == 3)
+                {
+                    b.Kind = "free";
+                    b.Icon = "free";
+                    b.Target = "";
+                    UpdateSlotEditorMode(false, true);
+                }
+                else
+                {
+                    b.Kind = (kIdx == 2) ? "url" : "app";
+                    b.Target = BtnTargetBox.Text.Trim();
+                    if (string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase))
+                    {
+                        b.Icon = (b.Kind == "url") ? "web" : "app";
+                    }
+                    UpdateSlotEditorMode(false, false);
+                }
             }
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
             ButtonsListBox.Invalidate();
             DeckFeedbackLbl.Text = "Cambios sin guardar";
+        }
+
+        private void ConfigureFreeSlot()
+        {
+            int idx = ButtonsListBox.SelectedIndex;
+            if (idx < 0 || idx >= WorkingButtons.Count) return;
+
+            using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
+            {
+                dlg.Text = "Cambiar / configurar botón";
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+                if (dlg.CreateFromScratch)
+                {
+                    string id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(id, "Nuevo acceso", "app", "", true, "app", "auto");
+                    RefreshButtonsList(idx);
+                    DeckFeedbackLbl.Text = "Espacio listo (completá ruta/URL y guardá)";
+                    BtnLabelBox.Focus();
+                    BtnLabelBox.SelectAll();
+                    return;
+                }
+
+                ButtonPreset preset = dlg.SelectedPreset;
+                if (preset == null) return;
+
+                if (string.Equals(preset.Kind, "free", StringComparison.OrdinalIgnoreCase))
+                {
+                    string freeId = WorkingButtons[idx].Id;
+                    if (!freeId.StartsWith("free", StringComparison.OrdinalIgnoreCase))
+                    {
+                        freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
+                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(freeId, "Libre", "free", "", true, "free", "auto");
+                    RefreshButtonsList(idx);
+                    DeckFeedbackLbl.Text = "Espacio dejado libre (sin guardar)";
+                    return;
+                }
+
+                if (string.Equals(preset.Kind, "builtin", StringComparison.OrdinalIgnoreCase))
+                {
+                    for (int i = 0; i < WorkingButtons.Count; i++)
+                    {
+                        if (i != idx && string.Equals(WorkingButtons[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
+                        {
+                            WorkingButtons[i].Enabled = true;
+                            RefreshButtonsList(i);
+                            DeckFeedbackLbl.Text = "'" + preset.Label + "' ya estaba en la lista (habilitado)";
+                            return;
+                        }
+                    }
+                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(
+                        preset.Id, preset.Label, "builtin", "", true, preset.Icon, "auto");
+                    RefreshButtonsList(idx);
+                    DeckFeedbackLbl.Text = "Espacio reemplazado por '" + preset.Label + "' (sin guardar)";
+                }
+                else
+                {
+                    string newId = preset.Id;
+                    for (int i = 0; i < WorkingButtons.Count; i++)
+                    {
+                        if (i != idx && string.Equals(WorkingButtons[i].Id, newId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            newId = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                            break;
+                        }
+                    }
+                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(
+                        newId, preset.Label, preset.Kind, preset.Target, true, preset.Icon, "auto");
+                    RefreshButtonsList(idx);
+                    DeckFeedbackLbl.Text = "Espacio reemplazado por '" + preset.Label + "' (sin guardar)";
+                }
+            }
         }
 
         private void MoveSelectedButton(int delta)
@@ -1554,6 +1687,15 @@ namespace PCMonitor
                     RefreshButtonsList(WorkingButtons.Count - 1);
                     DeckFeedbackLbl.Text = "'" + preset.Label + "' agregado (sin guardar)";
                 }
+                else if (string.Equals(preset.Kind, "free", StringComparison.OrdinalIgnoreCase))
+                {
+                    string freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
+                        freeId, "Libre", "free", "", true, "free", "auto");
+                    WorkingButtons.Add(b);
+                    RefreshButtonsList(WorkingButtons.Count - 1);
+                    DeckFeedbackLbl.Text = "Espacio libre agregado (sin guardar)";
+                }
                 else
                 {
                     string newId = preset.Id;
@@ -1579,14 +1721,8 @@ namespace PCMonitor
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
-            AppConfig.CustomButtonConfig b = WorkingButtons[idx];
-            if (IsCoreBuiltinId(b.Id))
-            {
-                DeckFeedbackLbl.Text = "Los 12 botones base se deshabilitan con el tilde";
-                return;
-            }
             WorkingButtons.RemoveAt(idx);
-            RefreshButtonsList(Math.Max(0, idx - 1));
+            RefreshButtonsList(WorkingButtons.Count > 0 ? Math.Max(0, Math.Min(idx, WorkingButtons.Count - 1)) : -1);
             DeckFeedbackLbl.Text = "Botón eliminado (sin guardar)";
         }
 
@@ -1681,7 +1817,7 @@ namespace PCMonitor
         // ==================== TAB 3: SIMULADOR DEMO ====================
         private void BuildTabDemo(Panel tab)
         {
-            CardPanel demoCard = MakeCard(tab, 12, 10, 568, 198, "MODO DEMO / SIMULADOR", false);
+            CardPanel demoCard = MakeCard(tab, 12, 10, 568, 214, "MODO DEMO / SIMULADOR", false);
             MakeMutedLabel(
                 demoCard,
                 "Simula telemetría (Cyberpunk 2077), sala de voz Discord, música, clima y partidos en vivo para probar alertas sin tocar datos reales.",
@@ -1702,30 +1838,42 @@ namespace PCMonitor
                 DemoFeedbackLbl.Text = on ? "Modo Demo ACTIVADO. El celular muestra datos simulados." : "Modo Demo desactivado. Volvió a telemetría real.";
             };
 
-            MakeMutedLabel(demoCard, "Disparar evento de prueba:", 14, 108, 260, 16);
+            MakeMutedLabel(demoCard, "Disparar evento de prueba:", 14, 102, 260, 16);
 
-            DemoGoalBtn = MakeButton(demoCard, "+ Gol", 14, 128, 100, 34, "primary");
+            DemoGoalBtn = MakeButton(demoCard, "+ Gol", 14, 120, 100, 30, "primary");
             DemoGoalBtn.Click += delegate { TriggerDemoEvent("goal"); };
 
-            DemoYellowBtn = MakeButton(demoCard, "Amarilla", 124, 128, 100, 34, "secondary");
+            DemoYellowBtn = MakeButton(demoCard, "Amarilla", 124, 120, 100, 30, "secondary");
             DemoYellowBtn.Click += delegate { TriggerDemoEvent("yellow"); };
 
-            DemoRedBtn = MakeButton(demoCard, "Roja", 234, 128, 100, 34, "danger");
+            DemoRedBtn = MakeButton(demoCard, "Roja", 234, 120, 100, 30, "danger");
             DemoRedBtn.Click += delegate { TriggerDemoEvent("red"); };
 
-            DemoFinalBtn = MakeButton(demoCard, "Final", 344, 128, 100, 34, "secondary");
+            DemoFinalBtn = MakeButton(demoCard, "Final", 344, 120, 100, 30, "secondary");
             DemoFinalBtn.Click += delegate { TriggerDemoEvent("final"); };
 
-            DemoGameEndBtn = MakeButton(demoCard, "Fin de Juego", 454, 128, 100, 34, "secondary");
+            DemoGameEndBtn = MakeButton(demoCard, "Fin Juego", 454, 120, 100, 30, "secondary");
             DemoGameEndBtn.Click += delegate { TriggerDemoEvent("game_end"); };
 
-            DemoFeedbackLbl = MakeMutedLabel(demoCard, "Estado: " + (DemoSimulator.Enabled ? "Activo" : "Inactivo"), 14, 170, 540, 20);
+            Button demoGameStartBtn = MakeButton(demoCard, "Iniciar Juego", 14, 156, 126, 28, "secondary");
+            demoGameStartBtn.Click += delegate { TriggerDemoEvent("game_start"); };
 
-            CardPanel infoCard = MakeCard(tab, 12, 220, 568, 122, "QUÉ INCLUYE LA SIMULACIÓN", false);
+            Button demoVoiceBtn = MakeButton(demoCard, "Voz Discord", 150, 156, 126, 28, "secondary");
+            demoVoiceBtn.Click += delegate { TriggerDemoEvent("discord_voice"); };
+
+            Button demoDeafBtn = MakeButton(demoCard, "Ensordecer", 286, 156, 126, 28, "danger");
+            demoDeafBtn.Click += delegate { TriggerDemoEvent("discord_deafen"); };
+
+            Button demoResetBtn = MakeButton(demoCard, "Reiniciar Demo", 422, 156, 132, 28, "secondary");
+            demoResetBtn.Click += delegate { TriggerDemoEvent("reset"); };
+
+            DemoFeedbackLbl = MakeMutedLabel(demoCard, "Estado: " + (DemoSimulator.Enabled ? "Activo" : "Inactivo"), 14, 190, 540, 18);
+
+            CardPanel infoCard = MakeCard(tab, 12, 234, 568, 118, "QUÉ INCLUYE LA SIMULACIÓN", false);
             MakeMutedLabel(
                 infoCard,
-                "• Telemetría animada: CPU/GPU/RAM/VRAM y FPS 95–145 en Cyberpunk 2077 (\"Fin de Juego\" abre el resumen post-sesión).\n" +
-                "• Discord voz: sala \"Squad Noche\" con 3 integrantes turnándose para hablar.\n" +
+                "• Telemetría animada: CPU/GPU/RAM/VRAM y FPS 95–145 en Cyberpunk 2077 (\"Fin Juego\" abre el resumen post-sesión).\n" +
+                "• Discord Hub interactivo: sala \"Squad Noche\" con 4 integrantes, avatares, volúmenes por usuario y botón verde/rojo.\n" +
                 "• Fútbol en vivo: Boca vs River, San Martín (T) vs Belgrano, Argentina vs Brasil, Real Madrid vs Barcelona y más.\n" +
                 "• Clima Tucumán con pronóstico por hora y canción activa en el reproductor.",
                 14, 32, 540, 78
@@ -2213,11 +2361,17 @@ namespace PCMonitor
             AllPresets.Add(new ButtonPreset("prevtrack", "Anterior", "Audio", "Vuelve a la pista anterior", "builtin", "", "prevtrack"));
 
             // PCMonitor
+            AllPresets.Add(new ButtonPreset("free", "Espacio libre", "PCMonitor", "Deja este lugar libre para configurar más adelante", "free", "", "free"));
+            AllPresets.Add(new ButtonPreset("discordmute", "Silenciar Discord", "PCMonitor", "Silencia o activa tu micrófono en Discord", "builtin", "", "discordmute"));
+            AllPresets.Add(new ButtonPreset("discorddeafen", "Ensordecer Discord", "PCMonitor", "Ensordece o activa el audio de Discord", "builtin", "", "discorddeafen"));
             AllPresets.Add(new ButtonPreset("discordvoice", "Discord Voz", "PCMonitor", "Abre directo el panel de sala de voz de Discord", "builtin", "", "discordvoice"));
             AllPresets.Add(new ButtonPreset("pip", "Vista Cine PiP", "PCMonitor", "Salta directo a la pantalla PiP en el celular", "builtin", "", "pip"));
             AllPresets.Add(new ButtonPreset("demo", "Modo Demo", "PCMonitor", "Activa o desactiva el simulador de métricas y partidos", "builtin", "", "demo"));
 
             // Apps y Webs
+            AllPresets.Add(new ButtonPreset("xbox", "Xbox App", "Apps y Webs", "Abre o cierra la aplicación Xbox", "builtin", "", "xbox"));
+            AllPresets.Add(new ButtonPreset("epic", "Epic Games", "Apps y Webs", "Abre o cierra Epic Games Launcher", "builtin", "", "epic"));
+            AllPresets.Add(new ButtonPreset("ea", "EA App", "Apps y Webs", "Abre o cierra EA Desktop", "builtin", "", "ea"));
             AllPresets.Add(new ButtonPreset("preset_chrome", "Google Chrome", "Apps y Webs", "Abre o enfoca Google Chrome", "app", DetectChromePath(), "chrome"));
             AllPresets.Add(new ButtonPreset("preset_spotify", "Spotify", "Apps y Webs", "Abre la app de escritorio de Spotify", "url", "spotify:", "spotify"));
             AllPresets.Add(new ButtonPreset("preset_youtube", "YouTube", "Apps y Webs", "Abre youtube.com en tu navegador", "url", "https://www.youtube.com", "youtube"));

@@ -2248,6 +2248,20 @@
       box-shadow: 0 0 18px rgba(88, 101, 242, 0.48), inset 0 0 14px rgba(88, 101, 242, 0.22);
     }
 
+    .sd-discord.is-voice {
+      color: #00e676;
+      border-color: #00e676;
+      background: rgba(0, 230, 118, 0.20);
+      box-shadow: 0 0 18px rgba(0, 230, 118, 0.48), inset 0 0 14px rgba(0, 230, 118, 0.20);
+    }
+
+    .sd-discord.is-voice-deaf {
+      color: #ff3d57;
+      border-color: #ff3d57;
+      background: rgba(255, 61, 87, 0.24);
+      box-shadow: 0 0 18px rgba(255, 61, 87, 0.52), inset 0 0 14px rgba(255, 61, 87, 0.22);
+    }
+
     .sd-task.is-open {
       color: #00e5ff;
       border-color: #00e5ff;
@@ -2309,6 +2323,16 @@
       color: #ffffff;
       border-color: var(--cyan);
       background: rgba(0, 229, 255, 0.26);
+    }
+    .sd-free {
+      border: 1.5px dashed rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.02);
+      color: rgba(203, 213, 225, 0.58);
+    }
+    .sd-free span { color: rgba(148, 163, 184, 0.72); }
+    .sd-free:active {
+      border-color: rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.06);
     }
     .sd-btn.flash span { color: #ffffff; }
 
@@ -3847,32 +3871,218 @@
       flex-shrink: 0;
     }
     .discord-modal-box {
-      width: 92vw;
-      max-width: 560px;
-      max-height: 90dvh;
-      border-color: rgba(108, 119, 255, 0.55);
+      width: 97vw;
+      max-width: 97vw;
+      max-height: 95dvh;
+      border-color: rgba(108, 119, 255, 0.58);
       display: flex;
       flex-direction: column;
       gap: 10px;
+      padding: 12px 16px;
+      overflow: hidden;
     }
-    .dc-participants {
+    .dc-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .dc-head-pill-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(108, 119, 255, 0.45);
+      background: rgba(88, 101, 242, 0.16);
+      color: #e0e7ff;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .dc-head-pill-btn.is-open {
+      border-color: #23a559;
+      background: rgba(35, 165, 89, 0.20);
+      color: #86efac;
+    }
+    .dc-head-pill-btn.active {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.34);
+      color: #ffffff;
+    }
+    .dc-head-pill-btn:active { transform: scale(0.96); }
+    .dc-head-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .dc-logo-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(88, 101, 242, 0.24);
+      border: 1px solid rgba(108, 119, 255, 0.5);
+      color: #818cf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .dc-status-pill {
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #cbd5e1;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .dc-status-pill.connected {
+      background: rgba(88, 101, 242, 0.22);
+      border-color: rgba(108, 119, 255, 0.58);
+      color: #c7d2fe;
+    }
+    .dc-status-pill.voice {
+      background: rgba(35, 165, 89, 0.22);
+      border-color: rgba(35, 165, 89, 0.65);
+      color: #4ade80;
+    }
+    .dc-body-scroll {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       overflow-y: auto;
-      max-height: 50dvh;
+      min-height: 0;
+      max-height: 74dvh;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
       padding-right: 2px;
     }
-    .dc-user-row {
+    .dc-main-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .dc-act-btn {
+      min-height: 58px;
+      padding: 12px 12px;
+      border-radius: 13px;
+      border: 1px solid rgba(108, 119, 255, 0.46);
+      background: rgba(88, 101, 242, 0.16);
+      color: #eef2ff;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .dc-act-btn.active {
+      border-color: #ff3d57;
+      background: rgba(255, 61, 87, 0.28);
+      color: #ffb3be;
+      box-shadow: 0 0 14px rgba(255, 61, 87, 0.35);
+    }
+    .dc-act-btn.is-open {
+      border-color: #23a559;
+      background: rgba(35, 165, 89, 0.18);
+      color: #86efac;
+    }
+    .dc-act-btn.danger {
+      border-color: rgba(255, 61, 87, 0.52);
+      background: rgba(255, 61, 87, 0.14);
+      color: #ff7a8a;
+    }
+    .dc-act-btn:disabled {
+      opacity: 0.36;
+      cursor: default;
+      pointer-events: none;
+    }
+    .dc-act-btn:active { transform: scale(0.96); }
+    .dc-section-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .dc-section-title {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 9px 12px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.045);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #a5b4fc;
+    }
+    .dc-ipc-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .dc-ipc-lbl {
+      width: 82px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #dbeafe;
+      flex-shrink: 0;
+    }
+    .dc-ipc-slider {
+      flex: 1;
+      accent-color: #6366f1;
+      height: 24px;
+      margin: 0;
+      touch-action: pan-x;
+    }
+    .dc-ipc-pct {
+      width: 42px;
+      text-align: right;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #c7d2fe;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .dc-noise-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.1);
+      color: #cbd5e1;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dc-noise-btn.on {
+      border-color: #23a559;
+      background: rgba(35, 165, 89, 0.22);
+      color: #86efac;
+    }
+    .dc-participants {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dc-user-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.09);
       transition: border-color 0.15s ease, background 0.15s ease;
     }
@@ -3884,8 +4094,10 @@
     .dc-user-left {
       display: flex;
       align-items: center;
-      gap: 10px;
-      min-width: 0;
+      gap: 9px;
+      min-width: 135px;
+      max-width: 44%;
+      flex-shrink: 0;
     }
     .dc-avatar {
       width: 32px;
@@ -3900,6 +4112,20 @@
       justify-content: center;
       flex-shrink: 0;
       border: 2px solid transparent;
+      overflow: hidden;
+      position: relative;
+    }
+    .dc-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .dc-user-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
     .dc-user-row.speaking .dc-avatar {
       border-color: #23a559;
@@ -3910,7 +4136,7 @@
       50% { box-shadow: 0 0 0 5px rgba(35, 165, 89, 0); }
     }
     .dc-name {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 800;
       color: #eef4ff;
       white-space: nowrap;
@@ -3920,13 +4146,13 @@
     .dc-badges {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       flex-shrink: 0;
     }
     .dc-badge {
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
-      padding: 2px 7px;
+      padding: 1px 5px;
       border-radius: 999px;
       background: rgba(255, 61, 87, 0.2);
       border: 1px solid rgba(255, 61, 87, 0.45);
@@ -3937,29 +4163,50 @@
       border-color: rgba(35, 165, 89, 0.5);
       color: #4ade80;
     }
-    .dc-actions {
+    .dc-user-ctrl {
       display: flex;
+      align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
-    }
-    .dc-act-btn {
       flex: 1;
-      min-width: 130px;
-      padding: 10px 12px;
-      border-radius: 11px;
-      border: 1px solid rgba(108, 119, 255, 0.45);
-      background: rgba(88, 101, 242, 0.16);
-      color: #e0e7ff;
-      font-size: 12.5px;
+      min-width: 0;
+    }
+    .dc-user-mute {
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbeafe;
+      font-size: 11px;
       font-weight: 800;
       cursor: pointer;
+      flex-shrink: 0;
     }
-    .dc-act-btn.danger {
+    .dc-user-mute.muted {
       border-color: rgba(255, 61, 87, 0.55);
-      background: rgba(255, 61, 87, 0.16);
-      color: #ff6b81;
+      background: rgba(255, 61, 87, 0.22);
+      color: #ff8090;
     }
-    .dc-act-btn:active { transform: scale(0.97); }
+    .games-launchers {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .gl-btn {
+      padding: 5px 11px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .gl-btn:active { transform: scale(0.95); filter: brightness(1.12); }
+    .gl-steam { background: #1b2838; border-color: #66c0f4; color: #66c0f4; }
+    .gl-xbox  { background: #107c10; border-color: #4ade80; color: #4ade80; }
+    .gl-epic  { background: #262626; border-color: #f5f5f5; color: #f5f5f5; }
+    .gl-ea    { background: rgba(220, 38, 38, 0.22); border-color: #ff5c5c; color: #ff5c5c; }
 
     /* ==================== FEATURE #7: DEMO MODE BADGE & MODAL ==================== */
     .demo-badge {
@@ -5179,25 +5426,59 @@
 
   <div class="modal-bg" id="discordModal" onclick="if(event.target===this) closeDiscordModal()">
     <div class="audio-modal-box discord-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-      <div class="audio-modal-head">
-        <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
-          <span class="tag" style="color:#818cf8; font-size:13.5px;">Discord Voz</span>
-          <span id="dcChannelTitle" style="font-size:12px; font-weight:800; color:#eef4ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin canal</span>
+      <div class="audio-modal-head" style="flex-shrink:0; gap:10px;">
+        <div class="dc-head-left">
+          <div class="dc-logo-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/></svg>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:1px; min-width:0;">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <span class="tag" style="color:#818cf8; font-size:13.5px;">Discord Hub</span>
+              <span class="dc-status-pill" id="dcStatusPill">SOLO ATAJOS</span>
+            </div>
+            <span id="dcChannelTitle" style="font-size:11.5px; font-weight:800; color:#eef4ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin canal activo</span>
+          </div>
         </div>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDiscordModal()">Cerrar</button>
+        <div class="dc-head-actions">
+          <button class="dc-head-pill-btn" id="dcToggleAppBtn" onclick="runAction('discord')">Abrir</button>
+          <button class="dc-head-pill-btn" id="dcAudioToggleBtn" onclick="toggleDiscordAudioDrawer()">🎚️ Audio IPC ▾</button>
+          <button class="m-btn cancel" style="flex:0; padding:6px 13px; font-size:12.5px;" onclick="closeDiscordModal()">Cerrar</button>
+        </div>
       </div>
-      <div class="dc-participants" id="dcParticipants">
-        <div style="font-size:12.5px; color:var(--muted); text-align:center; padding:14px;">Sin datos de voz</div>
+      <div class="dc-main-grid">
+        <button class="dc-act-btn" id="dcMuteBtn" onclick="discordVoiceAction('mute')">🎙️ Silenciar Mic</button>
+        <button class="dc-act-btn" id="dcDeafBtn" onclick="discordVoiceAction('deafen')">🔇 Ensordecer</button>
+        <button class="dc-act-btn danger" id="dcLeaveBtn" onclick="discordVoiceAction('leave')" disabled>📵 Salir de Voz</button>
       </div>
-      <div class="dc-actions">
-        <button class="dc-act-btn" id="dcVoiceModeBtn" onclick="discordVoiceAction('voicemode')">🎙️ Modo: --</button>
-        <button class="dc-act-btn danger" onclick="discordVoiceAction('leave')">📵 Desconectar de voz</button>
+      <div class="dc-section-card" id="dcAudioDrawer" style="display:none;">
+        <div class="dc-section-title">
+          <span>Audio Discord (IPC)</span>
+          <button class="dc-noise-btn" id="dcNoiseBtn" onclick="discordVoiceAction('noise')">Supresión de ruido: OFF</button>
+        </div>
+        <div class="dc-ipc-row" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+          <span class="dc-ipc-lbl">Salida / Voz</span>
+          <input type="range" class="dc-ipc-slider" id="dcOutputVolSlider" min="0" max="200" value="100" />
+          <span class="dc-ipc-pct" id="dcOutputVolPct">100%</span>
+        </div>
+        <div class="dc-ipc-row" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+          <span class="dc-ipc-lbl">Micrófono</span>
+          <input type="range" class="dc-ipc-slider" id="dcInputVolSlider" min="0" max="100" value="100" />
+          <span class="dc-ipc-pct" id="dcInputVolPct">100%</span>
+        </div>
+      </div>
+      <div class="dc-body-scroll" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+        <div class="dc-section-card">
+          <div class="dc-section-title"><span>Participantes en el canal de voz</span><span id="dcPartCount">0</span></div>
+          <div class="dc-participants" id="dcParticipants">
+            <div style="font-size:12px; color:var(--muted); text-align:center; padding:12px;">Sin datos de voz</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="modal-bg" id="demoModal" onclick="if(event.target===this) closeDemoModal()">
-    <div class="audio-modal-box" style="border-color:rgba(251,191,36,0.6); max-width:420px; width:92vw;">
+    <div class="audio-modal-box" style="border-color:rgba(251,191,36,0.6); max-width:520px; width:94vw;">
       <div class="audio-modal-head">
         <span class="tag" style="color:#fbbf24; font-size:13.5px;">Simulador · Modo Demo</span>
         <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDemoModal()">Cerrar</button>
@@ -5207,8 +5488,13 @@
         <button class="demo-ev-btn yellow" onclick="triggerDemoEvent('yellow')">🟨 Amarilla</button>
         <button class="demo-ev-btn red" onclick="triggerDemoEvent('red')">🟥 Roja</button>
         <button class="demo-ev-btn" onclick="triggerDemoEvent('final')">🏁 Final</button>
-        <button class="demo-ev-btn" style="grid-column: span 2;" onclick="triggerDemoEvent('game_end')">🎮 Fin de Juego (Card)</button>
-        <button class="demo-ev-btn exit" onclick="exitDemoMode()">Salir de Demo</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_start')">🎮 Iniciar Juego</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_end')">🛑 Fin Juego (Card)</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('discord_voice')">🎧 Voz Discord</button>
+        <button class="demo-ev-btn red" onclick="triggerDemoEvent('discord_deafen')">🔇 Ensordecer Sala</button>
+        <button class="demo-ev-btn" onclick="openDemoStadium()">🏟️ Ver Estadio Demo</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('reset')">↺ Reiniciar Demo</button>
+        <button class="demo-ev-btn exit" style="grid-column: span 2;" onclick="exitDemoMode()">Salir de Demo</button>
       </div>
     </div>
   </div>
@@ -5220,9 +5506,12 @@
           <span class="tag" style="color:#38bdf8; font-size:14px;">Juegos</span>
           <button class="games-sort-btn" id="gamesSortBtn" onclick="toggleGamesSort()" title="Cambiar orden">↕ A–Z</button>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button class="m-btn" style="flex:0; padding:6px 12px; font-size:12px; background:rgba(56,189,248,0.2); border:1px solid rgba(56,189,248,0.5); color:#bae6fd; white-space:nowrap;" onclick="runAction('steam'); closeGamesModal();">Abrir Steam</button>
-          <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeGamesModal()">Cerrar</button>
+        <div class="games-launchers">
+          <button class="gl-btn gl-steam" onclick="runAction('steam')">Steam</button>
+          <button class="gl-btn gl-xbox" onclick="runAction('xbox')">Xbox</button>
+          <button class="gl-btn gl-epic" onclick="runAction('epic')">Epic</button>
+          <button class="gl-btn gl-ea" onclick="runAction('ea')">EA</button>
+          <button class="m-btn cancel" style="flex:0; padding:5px 13px; font-size:12px;" onclick="closeGamesModal()">Cerrar</button>
         </div>
       </div>
       <div class="games-toolbar" id="gamesToolbar">
@@ -5654,41 +5943,20 @@
               <span>YT Music</span>
             </button>
 
-            <!-- ROW 2: Discord, Silenciar, Ensordecer, Mute Mic -->
-            <button class="sd-btn sd-discord" id="btn-discord" onclick="runAction('discord')">
+            <!-- ROW 2: Discord, Libre, Libre, Mute Mic -->
+            <button class="sd-btn sd-discord" id="btn-discord" onclick="openDiscordModal()">
               <svg style="width:clamp(24px,7vh,32px);height:clamp(24px,7vh,32px);" viewBox="0 0 24 24" fill="currentColor"><path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/></svg>
               <span>Discord</span>
             </button>
 
-            <button class="sd-btn sd-dmute" id="btn-dmute" onclick="flashBtn(this); runAction('discordmute')">
-              <svg style="width:clamp(24px,7vh,32px);height:clamp(24px,7vh,32px);" viewBox="0 0 24 24" fill="none">
-                <!-- Big Discord Clyde logo -->
-                <path fill="currentColor" opacity="0.92" transform="translate(-1.6,-1.6) scale(0.92)" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/>
-                <!-- Cutout dark disc + bold unmistakable Microphone + slash -->
-                <circle cx="17.2" cy="17.2" r="6.8" fill="#07090e"/>
-                <rect x="15.3" y="11.4" width="3.8" height="6.2" rx="1.9" fill="currentColor"/>
-                <path d="M13.5 16.3a3.7 3.7 0 0 0 7.4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                <line x1="17.2" y1="20.0" x2="17.2" y2="22.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <line x1="14.7" y1="22.4" x2="19.7" y2="22.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <line x1="12.2" y1="12.2" x2="22.2" y2="22.2" stroke="#07090e" stroke-width="3.2" stroke-linecap="round"/>
-                <line x1="12.2" y1="12.2" x2="22.2" y2="22.2" stroke="#ff5c72" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-              <span>Silenciar</span>
+            <button class="sd-btn sd-free" id="btn-free_1" onclick="showToast('Botón libre · Configuralo desde la PC (Personalización → Botonera)')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Libre</span>
             </button>
 
-            <button class="sd-btn sd-ddeaf" id="btn-ddeaf" onclick="flashBtn(this); runAction('discorddeafen')">
-              <svg style="width:clamp(24px,7vh,32px);height:clamp(24px,7vh,32px);" viewBox="0 0 24 24" fill="none">
-                <!-- Big Discord Clyde logo -->
-                <path fill="currentColor" opacity="0.92" transform="translate(-1.6,-1.6) scale(0.92)" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/>
-                <!-- Cutout dark disc + bold unmistakable Headphones + slash -->
-                <circle cx="17.2" cy="17.2" r="6.8" fill="#07090e"/>
-                <path d="M12.6 18.2v-1.3a4.6 4.6 0 0 1 9.2 0v1.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                <rect x="11.8" y="17.0" width="2.6" height="4.4" rx="1.2" fill="currentColor"/>
-                <rect x="20.0" y="17.0" width="2.6" height="4.4" rx="1.2" fill="currentColor"/>
-                <line x1="12.2" y1="12.2" x2="22.2" y2="22.2" stroke="#07090e" stroke-width="3.2" stroke-linecap="round"/>
-                <line x1="12.2" y1="12.2" x2="22.2" y2="22.2" stroke="#ff5c72" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-              <span>Ensordecer</span>
+            <button class="sd-btn sd-free" id="btn-free_2" onclick="showToast('Botón libre · Configuralo desde la PC (Personalización → Botonera)')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Libre</span>
             </button>
 
             <button class="sd-btn sd-mic" id="micBtn" onclick="runAction('mutemic')">
@@ -7210,18 +7478,28 @@
     function renderPage1Stats(d) {
       if (!d) return;
       if (d.apps) {
-        ['steam', 'discord', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
+        ['steam', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
           const el = document.getElementById('btn-' + k);
           if (el) el.classList.toggle('is-open', !!d.apps[k]);
         });
         Object.keys(d.apps).forEach(k => {
+          if (k === 'discord') return;
           const el = document.getElementById('btn-' + k);
           if (el) el.classList.toggle('is-open', !!d.apps[k]);
         });
       }
+      const dcBtn = document.getElementById('btn-discord');
+      if (dcBtn) {
+        const dcOpen = !!(d.apps && d.apps.discord);
+        const dcInVoice = !!(d.discord && d.discord.channelName);
+        const dcDeaf = !!(dcInVoice && d.discord && d.discord.deafened);
+        dcBtn.classList.toggle('is-voice-deaf', dcDeaf);
+        dcBtn.classList.toggle('is-voice', dcInVoice && !dcDeaf);
+        dcBtn.classList.toggle('is-open', !dcInVoice && dcOpen);
+      }
       if (d.discord) {
-        const dm = document.getElementById('btn-dmute');
-        const dd = document.getElementById('btn-ddeaf');
+        const dm = document.getElementById('btn-discordmute');
+        const dd = document.getElementById('btn-discorddeafen');
         if (dm) dm.classList.toggle('is-open', !!(d.discord.connected && (d.discord.muted || d.discord.deafened)));
         if (dd) dd.classList.toggle('is-open', !!(d.discord.connected && d.discord.deafened));
       }
@@ -12418,8 +12696,6 @@
       stremio: 'btn-stremio',
       ytmusic: 'btn-ytmusic',
       discord: 'btn-discord',
-      discordmute: 'btn-dmute',
-      discorddeafen: 'btn-ddeaf',
       mutemic: 'micBtn',
       taskmgr: 'btn-taskmgr',
       audiohub: 'btn-audiohub',
@@ -12494,7 +12770,13 @@
       youtube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>',
       twitch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2H3v16h5v4l4-4h5l4-4V2z"/><line x1="11" y1="7" x2="11" y2="11"/><line x1="16" y1="7" x2="16" y2="11"/></svg>',
       whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
-      gemini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10z"/></svg>'
+      gemini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10z"/></svg>',
+      xbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M6.8 6.8c2.2 1.2 4.1 3.1 5.2 5.2 1.1-2.1 3-4 5.2-5.2"/><path d="M6.2 17.5c1.3-2.6 3.3-4.6 5.8-5.5 2.5.9 4.5 2.9 5.8 5.5"/></svg>',
+      epic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v11l-8 5-8-5V4z"/><path d="M9 8h6M9 12h4M9 8v8"/></svg>',
+      ea: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M6.5 15h4M7.5 12h3.5M8.5 9h3.5"/><path d="M13 15l2.5-6 2.5 6"/><path d="M14 13h3"/></svg>',
+      free: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      discordmute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
+      discorddeafen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M3 18v-6a9 9 0 0 1 13.5-7.8M21 12v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>'
     };
 
     function buildCustomButtonIconHtml(btn) {
@@ -12521,13 +12803,14 @@
       const frag = document.createDocumentFragment();
       enabledList.forEach(b => {
         const key = String(b.id);
-        if (builtinDeckNodes[key]) {
+        const kind = String(b.kind || '').toLowerCase();
+        if (builtinDeckNodes[key] && kind !== 'free') {
           const el = builtinDeckNodes[key];
           if (key === 'steam') el.onclick = () => openGamesModal();
+          else if (key === 'discord') el.onclick = () => openDiscordModal();
           else if (key === 'audiohub') el.onclick = function () { flashBtn(this); openAudioHubModal(); };
           else if (key === 'power') el.onclick = () => openPowerModal();
           else if (key === 'screenshot') el.onclick = function () { flashBtn(this); runAction('screenshot'); };
-          else if (key === 'discordmute' || key === 'discorddeafen') el.onclick = function () { flashBtn(this); runAction(key); };
           else el.onclick = () => runAction(key);
 
           const labelSpan = (key === 'mutemic') ? null : el.querySelector('span');
@@ -12535,10 +12818,13 @@
           frag.appendChild(el);
         } else {
           const btnEl = document.createElement('button');
-          btnEl.className = 'sd-btn sd-custom';
+          const isFree = (kind === 'free' || key === 'free_1' || key === 'free_2');
+          btnEl.className = 'sd-btn ' + (isFree ? 'sd-free' : 'sd-custom');
           btnEl.id = 'btn-' + key;
-          btnEl.innerHTML = buildCustomButtonIconHtml(b) + `<span>${escMd(b.label || key)}</span>`;
-          if (key === 'discordvoice') {
+          btnEl.innerHTML = (isFree ? PRESET_ICON_SVGS.free : buildCustomButtonIconHtml(b)) + `<span>${escMd(b.label || (isFree ? 'Libre' : key))}</span>`;
+          if (isFree) {
+            btnEl.onclick = function () { showToast('Botón libre · Configuralo desde la PC (Personalización → Botonera)'); };
+          } else if (key === 'discordvoice') {
             btnEl.onclick = function () { flashBtn(this); openDiscordModal(); };
           } else if (key === 'pip') {
             btnEl.onclick = function () { flashBtn(this); goPage(3); };
@@ -12611,9 +12897,53 @@
       });
     })();
 
-    // ==================== FEATURE #6: DISCORD AVANZADO ====================
+    // ==================== FEATURE #6: DISCORD AVANZADO (HUB) ====================
     let lastDiscordData = null;
     let discordModalPollTimer = null;
+    let dcIpcDragging = false;
+    let dcIpcDragTimer = null;
+    let dcUserDraggingId = null;
+    let dcUserDragTimer = null;
+    let dcInputVolTimer = null;
+    let dcOutputVolTimer = null;
+    const dcUserVolTimers = {};
+
+    (function bindDiscordIpcSliders() {
+      const outS = document.getElementById('dcOutputVolSlider');
+      const outP = document.getElementById('dcOutputVolPct');
+      const inS = document.getElementById('dcInputVolSlider');
+      const inP = document.getElementById('dcInputVolPct');
+      const startDrag = () => { dcIpcDragging = true; clearTimeout(dcIpcDragTimer); };
+      const endDrag = () => { clearTimeout(dcIpcDragTimer); dcIpcDragTimer = setTimeout(() => { dcIpcDragging = false; }, 1100); };
+      if (outS) {
+        outS.addEventListener('pointerdown', startDrag);
+        outS.addEventListener('pointerup', endDrag);
+        outS.addEventListener('pointercancel', endDrag);
+        outS.addEventListener('input', () => {
+          startDrag();
+          const v = Math.max(0, Math.min(200, parseInt(outS.value, 10) || 0));
+          if (outP) outP.textContent = v + '%';
+          clearTimeout(dcOutputVolTimer);
+          dcOutputVolTimer = setTimeout(() => {
+            apiFetch('/api/discord/action?cmd=outputvol&level=' + v, { method: 'POST' }).catch(() => {});
+          }, 70);
+        });
+      }
+      if (inS) {
+        inS.addEventListener('pointerdown', startDrag);
+        inS.addEventListener('pointerup', endDrag);
+        inS.addEventListener('pointercancel', endDrag);
+        inS.addEventListener('input', () => {
+          startDrag();
+          const v = Math.max(0, Math.min(100, parseInt(inS.value, 10) || 0));
+          if (inP) inP.textContent = v + '%';
+          clearTimeout(dcInputVolTimer);
+          dcInputVolTimer = setTimeout(() => {
+            apiFetch('/api/discord/action?cmd=inputvol&level=' + v, { method: 'POST' }).catch(() => {});
+          }, 70);
+        });
+      }
+    })();
 
     function updateDiscordVoiceUI(dc) {
       if (dc) lastDiscordData = dc;
@@ -12631,45 +12961,219 @@
       if (modal && modal.classList.contains('open')) renderDiscordModal(dc || lastDiscordData);
     }
 
+    function sendUserVoice(uid, volume, mute) {
+      clearTimeout(dcUserVolTimers[uid]);
+      dcUserVolTimers[uid] = setTimeout(() => {
+        apiFetch('/api/discord/action?cmd=uservoice&uid=' + encodeURIComponent(uid) + '&volume=' + volume + '&mute=' + (mute ? '1' : '0'), { method: 'POST' }).catch(() => {});
+      }, 75);
+    }
+
+    function toggleDiscordAudioDrawer() {
+      const drawer = document.getElementById('dcAudioDrawer');
+      const btn = document.getElementById('dcAudioToggleBtn');
+      if (!drawer) return;
+      const open = drawer.style.display === 'none' || !drawer.style.display;
+      drawer.style.display = open ? 'flex' : 'none';
+      if (btn) {
+        btn.classList.toggle('active', open);
+        btn.textContent = open ? '🎚️ Audio IPC ▴' : '🎚️ Audio IPC ▾';
+      }
+    }
+
+    let dcLastParticipantsKey = '';
+
     function renderDiscordModal(dc) {
       const chTitle = document.getElementById('dcChannelTitle');
+      const pill = document.getElementById('dcStatusPill');
+      const toggleAppBtn = document.getElementById('dcToggleAppBtn');
+      const muteBtn = document.getElementById('dcMuteBtn');
+      const deafBtn = document.getElementById('dcDeafBtn');
+      const leaveBtn = document.getElementById('dcLeaveBtn');
+      const noiseBtn = document.getElementById('dcNoiseBtn');
+      const partCount = document.getElementById('dcPartCount');
       const list = document.getElementById('dcParticipants');
-      const vmBtn = document.getElementById('dcVoiceModeBtn');
-      if (!chTitle || !list || !vmBtn) return;
+      if (!chTitle || !list) return;
 
-      if (!dc || !dc.channelName) {
-        chTitle.textContent = dc && dc.connected ? 'Conectado · Sin canal de voz' : 'Discord no conectado';
-        vmBtn.textContent = '🎙️ Modo: --';
-        list.innerHTML = '<div style="font-size:12.5px; color:var(--muted); text-align:center; padding:18px;">No estás en ningún canal de voz ahora.</div>';
+      const isOpen = !!(lastStatsData && lastStatsData.apps && lastStatsData.apps.discord);
+      if (toggleAppBtn) {
+        toggleAppBtn.textContent = isOpen ? 'Minimizar' : 'Abrir';
+        toggleAppBtn.classList.toggle('is-open', isOpen);
+      }
+
+      const connected = !!(dc && dc.connected);
+      const inVoice = !!(dc && dc.channelName);
+      if (pill) {
+        pill.className = 'dc-status-pill' + (inVoice ? ' voice' : (connected ? ' connected' : ''));
+        pill.textContent = inVoice ? 'EN VOZ' : (connected ? 'CONECTADO' : 'SOLO ATAJOS');
+      }
+      if (muteBtn) {
+        muteBtn.classList.toggle('active', !!(dc && dc.muted));
+        muteBtn.textContent = (dc && dc.muted) ? '🎙️ Mic Muteado' : '🎙️ Silenciar Mic';
+      }
+      if (deafBtn) {
+        deafBtn.classList.toggle('active', !!(dc && dc.deafened));
+        deafBtn.textContent = (dc && dc.deafened) ? '🔇 Ensordecido' : '🔇 Ensordecer';
+      }
+      if (leaveBtn) leaveBtn.disabled = !inVoice;
+
+      if (noiseBtn) {
+        const nsOn = !!(dc && dc.noiseSuppression);
+        noiseBtn.classList.toggle('on', nsOn);
+        noiseBtn.textContent = 'Supresión de ruido: ' + (nsOn ? 'ON' : 'OFF');
+      }
+      if (!dcIpcDragging && dc) {
+        const outS = document.getElementById('dcOutputVolSlider');
+        const outP = document.getElementById('dcOutputVolPct');
+        const inS = document.getElementById('dcInputVolSlider');
+        const inP = document.getElementById('dcInputVolPct');
+        const ov = (typeof dc.outputVolume === 'number') ? dc.outputVolume : 100;
+        const iv = (typeof dc.inputVolume === 'number') ? dc.inputVolume : 100;
+        if (outS) outS.value = ov;
+        if (outP) outP.textContent = ov + '%';
+        if (inS) inS.value = iv;
+        if (inP) inP.textContent = iv + '%';
+      }
+
+      if (!inVoice) {
+        chTitle.textContent = connected ? 'Conectado · Sin canal de voz' : 'Discord IPC no conectado';
+        if (partCount) partCount.textContent = '0';
+        dcLastParticipantsKey = 'none';
+        if (!dcUserDraggingId) {
+          list.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; padding:14px;">No estás en ningún canal de voz ahora.</div>';
+        }
         return;
       }
 
       chTitle.textContent = '🔊 ' + dc.channelName;
-      const modeLbl = dc.voiceMode === 'PUSH_TO_TALK' ? 'Pulsar para hablar (PTT)' : 'Actividad de voz (VAD)';
-      vmBtn.textContent = '🎙️ ' + modeLbl;
-
       const parts = Array.isArray(dc.participants) ? dc.participants : [];
+      if (partCount) partCount.textContent = String(parts.length);
+      if (dcUserDraggingId) return;
+
       if (!parts.length) {
-        list.innerHTML = '<div style="font-size:12.5px; color:var(--muted); text-align:center; padding:18px;">Canal vacío</div>';
+        dcLastParticipantsKey = 'empty';
+        list.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; padding:14px;">Canal vacío</div>';
         return;
       }
 
-      list.innerHTML = parts.map(p => {
+      const rosterKey = parts.map(p => String(p.id || '') + ':' + String(p.avatar || '')).join('|');
+      if (rosterKey === dcLastParticipantsKey && list.children.length === parts.length) {
+        // In-place update prevents avatar <img> flicker on every poll tick
+        parts.forEach((p, i) => {
+          const row = list.children[i];
+          if (!row) return;
+          const speaking = !!p.speaking;
+          const vol = (typeof p.volume === 'number') ? p.volume : 100;
+          const localMute = !!p.localMute;
+          row.classList.toggle('speaking', speaking);
+          const badgesEl = row.querySelector('.dc-badges');
+          if (badgesEl) {
+            const badges = [];
+            if (speaking) badges.push('<span class="dc-badge live">Hablando</span>');
+            if (p.deafened) badges.push('<span class="dc-badge">Ensord.</span>');
+            else if (p.muted) badges.push('<span class="dc-badge">Mute</span>');
+            badgesEl.innerHTML = badges.join('');
+          }
+          const mBtn = row.querySelector('.dc-user-mute');
+          if (mBtn) {
+            mBtn.classList.toggle('muted', localMute);
+            mBtn.textContent = localMute ? '🔇' : '🔊';
+            mBtn.dataset.muted = localMute ? '1' : '0';
+          }
+          const sl = row.querySelector('.dc-ipc-slider');
+          const pct = row.querySelector('.dc-ipc-pct');
+          if (sl) sl.value = String(vol);
+          if (pct) pct.textContent = vol + '%';
+        });
+        return;
+      }
+
+      dcLastParticipantsKey = rosterKey;
+      list.innerHTML = '';
+      parts.forEach(p => {
+        const uid = String(p.id || '');
         const name = String(p.name || 'Usuario');
         const initial = name.charAt(0).toUpperCase();
+        const avatarUrl = String(p.avatar || '').trim();
         const speaking = !!p.speaking;
+        const vol = (typeof p.volume === 'number') ? p.volume : 100;
+        const localMute = !!p.localMute;
         const badges = [];
         if (speaking) badges.push('<span class="dc-badge live">Hablando</span>');
-        if (p.deafened) badges.push('<span class="dc-badge">Ensordecido</span>');
-        else if (p.muted) badges.push('<span class="dc-badge">Muteado</span>');
-        return `<div class="dc-user-row ${speaking ? 'speaking' : ''}">
-          <div class="dc-user-left">
-            <div class="dc-avatar">${escMd(initial)}</div>
-            <div class="dc-name">${escMd(name)}</div>
-          </div>
-          <div class="dc-badges">${badges.join('')}</div>
-        </div>`;
-      }).join('');
+        if (p.deafened) badges.push('<span class="dc-badge">Ensord.</span>');
+        else if (p.muted) badges.push('<span class="dc-badge">Mute</span>');
+
+        const row = document.createElement('div');
+        row.className = 'dc-user-row' + (speaking ? ' speaking' : '');
+
+        const left = document.createElement('div');
+        left.className = 'dc-user-left';
+
+        const av = document.createElement('div');
+        av.className = 'dc-avatar';
+        if (avatarUrl) {
+          const img = document.createElement('img');
+          img.src = avatarUrl;
+          img.alt = '';
+          img.onerror = function () { av.textContent = initial; };
+          av.appendChild(img);
+        } else {
+          av.textContent = initial;
+        }
+        left.appendChild(av);
+
+        const meta = document.createElement('div');
+        meta.className = 'dc-user-meta';
+        meta.innerHTML = `<div class="dc-name">${escMd(name)}</div><div class="dc-badges">${badges.join('')}</div>`;
+        left.appendChild(meta);
+        row.appendChild(left);
+
+        const ctrl = document.createElement('div');
+        ctrl.className = 'dc-user-ctrl';
+        ctrl.setAttribute('ontouchstart', 'event.stopPropagation()');
+        ctrl.setAttribute('ontouchmove', 'event.stopPropagation()');
+
+        const mBtn = document.createElement('button');
+        mBtn.className = 'dc-user-mute' + (localMute ? ' muted' : '');
+        mBtn.textContent = localMute ? '🔇' : '🔊';
+        mBtn.dataset.muted = localMute ? '1' : '0';
+
+        const sl = document.createElement('input');
+        sl.type = 'range';
+        sl.className = 'dc-ipc-slider';
+        sl.min = '0';
+        sl.max = '200';
+        sl.value = String(vol);
+
+        const pct = document.createElement('span');
+        pct.className = 'dc-ipc-pct';
+        pct.textContent = vol + '%';
+
+        const sDrag = () => { dcUserDraggingId = uid; clearTimeout(dcUserDragTimer); };
+        const eDrag = () => { clearTimeout(dcUserDragTimer); dcUserDragTimer = setTimeout(() => { dcUserDraggingId = null; }, 1100); };
+        sl.addEventListener('pointerdown', sDrag);
+        sl.addEventListener('pointerup', eDrag);
+        sl.addEventListener('pointercancel', eDrag);
+        sl.addEventListener('input', () => {
+          sDrag();
+          const v = Math.max(0, Math.min(200, parseInt(sl.value, 10) || 0));
+          pct.textContent = v + '%';
+          if (uid) sendUserVoice(uid, v, mBtn.dataset.muted === '1');
+        });
+        mBtn.onclick = () => {
+          const nextMute = (mBtn.dataset.muted !== '1');
+          mBtn.dataset.muted = nextMute ? '1' : '0';
+          mBtn.classList.toggle('muted', nextMute);
+          mBtn.textContent = nextMute ? '🔇' : '🔊';
+          const v = Math.max(0, Math.min(200, parseInt(sl.value, 10) || 0));
+          if (uid) sendUserVoice(uid, v, nextMute);
+        };
+
+        ctrl.appendChild(mBtn);
+        ctrl.appendChild(sl);
+        ctrl.appendChild(pct);
+        row.appendChild(ctrl);
+        list.appendChild(row);
+      });
     }
 
     async function refreshDiscordDetails() {
@@ -12698,6 +13202,8 @@
       if (modal) modal.classList.remove('open');
       clearInterval(discordModalPollTimer);
       discordModalPollTimer = null;
+      dcUserDraggingId = null;
+      dcIpcDragging = false;
     }
 
     async function discordVoiceAction(cmd) {
@@ -12707,7 +13213,7 @@
         if (d.message) showToast(d.message);
         else if (d.error) showToast(d.error);
         if (cmd === 'leave') closeDiscordModal();
-        setTimeout(refreshDiscordDetails, 350);
+        setTimeout(refreshDiscordDetails, 320);
       } catch (e) {
         showToast('Error al enviar comando a Discord');
       }
@@ -12730,6 +13236,11 @@
     function closeDemoModal() {
       const modal = document.getElementById('demoModal');
       if (modal) modal.classList.remove('open');
+    }
+
+    function openDemoStadium() {
+      closeDemoModal();
+      if (typeof openStadiumById === 'function') openStadiumById('99000101');
     }
 
     async function triggerDemoEvent(type) {

@@ -9,8 +9,8 @@ Funciona con la **App Android (APK)** o desde Chrome (**PWA**) junto al servidor
 ## ¿Qué trae la app?
 
 1. **Hardware y resumen post-partida:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS; al cerrar un juego muestra una tarjeta resumen de la sesión (FPS promedio/máximo/1% Low y temperaturas pico, excluyendo SWGoH).
-2. **Control de la PC y Botonera:** accesos rápidos personalizables desde la PC (orden, visibilidad, apps/URLs propias y botón **Captura**), hub de **Audio & Mezclador** compacto con scroll fluido, reproductor multimedia, confirmación por pulsación prolongada (*hold-to-confirm*) para **Suspender / Reiniciar / Apagar**, y **Lanzador de Juegos** (Steam, Xbox, Epic y EA) con orden **A–Z / Recientes** (`recent_games.json`, ignorado por Git).
-3. **Discord avanzado:** sincronización de **Silenciar / Ensordecer**, barra de canal de voz activo con participantes hablando en vivo, cambio entre **VAD / Push-to-Talk** y desconexión directa del canal.
+2. **Control de la PC y Botonera:** accesos rápidos personalizables desde la PC (incluye 2 espacios **"Libre"** configurables, catálogo con abrir/cerrar en **Configuración**, apps de Windows y lanzadores, apps/URLs propias y botón **Captura**), hub de **Audio & Mezclador** compacto con scroll fluido, reproductor multimedia, confirmación por pulsación prolongada (*hold-to-confirm*) para **Suspender / Reiniciar / Apagar**, y **Lanzador de Juegos** con botones rápidos para **Steam, Xbox, Epic y EA** más orden **A–Z / Recientes** (`recent_games.json`, ignorado por Git).
+3. **Discord Hub:** tocar **Discord** abre un panel ampliado con botones grandes de **Silenciar Mic**, **Ensordecer** y **Salir de Voz**, control desplegable de **Audio IPC** (salida `0–200%`, mic `0–100%` y supresión de ruido) y lista horizontal de participantes con avatar y barra de volumen individual. El botón principal en pantalla se ilumina en **verde** al estar en una sala y en **rojo** al estar ensordecido en ella.
 4. **Reloj, Clima, Fútbol y Modo Estadio:** hora, pronóstico por hora, resultados, Torneos y **Modo Estadio** OLED en pantalla completa fijado a un partido en vivo.
 5. **Simulador Demo, respaldo y USB:** **Modo Demo** para probar alertas y telemetría sin juegos abiertos, respaldo automático de preferencias del celular en `phone_prefs_backup.json` (ignorado por Git), y túnel ADB fijo (`http://127.0.0.1:8080`) con encendido/apagado automático de pantalla.
 
@@ -46,8 +46,8 @@ Si preferís compilar solo el ejecutable manualmente con `csc.exe`:
 ```
 Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Su ventana en la PC adapta el tema visual (**OLED**, **Amber** o **Crimson**) en vivo y organiza los ajustes en tres pestañas:
 - **Estado y Conexión:** URLs de acceso, estado USB/ADB, selector de tema, inicio con Windows y tiempo de apagado al desconectar USB.
-- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática o manual y equipos de *"Los más grandes"*) y **Botonera y Reglas** (reordenar, ocultar, elegir desde un catálogo de botones predeterminados o crear accesos `.exe`/URLs desde cero, y activar o quitar reglas especiales de Stremio y SWGoH). Todo se guarda en `config.json` (ignorado por Git).
-- **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Fin de Juego`).
+- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática o manual y equipos de *"Los más grandes"*) y **Botonera y Reglas** (reordenar, eliminar o reemplazar **cualquier botón** incluyendo los predeterminados, catálogo y accesos `.exe`/URLs desde cero, y reglas especiales de Stremio y SWGoH). Todo se guarda en `config.json` (ignorado por Git).
+- **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Iniciar/Fin Juego`, `Voz Discord`, `Ensordecer`, `Ver Estadio Demo` y `Reiniciar Demo`).
 
 ### 3. Instalar en el celular
 - **App Android (APK):**

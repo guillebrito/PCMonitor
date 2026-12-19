@@ -61,11 +61,42 @@ namespace PCMonitor
             public List<DemoMatchEvent> Events = new List<DemoMatchEvent>();
         }
 
+        private class DemoDiscordParticipant
+        {
+            public string Id = "";
+            public string Name = "";
+            public string Avatar = "";
+            public bool Muted = false;
+            public bool Deafened = false;
+            public int Volume = 100;
+            public bool LocalMute = false;
+
+            public DemoDiscordParticipant(string id, string name, string avatar, bool muted, bool deafened, int volume, bool localMute)
+            {
+                Id = id;
+                Name = name;
+                Avatar = avatar;
+                Muted = muted;
+                Deafened = deafened;
+                Volume = volume;
+                LocalMute = localMute;
+            }
+        }
+
         private static readonly object StateLock = new object();
         private static bool GameActive = true;
         private static DateTime StartedUtc = DateTime.UtcNow;
         private static int EventCounter = 0;
         private static readonly List<DemoMatch> Matches = new List<DemoMatch>();
+
+        private static bool DiscordOpen = true;
+        private static bool DiscordInVoice = true;
+        private static bool DiscordMuted = false;
+        private static bool DiscordDeafened = false;
+        private static int DiscordInputVol = 92;
+        private static int DiscordOutputVol = 115;
+        private static bool DiscordNoise = true;
+        private static readonly List<DemoDiscordParticipant> DemoParticipants = new List<DemoDiscordParticipant>();
 
         private static readonly string[] BocaScorers = new string[] { "Edinson Cavani", "Miguel Merentiel", "Kevin Zenón", "Exequiel Zeballos" };
         private static readonly string[] RiverScorers = new string[] { "Miguel Borja", "Facundo Colidio", "Claudio Echeverri" };
@@ -87,6 +118,19 @@ namespace PCMonitor
             GameActive = true;
             EventCounter = 0;
             StartedUtc = DateTime.UtcNow;
+
+            DiscordOpen = true;
+            DiscordInVoice = true;
+            DiscordMuted = false;
+            DiscordDeafened = false;
+            DiscordInputVol = 92;
+            DiscordOutputVol = 115;
+            DiscordNoise = true;
+            DemoParticipants.Clear();
+            DemoParticipants.Add(new DemoDiscordParticipant("101", "Lucho", "https://cdn.discordapp.com/embed/avatars/0.png", false, false, 100, false));
+            DemoParticipants.Add(new DemoDiscordParticipant("102", "Sofi", "https://cdn.discordapp.com/embed/avatars/1.png", false, false, 125, false));
+            DemoParticipants.Add(new DemoDiscordParticipant("103", "Martín", "https://cdn.discordapp.com/embed/avatars/2.png", true, false, 80, false));
+            DemoParticipants.Add(new DemoDiscordParticipant("104", "Fede", "https://cdn.discordapp.com/embed/avatars/3.png", false, true, 100, true));
 
             DemoMatch boca = new DemoMatch();
             boca.Id = "99000101";
@@ -376,6 +420,30 @@ namespace PCMonitor
                     GameActive = false;
                     msg = "Sesión de Cyberpunk 2077 finalizada (FPS -> null)";
                 }
+                else if (kind == "game_start")
+                {
+                    GameActive = true;
+                    msg = "Sesión de Cyberpunk 2077 iniciada (FPS activos)";
+                }
+                else if (kind == "discord_voice")
+                {
+                    DiscordInVoice = !DiscordInVoice;
+                    if (DiscordInVoice) DiscordOpen = true;
+                    else { DiscordDeafened = false; }
+                    msg = DiscordInVoice ? "Demo: Unido a sala Squad Noche" : "Demo: Salió del canal de voz";
+                }
+                else if (kind == "discord_deafen")
+                {
+                    if (!DiscordInVoice) { DiscordOpen = true; DiscordInVoice = true; }
+                    DiscordDeafened = !DiscordDeafened;
+                    if (DiscordDeafened) DiscordMuted = true;
+                    msg = DiscordDeafened ? "Demo: Ensordecido en sala (botón rojo)" : "Demo: En sala (botón verde)";
+                }
+                else if (kind == "reset")
+                {
+                    ResetMatchesLocked();
+                    msg = "Demo reiniciada (partidos, juego y Discord)";
+                }
                 else
                 {
                     return "{\"ok\":false,\"error\":\"Evento no soportado: " + Program.Esc(kind) + "\"}";
@@ -383,6 +451,135 @@ namespace PCMonitor
             }
             Program.InvalidateStatsCache();
             return "{\"ok\":true,\"event\":\"" + Program.Esc(kind) + "\",\"message\":\"" + Program.Esc(msg) + "\"}";
+        }
+
+        public static bool ToggleDiscordOpen()
+        {
+            bool openNow;
+            lock (StateLock)
+            {
+                DiscordOpen = !DiscordOpen;
+                openNow = DiscordOpen;
+            }
+            Program.InvalidateStatsCache();
+            return openNow;
+        }
+
+        public static string BuildDiscordJson()
+        {
+            double t = (DateTime.UtcNow - StartedUtc).TotalSeconds;
+            lock (StateLock)
+            {
+                if (DemoParticipants.Count == 0) ResetMatchesLocked();
+                int speakerIdx = DemoParticipants.Count > 0 ? (((int)(t / 2.6)) % DemoParticipants.Count) : 0;
+                StringBuilder sb = new StringBuilder();
+                sb.Append("{");
+                sb.Append("\"connected\":true,");
+                sb.Append("\"muted\":").Append(DiscordMuted ? "true" : "false").Append(",");
+                sb.Append("\"deafened\":").Append(DiscordDeafened ? "true" : "false").Append(",");
+                sb.Append("\"channelId\":\"").Append(DiscordInVoice ? "900001" : "").Append("\",");
+                sb.Append("\"channelName\":\"").Append(DiscordInVoice ? "Squad Noche" : "").Append("\",");
+                sb.Append("\"guildId\":\"").Append(DiscordInVoice ? "800001" : "").Append("\",");
+                sb.Append("\"voiceMode\":\"VOICE_ACTIVITY\",");
+                sb.Append("\"inputVolume\":").Append(DiscordInputVol).Append(",");
+                sb.Append("\"outputVolume\":").Append(DiscordOutputVol).Append(",");
+                sb.Append("\"noiseSuppression\":").Append(DiscordNoise ? "true" : "false").Append(",");
+                sb.Append("\"participants\":[");
+                if (DiscordInVoice)
+                {
+                    for (int i = 0; i < DemoParticipants.Count; i++)
+                    {
+                        DemoDiscordParticipant p = DemoParticipants[i];
+                        if (i > 0) sb.Append(",");
+                        bool speaking = (i == speakerIdx && !p.Muted && !p.Deafened && !p.LocalMute && !DiscordDeafened);
+                        sb.Append("{\"id\":\"").Append(Program.Esc(p.Id))
+                          .Append("\",\"name\":\"").Append(Program.Esc(p.Name))
+                          .Append("\",\"avatar\":\"").Append(Program.Esc(p.Avatar))
+                          .Append("\",\"speaking\":").Append(speaking ? "true" : "false")
+                          .Append(",\"muted\":").Append(p.Muted ? "true" : "false")
+                          .Append(",\"deafened\":").Append(p.Deafened ? "true" : "false")
+                          .Append(",\"volume\":").Append(p.Volume)
+                          .Append(",\"localMute\":").Append(p.LocalMute ? "true" : "false")
+                          .Append("}");
+                    }
+                }
+                sb.Append("]}");
+                return sb.ToString();
+            }
+        }
+
+        public static string HandleDiscordAction(string cmd, string levelStr, string uid, string volStr, string muteStr)
+        {
+            string c = (cmd ?? "").Trim().ToLowerInvariant();
+            lock (StateLock)
+            {
+                if (DemoParticipants.Count == 0) ResetMatchesLocked();
+                if (c == "mute")
+                {
+                    DiscordMuted = !DiscordMuted;
+                    if (!DiscordMuted) DiscordDeafened = false;
+                    return "{\"ok\":true,\"discordMuted\":" + (DiscordMuted ? "true" : "false") + ",\"message\":\"" + (DiscordMuted ? "Demo: Mic silenciado" : "Demo: Mic activo") + "\"}";
+                }
+                if (c == "deafen")
+                {
+                    DiscordDeafened = !DiscordDeafened;
+                    if (DiscordDeafened) DiscordMuted = true;
+                    return "{\"ok\":true,\"discordDeafened\":" + (DiscordDeafened ? "true" : "false") + ",\"message\":\"" + (DiscordDeafened ? "Demo: Ensordecido" : "Demo: Audio activo") + "\"}";
+                }
+                if (c == "leave")
+                {
+                    if (DiscordInVoice)
+                    {
+                        DiscordInVoice = false;
+                        DiscordDeafened = false;
+                        return "{\"ok\":true,\"message\":\"Demo: Desconectado de voz\"}";
+                    }
+                    DiscordInVoice = true;
+                    DiscordOpen = true;
+                    return "{\"ok\":true,\"message\":\"Demo: Reconectado a Squad Noche\"}";
+                }
+                if (c == "inputvol")
+                {
+                    int lvl;
+                    if (!int.TryParse(levelStr, out lvl)) return "{\"ok\":false,\"error\":\"Nivel inválido\"}";
+                    if (lvl < 0) lvl = 0; if (lvl > 100) lvl = 100;
+                    DiscordInputVol = lvl;
+                    return "{\"ok\":true,\"inputVolume\":" + lvl + "}";
+                }
+                if (c == "outputvol")
+                {
+                    int lvl;
+                    if (!int.TryParse(levelStr, out lvl)) return "{\"ok\":false,\"error\":\"Nivel inválido\"}";
+                    if (lvl < 0) lvl = 0; if (lvl > 200) lvl = 200;
+                    DiscordOutputVol = lvl;
+                    return "{\"ok\":true,\"outputVolume\":" + lvl + "}";
+                }
+                if (c == "noise")
+                {
+                    DiscordNoise = !DiscordNoise;
+                    return "{\"ok\":true,\"noiseSuppression\":" + (DiscordNoise ? "true" : "false") + ",\"message\":\"" + (DiscordNoise ? "Demo: Supresión activada" : "Demo: Supresión desactivada") + "\"}";
+                }
+                if (c == "uservoice")
+                {
+                    string targetId = (uid ?? "").Trim();
+                    int uvol = 100;
+                    if (!string.IsNullOrEmpty(volStr)) int.TryParse(volStr, out uvol);
+                    if (uvol < 0) uvol = 0; if (uvol > 200) uvol = 200;
+                    string ms = (muteStr ?? "").Trim().ToLowerInvariant();
+                    bool umute = (ms == "1" || ms == "true");
+                    for (int i = 0; i < DemoParticipants.Count; i++)
+                    {
+                        if (string.Equals(DemoParticipants[i].Id, targetId, StringComparison.Ordinal))
+                        {
+                            DemoParticipants[i].Volume = uvol;
+                            DemoParticipants[i].LocalMute = umute;
+                            return "{\"ok\":true,\"uid\":\"" + Program.Esc(targetId) + "\",\"volume\":" + uvol + ",\"localMute\":" + (umute ? "true" : "false") + "}";
+                        }
+                    }
+                    return "{\"ok\":false,\"error\":\"Participante no encontrado\"}";
+                }
+                return "{\"ok\":false,\"error\":\"Comando demo desconocido\"}";
+            }
         }
 
         private static string Fmt(double v, int decimals)
@@ -483,28 +680,19 @@ namespace PCMonitor
             sb.Append("\"micMuted\":false");
             sb.Append("},");
 
+            bool discordOpenNow;
+            lock (StateLock) { discordOpenNow = DiscordOpen; }
+
             sb.Append("\"apps\":{");
             sb.Append("\"steam\":true,");
-            sb.Append("\"discord\":true,");
+            sb.Append("\"discord\":").Append(discordOpenNow ? "true" : "false").Append(",");
             sb.Append("\"swgoh\":false,");
             sb.Append("\"stremio\":false,");
             sb.Append("\"ytmusic\":true,");
             sb.Append("\"taskmgr\":false");
             sb.Append("},");
 
-            sb.Append("\"discord\":{");
-            sb.Append("\"connected\":true,");
-            sb.Append("\"muted\":false,");
-            sb.Append("\"deafened\":false,");
-            sb.Append("\"channelId\":\"900001\",");
-            sb.Append("\"channelName\":\"Squad Noche\",");
-            sb.Append("\"guildId\":\"800001\",");
-            sb.Append("\"voiceMode\":\"VOICE_ACTIVITY\",");
-            sb.Append("\"participants\":[");
-            sb.Append("{\"id\":\"101\",\"name\":\"Lucho\",\"speaking\":").Append(speakerIdx == 0 ? "true" : "false").Append(",\"muted\":false,\"deafened\":false},");
-            sb.Append("{\"id\":\"102\",\"name\":\"Sofi\",\"speaking\":").Append(speakerIdx == 1 ? "true" : "false").Append(",\"muted\":false,\"deafened\":false},");
-            sb.Append("{\"id\":\"103\",\"name\":\"Martín\",\"speaking\":").Append(speakerIdx == 2 ? "true" : "false").Append(",\"muted\":true,\"deafened\":false}");
-            sb.Append("]},");
+            sb.Append("\"discord\":").Append(BuildDiscordJson()).Append(",");
 
             sb.Append("\"prefs\":").Append(string.IsNullOrEmpty(prefsJson) ? "{}" : prefsJson).Append(",");
 

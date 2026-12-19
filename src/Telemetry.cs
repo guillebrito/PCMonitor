@@ -63,6 +63,10 @@ namespace PCMonitor
         private static bool AppStremio = false;
         private static bool AppYtMusic = false;
         private static bool AppTaskMgr = false;
+        private static bool AppSettings = false;
+        private static bool AppXbox = false;
+        private static bool AppEpic = false;
+        private static bool AppEa = false;
 
         private static long ProcessSnapshotCount = 0;
 
@@ -503,6 +507,10 @@ namespace PCMonitor
             HashSet<uint> steamPids = new HashSet<uint>();
             HashSet<uint> discordPids = new HashSet<uint>();
             HashSet<uint> chromePids = new HashSet<uint>();
+            HashSet<uint> xboxPids = new HashSet<uint>();
+            HashSet<uint> epicPids = new HashSet<uint>();
+            HashSet<uint> eaPids = new HashSet<uint>();
+            HashSet<uint> settingsPids = new HashSet<uint>();
             bool swgohOpen = false;
             bool stremioOpen = false;
             bool taskOpen = false;
@@ -530,6 +538,23 @@ namespace PCMonitor
                         {
                             chromePids.Add((uint)p.Id);
                         }
+                        else if (string.Equals(name, "XboxPcApp", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(name, "XboxPcAppFT", StringComparison.OrdinalIgnoreCase))
+                        {
+                            xboxPids.Add((uint)p.Id);
+                        }
+                        else if (string.Equals(name, "EpicGamesLauncher", StringComparison.OrdinalIgnoreCase))
+                        {
+                            epicPids.Add((uint)p.Id);
+                        }
+                        else if (string.Equals(name, "EADesktop", StringComparison.OrdinalIgnoreCase))
+                        {
+                            eaPids.Add((uint)p.Id);
+                        }
+                        else if (string.Equals(name, "SystemSettings", StringComparison.OrdinalIgnoreCase))
+                        {
+                            settingsPids.Add((uint)p.Id);
+                        }
                         else if (string.Equals(name, "SWGoH", StringComparison.OrdinalIgnoreCase))
                         {
                             swgohOpen = true;
@@ -556,56 +581,92 @@ namespace PCMonitor
             bool steamOpen = false;
             bool discordOpen = false;
             bool ytOpen = false;
+            bool settingsOpen = false;
+            bool xboxOpen = false;
+            bool epicOpen = false;
+            bool eaOpen = false;
 
-            if (steamPids.Count > 0 || discordPids.Count > 0 || chromePids.Count > 0)
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
-                {
-                    if (!IsWindowVisible(hWnd)) return true;
-                    uint pid;
-                    GetWindowThreadProcessId(hWnd, out pid);
+                if (!IsWindowVisible(hWnd)) return true;
+                uint pid;
+                GetWindowThreadProcessId(hWnd, out pid);
 
-                    if (!steamOpen && steamPids.Contains(pid) && !IsIconic(hWnd))
+                if (!steamOpen && steamPids.Contains(pid) && !IsIconic(hWnd))
+                {
+                    if (GetWindowTextLength(hWnd) > 0)
                     {
-                        if (GetWindowTextLength(hWnd) > 0)
+                        RECT r;
+                        if (GetWindowRect(hWnd, out r) && (r.Right - r.Left) >= 200 && (r.Bottom - r.Top) >= 200)
                         {
-                            RECT r;
-                            if (GetWindowRect(hWnd, out r) && (r.Right - r.Left) >= 200 && (r.Bottom - r.Top) >= 200)
-                            {
-                                steamOpen = true;
-                            }
+                            steamOpen = true;
                         }
                     }
-                    else if (!discordOpen && discordPids.Contains(pid) && !IsIconic(hWnd))
+                }
+                else if (!discordOpen && discordPids.Contains(pid) && !IsIconic(hWnd))
+                {
+                    if (GetWindowTextLength(hWnd) > 0)
                     {
-                        if (GetWindowTextLength(hWnd) > 0)
+                        discordOpen = true;
+                    }
+                }
+                else if (!ytOpen && chromePids.Contains(pid))
+                {
+                    int len = GetWindowTextLength(hWnd);
+                    if (len > 0)
+                    {
+                        StringBuilder sb = new StringBuilder(len + 1);
+                        GetWindowText(hWnd, sb, sb.Capacity);
+                        if (sb.ToString().IndexOf("YouTube Music", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            discordOpen = true;
+                            ytOpen = true;
                         }
                     }
-                    else if (!ytOpen && chromePids.Contains(pid))
+                }
+                else if (!xboxOpen && xboxPids.Contains(pid))
+                {
+                    if (GetWindowTextLength(hWnd) > 0) xboxOpen = true;
+                }
+                else if (!epicOpen && epicPids.Contains(pid))
+                {
+                    if (GetWindowTextLength(hWnd) > 0) epicOpen = true;
+                }
+                else if (!eaOpen && eaPids.Contains(pid))
+                {
+                    if (GetWindowTextLength(hWnd) > 0) eaOpen = true;
+                }
+                else if (!settingsOpen && settingsPids.Contains(pid))
+                {
+                    if (GetWindowTextLength(hWnd) > 0) settingsOpen = true;
+                }
+                else if (!settingsOpen || !xboxOpen)
+                {
+                    StringBuilder cb = new StringBuilder(64);
+                    if (GetClassName(hWnd, cb, cb.Capacity) > 0 &&
+                        string.Equals(cb.ToString(), "ApplicationFrameWindow", StringComparison.OrdinalIgnoreCase))
                     {
                         int len = GetWindowTextLength(hWnd);
                         if (len > 0)
                         {
                             StringBuilder sb = new StringBuilder(len + 1);
                             GetWindowText(hWnd, sb, sb.Capacity);
-                            if (sb.ToString().IndexOf("YouTube Music", StringComparison.OrdinalIgnoreCase) >= 0)
+                            string title = sb.ToString();
+                            if (!settingsOpen &&
+                                (title.IndexOf("Configuración", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 title.IndexOf("Settings", StringComparison.OrdinalIgnoreCase) >= 0))
                             {
-                                ytOpen = true;
+                                settingsOpen = true;
+                            }
+                            else if (!xboxOpen && title.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                xboxOpen = true;
                             }
                         }
                     }
+                }
 
-                    if ((steamOpen || steamPids.Count == 0) &&
-                        (discordOpen || discordPids.Count == 0) &&
-                        (ytOpen || chromePids.Count == 0))
-                    {
-                        return false;
-                    }
-                    return true;
-                }, IntPtr.Zero);
-            }
+                return true;
+            }, IntPtr.Zero);
 
             lock (StatsLock)
             {
@@ -615,6 +676,10 @@ namespace PCMonitor
                 AppStremio = stremioOpen;
                 AppYtMusic = ytOpen;
                 AppTaskMgr = taskOpen;
+                AppSettings = settingsOpen;
+                AppXbox = xboxOpen;
+                AppEpic = epicOpen;
+                AppEa = eaOpen;
             }
 
             bool stremioClosed = false;
@@ -1015,6 +1080,7 @@ namespace PCMonitor
             string cpuName, gpuName;
             bool nvOk, mMuted, micM;
             bool aSteam, aDiscord, aSwgoh, aStremio, aYtMusic, aTaskMgr;
+            bool aSettings, aXbox, aEpic, aEa;
             int mVol;
 
             LastActiveApp = activeApp ?? "";
@@ -1054,6 +1120,10 @@ namespace PCMonitor
                 aStremio = AppStremio;
                 aYtMusic = AppYtMusic;
                 aTaskMgr = AppTaskMgr;
+                aSettings = AppSettings;
+                aXbox = AppXbox;
+                aEpic = AppEpic;
+                aEa = AppEa;
             }
 
             double cpuTemp = GetAb(ab, "cpu temperature", "cpu package temperature");
@@ -1180,7 +1250,11 @@ namespace PCMonitor
             sb.Append("\"swgoh\":").Append(aSwgoh ? "true" : "false").Append(",");
             sb.Append("\"stremio\":").Append(aStremio ? "true" : "false").Append(",");
             sb.Append("\"ytmusic\":").Append(aYtMusic ? "true" : "false").Append(",");
-            sb.Append("\"taskmgr\":").Append(aTaskMgr ? "true" : "false");
+            sb.Append("\"taskmgr\":").Append(aTaskMgr ? "true" : "false").Append(",");
+            sb.Append("\"settings\":").Append(aSettings ? "true" : "false").Append(",");
+            sb.Append("\"xbox\":").Append(aXbox ? "true" : "false").Append(",");
+            sb.Append("\"epic\":").Append(aEpic ? "true" : "false").Append(",");
+            sb.Append("\"ea\":").Append(aEa ? "true" : "false");
             sb.Append("},");
 
             sb.Append("\"discord\":").Append(DiscordRpcManager.BuildJson()).Append(",");

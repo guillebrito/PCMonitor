@@ -36,6 +36,7 @@ namespace PCMonitor
         public static bool StremioMonitor2Fullscreen = true;
         // Regla especial pedida: ocultar ventana de EA Desktop al cerrar SWGoH
         public static bool SwgohHideEaApp = true;
+        public static bool DiscordDeckMigrated = false;
 
         public class CustomButtonConfig
         {
@@ -88,8 +89,8 @@ namespace PCMonitor
             list.Add(new CustomButtonConfig("stremio", "Stremio", "builtin", "", true, "stremio", "secondary"));
             list.Add(new CustomButtonConfig("ytmusic", "YT Music", "builtin", "", true, "ytmusic", "auto"));
             list.Add(new CustomButtonConfig("discord", "Discord", "builtin", "", true, "discord", "auto"));
-            list.Add(new CustomButtonConfig("discordmute", "Silenciar", "builtin", "", true, "discordmute", "auto"));
-            list.Add(new CustomButtonConfig("discorddeafen", "Ensordecer", "builtin", "", true, "discorddeafen", "auto"));
+            list.Add(new CustomButtonConfig("free_1", "Libre", "free", "", true, "free", "auto"));
+            list.Add(new CustomButtonConfig("free_2", "Libre", "free", "", true, "free", "auto"));
             list.Add(new CustomButtonConfig("mutemic", "Mute Mic", "builtin", "", true, "mutemic", "auto"));
             list.Add(new CustomButtonConfig("taskmgr", "Tareas", "builtin", "", true, "taskmgr", "auto"));
             list.Add(new CustomButtonConfig("audiohub", "Audio", "builtin", "", true, "audiohub", "auto"));
@@ -140,7 +141,7 @@ namespace PCMonitor
         {
             if (string.IsNullOrEmpty(kind)) return "builtin";
             string k = kind.Trim().ToLowerInvariant();
-            if (k == "app" || k == "url" || k == "builtin") return k;
+            if (k == "app" || k == "url" || k == "builtin" || k == "free") return k;
             return "builtin";
         }
 
@@ -267,6 +268,7 @@ namespace PCMonitor
                 StremioAutoAudio = ExtractJsonBool(json, "stremioAutoAudio", StremioAutoAudio);
                 StremioMonitor2Fullscreen = ExtractJsonBool(json, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
                 SwgohHideEaApp = ExtractJsonBool(json, "swgohHideEaApp", SwgohHideEaApp);
+                DiscordDeckMigrated = ExtractJsonBool(json, "discordDeckMigrated", false);
 
                 List<CustomButtonConfig> parsedButtons = ExtractCustomButtons(json);
                 if (parsedButtons != null && parsedButtons.Count > 0)
@@ -276,6 +278,40 @@ namespace PCMonitor
                 else
                 {
                     ResetDefaultButtons();
+                }
+
+                if (!DiscordDeckMigrated)
+                {
+                    lock (ButtonsLock)
+                    {
+                        for (int i = 0; i < CustomButtons.Count; i++)
+                        {
+                            CustomButtonConfig b = CustomButtons[i];
+                            if (b == null) continue;
+                            if (string.Equals(b.Id, "discordmute", StringComparison.OrdinalIgnoreCase))
+                            {
+                                b.Id = "free_1";
+                                b.Label = "Libre";
+                                b.Kind = "free";
+                                b.Target = "";
+                                b.Icon = "free";
+                                b.Monitor = "auto";
+                                b.Enabled = true;
+                            }
+                            else if (string.Equals(b.Id, "discorddeafen", StringComparison.OrdinalIgnoreCase))
+                            {
+                                b.Id = "free_2";
+                                b.Label = "Libre";
+                                b.Kind = "free";
+                                b.Target = "";
+                                b.Icon = "free";
+                                b.Monitor = "auto";
+                                b.Enabled = true;
+                            }
+                        }
+                    }
+                    DiscordDeckMigrated = true;
+                    Save(baseDir);
                 }
             }
             catch (Exception ex)
@@ -310,6 +346,7 @@ namespace PCMonitor
                 sb.AppendLine("  \"disconnectSleepSeconds\": " + DisconnectSleepSeconds + ",");
                 sb.AppendLine("  \"steamApiKey\": \"" + Program.Esc(SteamApiKey) + "\",");
                 sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
+                sb.AppendLine("  \"discordDeckMigrated\": " + (DiscordDeckMigrated ? "true" : "false") + ",");
                 sb.AppendLine("  \"specialRules\": {");
                 sb.AppendLine("    \"stremioAutoAudio\": " + (StremioAutoAudio ? "true" : "false") + ",");
                 sb.AppendLine("    \"stremioMonitor2Fullscreen\": " + (StremioMonitor2Fullscreen ? "true" : "false") + ",");

@@ -116,6 +116,9 @@ namespace PCMonitor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
         [DllImport("user32.dll")]
         private static extern int GetWindowTextLength(IntPtr hWnd);
 
@@ -680,6 +683,42 @@ namespace PCMonitor
             keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
 
+        private static List<IntPtr> FindVisibleWindowsByClass(string className, string titleContains)
+        {
+            List<IntPtr> found = new List<IntPtr>();
+            if (string.IsNullOrEmpty(className)) return found;
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            {
+                if (!IsWindowVisible(hWnd)) return true;
+                StringBuilder cb = new StringBuilder(128);
+                if (GetClassName(hWnd, cb, cb.Capacity) <= 0) return true;
+                if (!string.Equals(cb.ToString(), className, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!string.IsNullOrEmpty(titleContains))
+                {
+                    int len = GetWindowTextLength(hWnd);
+                    if (len <= 0) return true;
+                    StringBuilder tb = new StringBuilder(len + 1);
+                    GetWindowText(hWnd, tb, tb.Capacity);
+                    if (tb.ToString().IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) < 0) return true;
+                }
+                found.Add(hWnd);
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static void CloseWindowHandles(List<IntPtr> wins)
+        {
+            if (wins == null || wins.Count == 0) return;
+            HashSet<IntPtr> seen = new HashSet<IntPtr>();
+            for (int i = 0; i < wins.Count; i++)
+            {
+                IntPtr h = wins[i];
+                if (h == IntPtr.Zero || !seen.Add(h)) continue;
+                try { PostMessage(h, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); } catch { }
+            }
+        }
+
         private static string HandleAction(string actionId)
         {
             string id = (actionId ?? "").Trim().ToLowerInvariant();
@@ -701,6 +740,12 @@ namespace PCMonitor
                 }
                 if (id == "discord")
                 {
+                    if (DemoSimulator.Enabled)
+                    {
+                        bool openNow = DemoSimulator.ToggleDiscordOpen();
+                        InvalidateStatsCache();
+                        return "{\"ok\":true,\"message\":\"" + (openNow ? "Demo: Abriendo Discord" : "Demo: Discord minimizado") + "\"}";
+                    }
                     List<IntPtr> wins = FindVisibleWindowsForProcess("Discord", null, true);
                     if (wins.Count > 0)
                     {
@@ -949,33 +994,168 @@ namespace PCMonitor
                 }
                 if (id == "explorer")
                 {
+                    List<IntPtr> expWins = FindVisibleWindowsByClass("CabinetWClass", null);
+                    if (expWins.Count > 0)
+                    {
+                        CloseWindowHandles(expWins);
+                        return "{\"ok\":true,\"message\":\"Cerrando Explorador\"}";
+                    }
                     Process.Start("explorer.exe");
-                    return "{\"ok\":true,\"message\":\"Explorador abierto\"}";
+                    return "{\"ok\":true,\"message\":\"Abriendo Explorador\"}";
                 }
                 if (id == "downloads")
                 {
+                    List<IntPtr> dlWins = new List<IntPtr>();
+                    dlWins.AddRange(FindVisibleWindowsByClass("CabinetWClass", "Descargas"));
+                    dlWins.AddRange(FindVisibleWindowsByClass("CabinetWClass", "Downloads"));
+                    if (dlWins.Count > 0)
+                    {
+                        CloseWindowHandles(dlWins);
+                        return "{\"ok\":true,\"message\":\"Cerrando Descargas\"}";
+                    }
                     string dlDir = Directory.Exists(@"E:\Descargas")
                         ? @"E:\Descargas"
                         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                     Process.Start("explorer.exe", dlDir);
-                    return "{\"ok\":true,\"message\":\"Carpeta Descargas\"}";
+                    return "{\"ok\":true,\"message\":\"Abriendo Descargas\"}";
                 }
                 if (id == "calc")
                 {
+                    List<IntPtr> calcWins = new List<IntPtr>();
+                    calcWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Calculadora"));
+                    calcWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Calculator"));
+                    calcWins.AddRange(FindVisibleWindowsForProcess("CalculatorApp", null, false));
+                    calcWins.AddRange(FindVisibleWindowsForProcess("Calculator", null, false));
+                    if (calcWins.Count > 0)
+                    {
+                        CloseWindowHandles(calcWins);
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            Thread.Sleep(300);
+                            try
+                            {
+                                List<IntPtr> rem = FindVisibleWindowsByClass("ApplicationFrameWindow", "Calculadora");
+                                rem.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Calculator"));
+                                if (rem.Count > 0) CloseProcessCleanly("CalculatorApp", "Calculator");
+                            }
+                            catch { }
+                        });
+                        return "{\"ok\":true,\"message\":\"Cerrando Calculadora\"}";
+                    }
                     Process.Start("calc.exe");
-                    return "{\"ok\":true,\"message\":\"Calculadora\"}";
+                    return "{\"ok\":true,\"message\":\"Abriendo Calculadora\"}";
                 }
                 if (id == "notepad")
                 {
+                    List<IntPtr> npWins = new List<IntPtr>();
+                    npWins.AddRange(FindVisibleWindowsForProcess("Notepad", null, false));
+                    npWins.AddRange(FindVisibleWindowsForProcess("notepad", null, false));
+                    if (npWins.Count > 0)
+                    {
+                        CloseWindowHandles(npWins);
+                        return "{\"ok\":true,\"message\":\"Cerrando Bloc de notas\"}";
+                    }
                     Process.Start("notepad.exe");
-                    return "{\"ok\":true,\"message\":\"Bloc de notas\"}";
+                    return "{\"ok\":true,\"message\":\"Abriendo Bloc de notas\"}";
                 }
                 if (id == "settings")
                 {
+                    List<IntPtr> setWins = new List<IntPtr>();
+                    setWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Configuración"));
+                    setWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Settings"));
+                    setWins.AddRange(FindVisibleWindowsForProcess("SystemSettings", null, false));
+                    if (setWins.Count > 0)
+                    {
+                        CloseWindowHandles(setWins);
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            Thread.Sleep(350);
+                            try
+                            {
+                                List<IntPtr> rem = FindVisibleWindowsByClass("ApplicationFrameWindow", "Configuración");
+                                rem.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Settings"));
+                                rem.AddRange(FindVisibleWindowsForProcess("SystemSettings", null, false));
+                                if (rem.Count > 0) CloseProcessCleanly("SystemSettings");
+                            }
+                            catch { }
+                        });
+                        lock (StatsLock) { AppSettings = false; }
+                        return "{\"ok\":true,\"message\":\"Cerrando Configuración\"}";
+                    }
                     ProcessStartInfo setPsi = new ProcessStartInfo("ms-settings:");
                     setPsi.UseShellExecute = true;
                     Process.Start(setPsi);
-                    return "{\"ok\":true,\"message\":\"Ajustes de Windows\"}";
+                    return "{\"ok\":true,\"message\":\"Abriendo Configuración\"}";
+                }
+                if (id == "xbox")
+                {
+                    List<IntPtr> xboxWins = new List<IntPtr>();
+                    xboxWins.AddRange(FindVisibleWindowsForProcess("XboxPcApp", null, false));
+                    xboxWins.AddRange(FindVisibleWindowsForProcess("XboxPcAppFT", null, false));
+                    xboxWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Xbox"));
+                    if (xboxWins.Count > 0)
+                    {
+                        CloseWindowHandles(xboxWins);
+                        lock (StatsLock) { AppXbox = false; }
+                        return "{\"ok\":true,\"message\":\"Cerrando Xbox\"}";
+                    }
+                    Process.Start("explorer.exe", "shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App");
+                    return "{\"ok\":true,\"message\":\"Abriendo Xbox\"}";
+                }
+                if (id == "epic")
+                {
+                    List<IntPtr> epicWins = FindVisibleWindowsForProcess("EpicGamesLauncher", null, false);
+                    if (epicWins.Count > 0)
+                    {
+                        CloseWindowHandles(epicWins);
+                        lock (StatsLock) { AppEpic = false; }
+                        return "{\"ok\":true,\"message\":\"Cerrando Epic Games\"}";
+                    }
+                    string epicLocal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Epic Games\Launcher\EpicGamesLauncher.exe");
+                    string epicPf = @"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe";
+                    string epicExe = File.Exists(epicLocal) ? epicLocal : (File.Exists(epicPf) ? epicPf : "");
+                    if (!string.IsNullOrEmpty(epicExe))
+                    {
+                        ProcessStartInfo epicPsi = new ProcessStartInfo(epicExe);
+                        epicPsi.WorkingDirectory = Path.GetDirectoryName(epicExe);
+                        epicPsi.UseShellExecute = true;
+                        Process.Start(epicPsi);
+                    }
+                    else
+                    {
+                        ProcessStartInfo epicUri = new ProcessStartInfo("com.epicgames.launcher://");
+                        epicUri.UseShellExecute = true;
+                        Process.Start(epicUri);
+                    }
+                    return "{\"ok\":true,\"message\":\"Abriendo Epic Games\"}";
+                }
+                if (id == "ea")
+                {
+                    List<IntPtr> eaWins = FindVisibleWindowsForProcess("EADesktop", null, false);
+                    if (eaWins.Count > 0)
+                    {
+                        CloseWindowHandles(eaWins);
+                        lock (StatsLock) { AppEa = false; }
+                        return "{\"ok\":true,\"message\":\"Cerrando EA App\"}";
+                    }
+                    try
+                    {
+                        ProcessStartInfo eaUri = new ProcessStartInfo("origin2://library/open");
+                        eaUri.UseShellExecute = true;
+                        Process.Start(eaUri);
+                    }
+                    catch
+                    {
+                        string eaLauncher = @"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EALauncher.exe";
+                        string eaDesktop = @"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe";
+                        string eaExe = File.Exists(eaLauncher) ? eaLauncher : (File.Exists(eaDesktop) ? eaDesktop : "");
+                        if (string.IsNullOrEmpty(eaExe)) return "{\"ok\":false,\"message\":\"No se encontró EA App\"}";
+                        ProcessStartInfo eaPsi = new ProcessStartInfo(eaExe);
+                        eaPsi.WorkingDirectory = Path.GetDirectoryName(eaExe);
+                        eaPsi.UseShellExecute = true;
+                        Process.Start(eaPsi);
+                    }
+                    return "{\"ok\":true,\"message\":\"Abriendo EA App\"}";
                 }
                 if (id == "demo")
                 {
@@ -1027,9 +1207,23 @@ namespace PCMonitor
                     string label = string.IsNullOrEmpty(customBtn.Label) ? customBtn.Id : customBtn.Label;
                     if (kind == "url")
                     {
+                        if (target.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            List<IntPtr> spWins = FindVisibleWindowsForProcess("Spotify", null, false);
+                            if (spWins.Count > 0)
+                            {
+                                CloseWindowHandles(spWins);
+                                return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                            }
+                            ProcessStartInfo spPsi = new ProcessStartInfo(target);
+                            spPsi.UseShellExecute = true;
+                            Process.Start(spPsi);
+                            return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                        }
                         if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                             target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                            target.Contains("://"))
+                            target.Contains("://") ||
+                            Regex.IsMatch(target, "^[a-zA-Z][a-zA-Z0-9+.-]*:$"))
                         {
                             ProcessStartInfo urlPsi = new ProcessStartInfo(target);
                             urlPsi.UseShellExecute = true;
@@ -1384,7 +1578,7 @@ namespace PCMonitor
                         }
                         else if (path == "/api/discord/details")
                         {
-                            string json = DiscordRpcManager.BuildJson();
+                            string json = DemoSimulator.Enabled ? DemoSimulator.BuildDiscordJson() : DiscordRpcManager.BuildJson();
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
                         }
                         else if (path == "/api/demo/status")
@@ -1535,6 +1729,19 @@ namespace PCMonitor
                             {
                                 string cmd = GetQueryParam(query, "cmd").Trim().ToLowerInvariant();
                                 string resp;
+                                if (DemoSimulator.Enabled)
+                                {
+                                    resp = DemoSimulator.HandleDiscordAction(
+                                        cmd,
+                                        GetQueryParam(query, "level"),
+                                        GetQueryParam(query, "uid"),
+                                        GetQueryParam(query, "volume"),
+                                        GetQueryParam(query, "mute"));
+                                    InvalidateStatsCache();
+                                    SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                    if (!keepAlive) break;
+                                    continue;
+                                }
                                 if (cmd == "leave")
                                 {
                                     bool ok = DiscordRpcManager.LeaveVoiceChannel();
@@ -1576,6 +1783,57 @@ namespace PCMonitor
                                     {
                                         SendCtrlShiftKey(VK_D);
                                         resp = "{\"ok\":true,\"message\":\"Discord: Ensordecer (Ctrl+Shift+D)\"}";
+                                    }
+                                }
+                                else if (cmd == "inputvol")
+                                {
+                                    int lvl;
+                                    if (!int.TryParse(GetQueryParam(query, "level"), out lvl))
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"Nivel inválido\"}";
+                                    }
+                                    else
+                                    {
+                                        int applied = DiscordRpcManager.SetInputVolume(lvl);
+                                        resp = "{\"ok\":true,\"inputVolume\":" + applied + "}";
+                                    }
+                                }
+                                else if (cmd == "outputvol")
+                                {
+                                    int lvl;
+                                    if (!int.TryParse(GetQueryParam(query, "level"), out lvl))
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"Nivel inválido\"}";
+                                    }
+                                    else
+                                    {
+                                        int applied = DiscordRpcManager.SetOutputVolume(lvl);
+                                        resp = "{\"ok\":true,\"outputVolume\":" + applied + "}";
+                                    }
+                                }
+                                else if (cmd == "noise")
+                                {
+                                    bool enabled = DiscordRpcManager.ToggleNoiseSuppression();
+                                    resp = "{\"ok\":true,\"noiseSuppression\":" + (enabled ? "true" : "false") + ",\"message\":\"" + (enabled ? "Supresión de ruido activada" : "Supresión de ruido desactivada") + "\"}";
+                                }
+                                else if (cmd == "uservoice")
+                                {
+                                    string uid = GetQueryParam(query, "uid").Trim();
+                                    if (string.IsNullOrEmpty(uid))
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"UID requerido\"}";
+                                    }
+                                    else
+                                    {
+                                        int uvol = 100;
+                                        string volStr = GetQueryParam(query, "volume");
+                                        if (!string.IsNullOrEmpty(volStr)) int.TryParse(volStr, out uvol);
+                                        if (uvol < 0) uvol = 0;
+                                        if (uvol > 200) uvol = 200;
+                                        string muteStr = GetQueryParam(query, "mute").Trim().ToLowerInvariant();
+                                        bool umute = (muteStr == "1" || muteStr == "true");
+                                        bool ok = DiscordRpcManager.SetUserVoice(uid, uvol, umute);
+                                        resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"uid\":\"" + Esc(uid) + "\",\"volume\":" + uvol + ",\"localMute\":" + (umute ? "true" : "false") + "}";
                                     }
                                 }
                                 else
