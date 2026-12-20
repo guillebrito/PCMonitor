@@ -102,10 +102,7 @@ namespace PCMonitor
             {
                 Directory.CreateDirectory(dir);
             }
-            string tmpPath = path + ".tmp";
-            File.WriteAllText(tmpPath, sb.ToString(), new UTF8Encoding(false));
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmpPath, path);
+            Program.WriteFileAtomically(path, sb.ToString());
         }
 
         private static long ExtractLong(string json, string key, long defaultValue)

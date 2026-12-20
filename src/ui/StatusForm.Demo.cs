@@ -26,7 +26,7 @@ namespace PCMonitor
             );
 
             DemoModeCheck = MakeCheck(demoCard, "Activar Modo Demo / Simulador", 14, 74, 320);
-            DemoModeCheck.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            DemoModeCheck.Font = DemoCheckFont;
             DemoModeCheck.Checked = DemoSimulator.Enabled;
             DemoModeCheck.CheckedChanged += delegate
             {

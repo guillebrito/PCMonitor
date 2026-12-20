@@ -194,7 +194,7 @@ namespace PCMonitor
             b.BackColor = active ? Palette.Accent : Palette.Card;
             b.ForeColor = active ? Palette.AccentText : Palette.Muted;
             b.FlatAppearance.MouseOverBackColor = active ? Palette.Accent2 : Palette.BtnHover;
-            b.Font = new Font("Segoe UI", 8.8f, active ? FontStyle.Bold : FontStyle.Regular);
+            b.Font = active ? SubNavBoldFont : SubNavRegFont;
         }
 
         // ==================== SUB-TAB 1: CLIMA Y FUTBOL ====================
@@ -703,17 +703,14 @@ namespace PCMonitor
             bool isMacro = string.Equals(btn.Kind, "macro", StringComparison.OrdinalIgnoreCase);
             Color labelColor = !btn.Enabled ? Palette.Muted : (isFree ? Palette.Accent : Palette.Text);
             string labelText = string.IsNullOrEmpty(btn.Label) ? (isFree ? "Libre" : btn.Id) : btn.Label;
-            using (Font f = new Font("Segoe UI", 8.6f, FontStyle.Bold))
-            {
-                TextRenderer.DrawText(
-                    e.Graphics,
-                    labelText,
-                    f,
-                    new Rectangle(labelX, e.Bounds.Y, 134 - (labelX - e.Bounds.X), e.Bounds.Height),
-                    labelColor,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
-                );
-            }
+            TextRenderer.DrawText(
+                e.Graphics,
+                labelText,
+                ListItemBoldFont,
+                new Rectangle(labelX, e.Bounds.Y, 134 - (labelX - e.Bounds.X), e.Bounds.Height),
+                labelColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+            );
 
             string meta;
             if (isFree)
@@ -738,17 +735,14 @@ namespace PCMonitor
                     meta = meta + " · " + tgt;
                 }
             }
-            using (Font fm = new Font("Segoe UI", 7.4f, (isFree || isMacro) ? FontStyle.Bold : FontStyle.Regular))
-            {
-                TextRenderer.DrawText(
-                    e.Graphics,
-                    meta,
-                    fm,
-                    new Rectangle(e.Bounds.X + 136, e.Bounds.Y, e.Bounds.Width - 140, e.Bounds.Height),
-                    isFree ? Palette.Accent2 : (isMacro ? Palette.Accent : (selected ? Palette.Accent2 : Palette.Muted)),
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
-                );
-            }
+            TextRenderer.DrawText(
+                e.Graphics,
+                meta,
+                (isFree || isMacro) ? ListMetaBoldFont : ListMetaRegFont,
+                new Rectangle(e.Bounds.X + 136, e.Bounds.Y, e.Bounds.Width - 140, e.Bounds.Height),
+                isFree ? Palette.Accent2 : (isMacro ? Palette.Accent : (selected ? Palette.Accent2 : Palette.Muted)),
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+            );
 
             using (Pen div = new Pen(Color.FromArgb(40, Palette.Border), 1))
             {
@@ -1358,7 +1352,7 @@ namespace PCMonitor
             );
 
             HwAlertsEnabledCheck = MakeCheck(hwCard, "Activar alertas de hardware en el celular", 14, 66, 360);
-            HwAlertsEnabledCheck.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            HwAlertsEnabledCheck.Font = NavBoldFont;
 
             MakeBodyLabel(hwCard, "CPU Temperatura máxima (°C):", 14, 104);
             CpuTempInput = new NumericUpDown();

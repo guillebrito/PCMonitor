@@ -518,9 +518,11 @@
         pollTimerId = null;
         clearTimeout(widgetsPollTimer);
         widgetsPollTimer = null;
+        if (typeof stopClockTimer === 'function') stopClockTimer();
         if (pipActiveMode) stopPipMode(true);
       } else {
-        if (currentPageIdx === 2 && typeof updateClock === 'function') updateClock();
+        if (typeof startClockTimer === 'function') startClockTimer();
+        else if (currentPageIdx === 2 && typeof updateClock === 'function') updateClock();
         if (currentPageIdx === 3) startPipMode();
     schedulePoll(true);
         if (typeof pollWidgets === 'function') pollWidgets();
@@ -1207,6 +1209,7 @@
       refreshDiscordDetails();
       clearInterval(discordModalPollTimer);
       discordModalPollTimer = setInterval(() => {
+        if (appHidden || document.hidden || pcOfflineMode) return;
         if (modal.classList.contains('open')) refreshDiscordDetails();
       }, 1500);
     }
@@ -2106,7 +2109,7 @@
 
     // ==================== TEMPERATURE HISTORY (MAINTENANCE) ====================
     let thSensor = 'both';
-    let thPeriod = 'monthly';
+    let thPeriod = 'recent';
     let thData = null;
     const thVisibleTiers = { idle: true, medium: true, high: true };
     let thClearArmed = false;

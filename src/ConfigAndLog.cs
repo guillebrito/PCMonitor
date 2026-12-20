@@ -429,10 +429,7 @@ namespace PCMonitor
                     }
                     sb.AppendLine("  ]");
                     sb.AppendLine("}");
-                    string tmpPath = path + ".tmp";
-                    File.WriteAllText(tmpPath, sb.ToString(), new UTF8Encoding(false));
-                    if (File.Exists(path)) File.Delete(path);
-                    File.Move(tmpPath, path);
+                    Program.WriteFileAtomically(path, sb.ToString());
                     ok = true;
                 }
                 catch (Exception ex)

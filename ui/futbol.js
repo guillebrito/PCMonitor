@@ -49,8 +49,21 @@
         if (dEl) dEl.textContent = dateStr;
       }
     }
-    updateClock();
-    setInterval(updateClock, 1000);
+    let clockTimer = null;
+    function startClockTimer() {
+      if (appHidden || document.hidden) return;
+      updateClock();
+      if (!clockTimer) {
+        clockTimer = setInterval(updateClock, 1000);
+      }
+    }
+    function stopClockTimer() {
+      if (clockTimer) {
+        clearInterval(clockTimer);
+        clockTimer = null;
+      }
+    }
+    startClockTimer();
 
     function weatherMeta(code, isDay) {
       if (code === 0) return { label: isDay ? 'Despejado' : 'Noche despejada', icon: isDay ? 'sun' : 'moon' };
@@ -3855,6 +3868,16 @@
       requestAnimationFrame(() => { isProgrammaticMatchScroll = false; });
     }
 
+    let lastMatchListSig = '';
+    let futbolRenderDirty = false;
+    let activeMatchLpTimer = null;
+
+    function flushFutbolRenderIfDirty() {
+      if (!futbolRenderDirty) return;
+      futbolRenderDirty = false;
+      if (lastWidgetsData) renderFutbolSection(lastWidgetsData);
+    }
+
     function renderFutbolSection(w) {
       const ml = document.getElementById('matchList');
       if (!ml) return;
@@ -3869,6 +3892,12 @@
         }, { passive: true });
       }
 
+      if (currentPageIdx !== 2) {
+        futbolRenderDirty = true;
+        return;
+      }
+      futbolRenderDirty = false;
+
       // Update live indicator dot on every tab
       const liveTabs = getLiveFutbolTabs(w);
       const primaryLive = liveTabs.filter(t => t !== 'otros');
@@ -3881,6 +3910,7 @@
 
       if (activeFutbolTab !== lastRenderedFutbolTab) {
         lastRenderedFutbolTab = activeFutbolTab;
+        lastMatchListSig = '';
         matchListUserScrolled = false;
         matchListSavedScrollTop = 0;
       }
@@ -3902,6 +3932,11 @@
       const visibleEvents = allEvents.filter(item => !activeHidden.has(item.id));
 
       if (!visibleEvents.length) {
+        const emptySig = activeFutbolTab + '|empty|' + activeHidden.size;
+        if (emptySig === lastMatchListSig && ml.children.length > 0) return;
+        lastMatchListSig = emptySig;
+        clearTimeout(activeMatchLpTimer);
+        activeMatchLpTimer = null;
         matchListAnchorIdx = 0;
         ml.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; margin:auto; padding:24px 8px;">Sin partidos para mostrar en esta lista</div>';
         return;
@@ -3983,6 +4018,26 @@
         topMatches = buildChronologicalAnchorList(visibleEvents);
       }
 
+      const sigParts = [activeFutbolTab, activeHidden.size];
+      for (let i = 0; i < topMatches.length; i++) {
+        const item = topMatches[i];
+        const ev = item.ev;
+        const comp = ev.competitions && ev.competitions[0];
+        if (!comp || !comp.competitors || comp.competitors.length < 2) continue;
+        const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
+        const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
+        const st = getEventStatus(ev);
+        const sc = (st.state === 'in' || st.state === 'post') ? (getCompScore(home) + '-' + getCompScore(away)) : 'vs';
+        const watchedFlag = isMatchWatched(item.id, ev) ? 1 : 0;
+        const todayFlag = isSameLocalDay(new Date(ev.date)) ? 1 : 0;
+        sigParts.push(item.id + ':' + (st.state || '') + ':' + (st.shortDetail || '') + ':' + sc + ':' + watchedFlag + ':' + todayFlag);
+      }
+      const nextSig = sigParts.join('|');
+      if (nextSig === lastMatchListSig && ml.children.length > 0) return;
+      lastMatchListSig = nextSig;
+
+      clearTimeout(activeMatchLpTimer);
+      activeMatchLpTimer = null;
       ml.innerHTML = '';
       topMatches.forEach(item => {
         const ev = item.ev;
@@ -4040,7 +4095,9 @@
         let lastTouchTs = 0;
 
         const clearLp = () => {
-          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpTimer);
+          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
+          lpTimer = null;
           clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
           card.classList.remove('pressing');
         };
@@ -4049,12 +4106,15 @@
           lpTriggered = false;
           lpStartX = x; lpStartY = y;
           lpPressVisualTimer = setTimeout(() => card.classList.add('pressing'), 150);
+          clearTimeout(activeMatchLpTimer);
           lpTimer = setTimeout(() => {
+            if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
             lpTriggered = true;
             card.classList.remove('pressing');
             nativeVibrate('special_kickoff', [55]);
             toggleWatchMatch(item);
           }, 550);
+          activeMatchLpTimer = lpTimer;
         };
 
         card.addEventListener('touchstart', (e) => {
@@ -4071,7 +4131,9 @@
         }, { passive: true });
         card.addEventListener('touchend', () => {
           lastTouchTs = Date.now();
-          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpTimer);
+          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
+          lpTimer = null;
           clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
           card.classList.remove('pressing');
         }, { passive: true });
@@ -4089,7 +4151,9 @@
         });
         card.addEventListener('mouseup', () => {
           if (Date.now() - lastTouchTs < 800) return;
-          clearTimeout(lpTimer); lpTimer = null;
+          clearTimeout(lpTimer);
+          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
+          lpTimer = null;
           clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
           card.classList.remove('pressing');
         });
@@ -4536,10 +4600,14 @@
       return { ok: true, summary: raw };
     }
 
+    let widgetsInFlight = false;
+
     async function pollWidgets() {
-      if (appHidden || document.hidden) return;
+      if (appHidden || document.hidden || widgetsInFlight) return;
+      widgetsInFlight = true;
       let hasLive = false;
       let usedStandalone = false;
+      let widgetsTimer = null;
       try {
         let w = null;
         if (IS_NATIVE_APK && pcOfflineMode) {
@@ -4547,10 +4615,18 @@
           w = await fetchStandaloneWidgets();
         } else {
           try {
-            const res = await apiFetch('/api/widgets', { cache: 'no-store' });
+            const fetchOpts = { cache: 'no-store' };
+            if (typeof AbortController !== 'undefined') {
+              const ac = new AbortController();
+              widgetsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, 10000);
+              fetchOpts.signal = ac.signal;
+            }
+            const res = await apiFetch('/api/widgets', fetchOpts);
+            if (widgetsTimer) { clearTimeout(widgetsTimer); widgetsTimer = null; }
             if (res.ok) w = await res.json();
             else throw new Error('HTTP ' + res.status);
           } catch (err) {
+            if (widgetsTimer) { clearTimeout(widgetsTimer); widgetsTimer = null; }
             if (IS_NATIVE_APK) {
               usedStandalone = true;
               w = await fetchStandaloneWidgets();
@@ -4564,7 +4640,11 @@
             renderWidgets(w);
           }
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        if (widgetsTimer) { clearTimeout(widgetsTimer); widgetsTimer = null; }
+        widgetsInFlight = false;
+      }
       clearTimeout(widgetsPollTimer);
       if (appHidden || document.hidden) return;
       const isEco = (typeof ecoModeOn !== 'undefined' && ecoModeOn);

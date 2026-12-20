@@ -5217,7 +5217,8 @@
     .goal-banner:not(.show),
     .goal-banner:not(.show) *,
     .special-match-banner:not(.show),
-    .special-match-banner:not(.show) * {
+    .special-match-banner:not(.show) *,
+    .batt-alert-banner:not(.show) {
       animation-play-state: paused !important;
     }
     .champ-overlay:not(.show) .champ-rays {
@@ -5225,14 +5226,23 @@
     }
     body:not([data-page="2"]) .weather-scene *,
     body:not([data-page="2"]) .live-tag,
-    body:not([data-page="2"]) .live-dot {
+    body:not([data-page="2"]) .live-tag::before,
+    body:not([data-page="2"]) .f-tab.has-live::after {
       animation-play-state: paused !important;
     }
     body:not([data-page="3"]) .pip-live-dot,
     body:not([data-page="3"]) .pip-wait-dot {
       animation-play-state: paused !important;
     }
+    body:not([data-page="0"]) #batt1.batt-pill.crit,
+    body:not([data-page="1"]) #batt2.batt-pill.crit,
+    body:not([data-page="2"]) #batt3.batt-pill.crit,
+    body:not([data-page="3"]) #batt4.batt-pill.crit {
+      animation-play-state: paused !important;
+    }
     body.app-hidden *,
+    body.app-hidden *::before,
+    body.app-hidden *::after,
     body.eco-mode .weather-scene * {
       animation-play-state: paused !important;
     }

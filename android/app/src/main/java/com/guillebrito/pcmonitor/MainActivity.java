@@ -29,6 +29,7 @@ import android.widget.FrameLayout;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -194,7 +195,7 @@ public class MainActivity extends AppCompatActivity {
             pf.addAction(Intent.ACTION_POWER_CONNECTED);
             pf.addAction(Intent.ACTION_POWER_DISCONNECTED);
             pf.addAction(Intent.ACTION_SCREEN_OFF);
-            registerReceiver(powerReceiver, pf);
+            ContextCompat.registerReceiver(this, powerReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED);
             powerReceiverRegistered = true;
         }
 
@@ -431,7 +432,7 @@ public class MainActivity extends AppCompatActivity {
             bridge.notifyVisibility(true);
         }
         if (!batteryReceiverRegistered) {
-            Intent sticky = registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            Intent sticky = ContextCompat.registerReceiver(this, batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
             batteryReceiverRegistered = true;
             if (sticky != null && bridge != null) {
                 bridge.pushBatteryToWebView(sticky);
@@ -445,7 +446,7 @@ public class MainActivity extends AppCompatActivity {
         mainHandler.removeCallbacks(disconnectSleepRunnable);
         sleepScheduled = false;
         if (bridge != null) {
-            bridge.notifyVisibility(false);
+            bridge.notifyVisibilityImmediate(false);
         }
         if (batteryReceiverRegistered) {
             try {
@@ -488,6 +489,10 @@ public class MainActivity extends AppCompatActivity {
             bridge.shutdown();
         }
         if (webView != null) {
+            webView.stopLoading();
+            webView.removeJavascriptInterface("PCMonitorNative");
+            webView.setWebViewClient(null);
+            webView.loadUrl("about:blank");
             ViewGroup parent = (ViewGroup) webView.getParent();
             if (parent != null) {
                 parent.removeView(webView);

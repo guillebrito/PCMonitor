@@ -29,10 +29,12 @@ namespace PCMonitor
         private static TcpListener Listener;
         private static readonly DateTime StartedUtc = DateTime.UtcNow;
 
+        public static readonly ManualResetEvent ShutdownEvent = new ManualResetEvent(false);
+
         // Client activity tracking for Idle Throttling
         private static readonly object ClientLock = new object();
         private static DateTime LastClientPollUtc = DateTime.MinValue;
-        private static readonly ManualResetEvent ClientWakeEvent = new ManualResetEvent(false);
+        private static long ClientWakeGen = 0;
 
         // Cached index.html + ui/* mtime updated by FileSystemWatcher (zero disk I/O per /api/stats)
         private static FileSystemWatcher IndexWatcher;
@@ -51,6 +53,7 @@ namespace PCMonitor
         private static readonly object StatsCacheLock = new object();
         private static string CachedStatsJson = "";
         private static DateTime CachedStatsUtc = DateTime.MinValue;
+        private static long StatsCacheGen = 0;
         private static long StatsCacheHits = 0;
         private static long StatsCacheMisses = 0;
 
@@ -164,13 +167,50 @@ namespace PCMonitor
         private static DateTime SwgohIconMtime = DateTime.MinValue;
         private static byte[] SwgohIconPng = null;
 
+        public static void WriteFileAtomically(string path, string content)
+        {
+            string tmpPath = path + ".tmp";
+            string dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            File.WriteAllText(tmpPath, content, new UTF8Encoding(false));
+            if (File.Exists(path))
+            {
+                try
+                {
+                    File.Replace(tmpPath, path, null, true);
+                }
+                catch
+                {
+                    File.Delete(path);
+                    File.Move(tmpPath, path);
+                }
+            }
+            else
+            {
+                File.Move(tmpPath, path);
+            }
+        }
+
+        public static void StartDetached(ProcessStartInfo psi)
+        {
+            using (Process p = Process.Start(psi)) { }
+        }
+
+        public static void StartDetached(string fileName)
+        {
+            using (Process p = Process.Start(fileName)) { }
+        }
+
         public static void TouchClient()
         {
             lock (ClientLock)
             {
                 LastClientPollUtc = DateTime.UtcNow;
             }
-            try { ClientWakeEvent.Set(); } catch { }
+            Interlocked.Increment(ref ClientWakeGen);
         }
 
         public static bool IsClientActive()
@@ -189,15 +229,16 @@ namespace PCMonitor
 
         public static void WaitIdleOrWake(int timeoutMs)
         {
-            try
+            if (timeoutMs <= 0) return;
+            long startGen = Interlocked.Read(ref ClientWakeGen);
+            int remaining = timeoutMs;
+            while (remaining > 0 && Running)
             {
-                ClientWakeEvent.Reset();
                 if (IsClientActive()) return;
-                ClientWakeEvent.WaitOne(timeoutMs);
-            }
-            catch
-            {
-                Thread.Sleep(Math.Min(timeoutMs, 1000));
+                if (Interlocked.Read(ref ClientWakeGen) != startGen) return;
+                int slice = remaining > 200 ? 200 : remaining;
+                if (ShutdownEvent.WaitOne(slice)) return;
+                remaining -= slice;
             }
         }
 
@@ -205,6 +246,7 @@ namespace PCMonitor
         {
             lock (StatsCacheLock)
             {
+                StatsCacheGen++;
                 CachedStatsUtc = DateTime.MinValue;
             }
         }
@@ -334,6 +376,7 @@ namespace PCMonitor
                 }
             }
 
+            SessionEndingEventHandler sessionEndingHandler = null;
             try
             {
                 Application.EnableVisualStyles();
@@ -370,12 +413,29 @@ namespace PCMonitor
                 httpThread.IsBackground = true;
                 httpThread.Start();
 
-                SystemEvents.SessionEnding += delegate { ShutdownAll(); };
+                sessionEndingHandler = delegate(object sender, SessionEndingEventArgs e)
+                {
+                    try
+                    {
+                        MonitorAppContext ctx = MonitorAppContext.ActiveInstance;
+                        if (ctx != null) ctx.ExitApp();
+                        else ShutdownAll();
+                    }
+                    catch
+                    {
+                        ShutdownAll();
+                    }
+                };
+                SystemEvents.SessionEnding += sessionEndingHandler;
 
                 Application.Run(new MonitorAppContext(startMinimized));
             }
             finally
             {
+                if (sessionEndingHandler != null)
+                {
+                    try { SystemEvents.SessionEnding -= sessionEndingHandler; } catch { }
+                }
                 ShutdownAll();
                 if (singleInstanceMutex != null)
                 {
@@ -392,7 +452,7 @@ namespace PCMonitor
         public static void ShutdownAll()
         {
             Running = false;
-            try { ClientWakeEvent.Set(); } catch { }
+            try { ShutdownEvent.Set(); } catch { }
             try { if (IndexWatcher != null) { IndexWatcher.EnableRaisingEvents = false; IndexWatcher.Dispose(); IndexWatcher = null; } } catch { }
             try { if (UiWatcher != null) { UiWatcher.EnableRaisingEvents = false; UiWatcher.Dispose(); UiWatcher = null; } } catch { }
             try { PipManager.RestoreHiddenWindow(); } catch { }
@@ -913,7 +973,7 @@ namespace PCMonitor
                         lock (StatsLock) { AppSteam = false; }
                         return "{\"ok\":true,\"message\":\"Steam minimizado a la bandeja\"}";
                     }
-                    Process.Start(AppConfig.SteamPath);
+                    StartDetached(AppConfig.SteamPath);
                     WaitAndPlaceAsync(FindVisibleSteamWindows, ResolveBuiltinUseSecondary("steam", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Steam\"}";
                 }
@@ -953,7 +1013,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo(exeToRun);
                     psi.WorkingDirectory = Path.GetDirectoryName(exeToRun);
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    StartDetached(psi);
                     WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Discord", null, false); }, ResolveBuiltinUseSecondary("discord", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Discord\"}";
                 }
@@ -993,7 +1053,7 @@ namespace PCMonitor
                         LastStremioOpen = true;
                     }
 
-                    Process.Start(AppConfig.StremioPath);
+                    StartDetached(AppConfig.StremioPath);
                     if (AppConfig.StremioMonitor2Fullscreen)
                     {
                         ThreadPool.QueueUserWorkItem(delegate
@@ -1054,7 +1114,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo(AppConfig.SwgohPath);
                     psi.WorkingDirectory = Path.GetDirectoryName(AppConfig.SwgohPath);
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    StartDetached(psi);
                     WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("SWGoH", null, false); }, ResolveBuiltinUseSecondary("swgoh", false), true);
                     return "{\"ok\":true,\"message\":\"Abriendo SWGoH\"}";
                 }
@@ -1071,7 +1131,7 @@ namespace PCMonitor
                     if (!File.Exists(chrome)) chrome = @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe";
                     ProcessStartInfo psi = new ProcessStartInfo(chrome, "--profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod");
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    StartDetached(psi);
                     WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("chrome", "YouTube Music", false); }, ResolveBuiltinUseSecondary("ytmusic", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo YouTube Music\"}";
                 }
@@ -1124,7 +1184,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo("taskmgr.exe");
                     psi.UseShellExecute = true;
                     psi.WindowStyle = ProcessWindowStyle.Maximized;
-                    Process.Start(psi);
+                    StartDetached(psi);
                     WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Taskmgr", null, false); }, ResolveBuiltinUseSecondary("taskmgr", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Administrador de tareas\"}";
                 }
@@ -1196,7 +1256,7 @@ namespace PCMonitor
                         CloseWindowHandles(expWins);
                         return "{\"ok\":true,\"message\":\"Cerrando Explorador\"}";
                     }
-                    Process.Start("explorer.exe");
+                    StartDetached("explorer.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Explorador\"}";
                 }
                 if (id == "downloads")
@@ -1212,7 +1272,7 @@ namespace PCMonitor
                     string dlDir = Directory.Exists(@"E:\Descargas")
                         ? @"E:\Descargas"
                         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                    Process.Start("explorer.exe", dlDir);
+                    StartDetached(new ProcessStartInfo("explorer.exe", dlDir));
                     return "{\"ok\":true,\"message\":\"Abriendo Descargas\"}";
                 }
                 if (id == "calc")
@@ -1238,7 +1298,7 @@ namespace PCMonitor
                         });
                         return "{\"ok\":true,\"message\":\"Cerrando Calculadora\"}";
                     }
-                    Process.Start("calc.exe");
+                    StartDetached("calc.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Calculadora\"}";
                 }
                 if (id == "notepad")
@@ -1251,7 +1311,7 @@ namespace PCMonitor
                         CloseWindowHandles(npWins);
                         return "{\"ok\":true,\"message\":\"Cerrando Bloc de notas\"}";
                     }
-                    Process.Start("notepad.exe");
+                    StartDetached("notepad.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Bloc de notas\"}";
                 }
                 if (id == "settings")
@@ -1280,7 +1340,7 @@ namespace PCMonitor
                     }
                     ProcessStartInfo setPsi = new ProcessStartInfo("ms-settings:");
                     setPsi.UseShellExecute = true;
-                    Process.Start(setPsi);
+                    StartDetached(setPsi);
                     return "{\"ok\":true,\"message\":\"Abriendo Configuración\"}";
                 }
                 if (id == "xbox")
@@ -1295,7 +1355,7 @@ namespace PCMonitor
                         lock (StatsLock) { AppXbox = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Xbox\"}";
                     }
-                    Process.Start("explorer.exe", "shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App");
+                    StartDetached(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App"));
                     return "{\"ok\":true,\"message\":\"Abriendo Xbox\"}";
                 }
                 if (id == "epic")
@@ -1315,13 +1375,13 @@ namespace PCMonitor
                         ProcessStartInfo epicPsi = new ProcessStartInfo(epicExe);
                         epicPsi.WorkingDirectory = Path.GetDirectoryName(epicExe);
                         epicPsi.UseShellExecute = true;
-                        Process.Start(epicPsi);
+                        StartDetached(epicPsi);
                     }
                     else
                     {
                         ProcessStartInfo epicUri = new ProcessStartInfo("com.epicgames.launcher://");
                         epicUri.UseShellExecute = true;
-                        Process.Start(epicUri);
+                        StartDetached(epicUri);
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo Epic Games\"}";
                 }
@@ -1338,7 +1398,7 @@ namespace PCMonitor
                     {
                         ProcessStartInfo eaUri = new ProcessStartInfo("origin2://library/open");
                         eaUri.UseShellExecute = true;
-                        Process.Start(eaUri);
+                        StartDetached(eaUri);
                     }
                     catch
                     {
@@ -1349,7 +1409,7 @@ namespace PCMonitor
                         ProcessStartInfo eaPsi = new ProcessStartInfo(eaExe);
                         eaPsi.WorkingDirectory = Path.GetDirectoryName(eaExe);
                         eaPsi.UseShellExecute = true;
-                        Process.Start(eaPsi);
+                        StartDetached(eaPsi);
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo EA App\"}";
                 }
@@ -1370,13 +1430,13 @@ namespace PCMonitor
                         ProcessStartInfo ubiPsi = new ProcessStartInfo(ubiExe);
                         ubiPsi.WorkingDirectory = Path.GetDirectoryName(ubiExe);
                         ubiPsi.UseShellExecute = true;
-                        Process.Start(ubiPsi);
+                        StartDetached(ubiPsi);
                     }
                     else
                     {
                         ProcessStartInfo ubiUri = new ProcessStartInfo("uplay://");
                         ubiUri.UseShellExecute = true;
-                        Process.Start(ubiUri);
+                        StartDetached(ubiUri);
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo Ubisoft Connect\"}";
                 }
@@ -1418,7 +1478,7 @@ namespace PCMonitor
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         Thread.Sleep(400);
-                        try { Process.Start("shutdown", "/r /t 0"); } catch { }
+                        try { StartDetached(new ProcessStartInfo("shutdown", "/r /t 0")); } catch { }
                     });
                     return "{\"ok\":true,\"message\":\"Reiniciando PC...\"}";
                 }
@@ -1427,7 +1487,7 @@ namespace PCMonitor
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         Thread.Sleep(400);
-                        try { Process.Start("shutdown", "/s /t 0"); } catch { }
+                        try { StartDetached(new ProcessStartInfo("shutdown", "/s /t 0")); } catch { }
                     });
                     return "{\"ok\":true,\"message\":\"Apagando PC...\"}";
                 }
@@ -1449,7 +1509,7 @@ namespace PCMonitor
                             }
                             ProcessStartInfo spPsi = new ProcessStartInfo(target);
                             spPsi.UseShellExecute = true;
-                            Process.Start(spPsi);
+                            StartDetached(spPsi);
                             return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
                         }
                         if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
@@ -1459,7 +1519,7 @@ namespace PCMonitor
                         {
                             ProcessStartInfo urlPsi = new ProcessStartInfo(target);
                             urlPsi.UseShellExecute = true;
-                            Process.Start(urlPsi);
+                            StartDetached(urlPsi);
                             return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
                         }
                         return "{\"ok\":false,\"message\":\"URL no válida\"}";
@@ -1495,7 +1555,7 @@ namespace PCMonitor
                         ProcessStartInfo appPsi = new ProcessStartInfo(target);
                         appPsi.WorkingDirectory = Path.GetDirectoryName(target);
                         appPsi.UseShellExecute = true;
-                        Process.Start(appPsi);
+                        StartDetached(appPsi);
                         if (mon == "primary" || mon == "secondary")
                         {
                             bool useSec = (mon == "secondary");
@@ -1722,13 +1782,14 @@ namespace PCMonitor
         private static void HandleClient(object obj)
         {
             TcpClient client = (TcpClient)obj;
+            NetworkStream stream = null;
+            bool handedOffToPip = false;
             try
             {
                 client.NoDelay = true;
                 client.SendTimeout = 4000;
-                using (NetworkStream stream = client.GetStream())
-                {
-                    for (int reqCount = 0; reqCount < 100 && Running; reqCount++)
+                stream = client.GetStream();
+                for (int reqCount = 0; reqCount < 100 && Running; reqCount++)
                     {
                         client.ReceiveTimeout = (reqCount == 0) ? 3000 : 15000;
                         string request;
@@ -1815,8 +1876,8 @@ namespace PCMonitor
                         else if (path == "/api/widgets")
                         {
                             TouchClient();
-                            string json = WidgetManager.GetCachedJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
+                            byte[] payload = WidgetManager.GetCachedWidgetsBytes(acceptGzip);
+                            WriteHttpResponse(stream, "200 OK", "application/json; charset=utf-8", payload, acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/league")
                         {
@@ -1839,7 +1900,33 @@ namespace PCMonitor
                         {
                             TouchClient();
                             string mode = GetQueryParam(query, "mode");
-                            PipManager.StreamMjpeg(client, stream, mode);
+                            TcpClient pipClient = client;
+                            NetworkStream pipStream = stream;
+                            Thread pipThread = new Thread(delegate()
+                            {
+                                try
+                                {
+                                    PipManager.StreamMjpeg(pipClient, pipStream, mode);
+                                }
+                                catch { }
+                                finally
+                                {
+                                    try { if (pipStream != null) pipStream.Dispose(); } catch { }
+                                    try { if (pipClient != null) pipClient.Close(); } catch { }
+                                }
+                            });
+                            pipThread.Name = "PipStream";
+                            pipThread.IsBackground = true;
+                            handedOffToPip = true;
+                            try
+                            {
+                                pipThread.Start();
+                            }
+                            catch
+                            {
+                                handedOffToPip = false;
+                                throw;
+                            }
                             return;
                         }
                         else if (path == "/api/media/cover")
@@ -1887,7 +1974,9 @@ namespace PCMonitor
                         }
                         else if (path == "/api/audio/sessions")
                         {
-                            string json = AudioManager.GetAppSessionsJson(LastActiveApp, AppYtMusic);
+                            bool ytMusicOpen;
+                            lock (StatsLock) { ytMusicOpen = AppYtMusic; }
+                            string json = AudioManager.GetAppSessionsJson(LastActiveApp, ytMusicOpen);
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/games")
@@ -2016,7 +2105,8 @@ namespace PCMonitor
                             else if (path == "/api/volume/step")
                             {
                                 int delta;
-                                int newVol = MasterVol;
+                                int newVol;
+                                lock (StatsLock) { newVol = MasterVol; }
                                 if (int.TryParse(GetQueryParam(query, "delta"), out delta))
                                 {
                                     int cur;
@@ -2332,14 +2422,17 @@ namespace PCMonitor
                             SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
                         }
 
-                        if (!keepAlive) break;
-                    }
+                    if (!keepAlive) break;
                 }
             }
             catch { }
             finally
             {
-                try { client.Close(); } catch { }
+                if (!handedOffToPip)
+                {
+                    try { if (stream != null) stream.Dispose(); } catch { }
+                    try { client.Close(); } catch { }
+                }
             }
         }
 
@@ -2370,7 +2463,12 @@ namespace PCMonitor
         {
             byte[] outBody = body;
             bool useGzip = false;
-            if (allowGzip && body.Length >= 1024 && (contentType.StartsWith("application/json") || contentType.StartsWith("text/")))
+            if (allowGzip && body.Length >= 1024 && (
+                contentType.StartsWith("application/json") ||
+                contentType.StartsWith("text/") ||
+                contentType.StartsWith("application/javascript") ||
+                contentType.StartsWith("application/manifest+json") ||
+                contentType.StartsWith("image/svg+xml")))
             {
                 using (MemoryStream gzMs = new MemoryStream())
                 {
@@ -2386,6 +2484,12 @@ namespace PCMonitor
                     }
                 }
             }
+
+            WriteHttpResponse(stream, status, contentType, outBody, useGzip, keepAlive, cacheSeconds, allowedOrigin);
+        }
+
+        private static void WriteHttpResponse(NetworkStream stream, string status, string contentType, byte[] outBody, bool useGzip, bool keepAlive, int cacheSeconds, string allowedOrigin)
+        {
 
             string cacheHdr = cacheSeconds > 0
                 ? ("public, max-age=" + cacheSeconds)

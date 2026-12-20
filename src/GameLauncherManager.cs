@@ -31,6 +31,7 @@ namespace PCMonitor
         }
 
         private static readonly object LibraryLock = new object();
+        private static readonly object RefreshLock = new object();
         private static List<GameEntry> CachedGames = new List<GameEntry>();
         private static Dictionary<string, GameEntry> GamesById = new Dictionary<string, GameEntry>(StringComparer.OrdinalIgnoreCase);
         private static DateTime LastLibraryScanUtc = DateTime.MinValue;
@@ -113,10 +114,7 @@ namespace PCMonitor
                     {
                         Directory.CreateDirectory(dir);
                     }
-                    string tmpPath = path + ".tmp";
-                    File.WriteAllText(tmpPath, sb.ToString(), new UTF8Encoding(false));
-                    if (File.Exists(path)) File.Delete(path);
-                    File.Move(tmpPath, path);
+                    Program.WriteFileAtomically(path, sb.ToString());
                 }
                 catch (Exception ex)
                 {
@@ -178,7 +176,7 @@ namespace PCMonitor
             string res = sb.ToString().TrimEnd('_');
             if (res.Length <= prefix.Length + 1)
             {
-                res = prefix + "_" + Math.Abs(raw.GetHashCode()).ToString();
+                res = prefix + "_" + unchecked((uint)raw.GetHashCode()).ToString();
             }
             return res;
         }
@@ -438,6 +436,7 @@ namespace PCMonitor
                         try
                         {
                             XmlDocument doc = new XmlDocument();
+                            doc.XmlResolver = null;
                             doc.Load(mgCfg);
                             XmlNode depNode = doc.SelectSingleNode("//MainPackageDependency");
                             if (depNode != null) isDlc = true;
@@ -643,10 +642,29 @@ namespace PCMonitor
                     return;
                 }
             }
-            RefreshLibrary();
+            lock (RefreshLock)
+            {
+                lock (LibraryLock)
+                {
+                    if (LastLibraryScanUtc != DateTime.MinValue &&
+                        (DateTime.UtcNow - LastLibraryScanUtc).TotalSeconds < LibraryCacheSeconds)
+                    {
+                        return;
+                    }
+                }
+                RefreshLibraryCore();
+            }
         }
 
         public static void RefreshLibrary()
+        {
+            lock (RefreshLock)
+            {
+                RefreshLibraryCore();
+            }
+        }
+
+        private static void RefreshLibraryCore()
         {
             List<GameEntry> list = new List<GameEntry>();
             ScanSteamGames(list);
@@ -876,7 +894,7 @@ namespace PCMonitor
                 {
                     ProcessStartInfo psi = new ProcessStartInfo(g.LaunchUri);
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    Program.StartDetached(psi);
                     long nowSec = NowUnixSeconds();
                     RecordRecentLaunch(g.Id, nowSec);
                     return "{\"ok\":true,\"title\":\"" + Program.Esc(g.Title) + "\",\"lastPlayed\":" + nowSec.ToString(CultureInfo.InvariantCulture) + ",\"message\":\"Iniciando " + Program.Esc(g.Title) + "\"}";
@@ -886,7 +904,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo(g.ExePath);
                     psi.WorkingDirectory = Path.GetDirectoryName(g.ExePath);
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    Program.StartDetached(psi);
                     long nowSec = NowUnixSeconds();
                     RecordRecentLaunch(g.Id, nowSec);
                     return "{\"ok\":true,\"title\":\"" + Program.Esc(g.Title) + "\",\"lastPlayed\":" + nowSec.ToString(CultureInfo.InvariantCulture) + ",\"message\":\"Iniciando " + Program.Esc(g.Title) + "\"}";

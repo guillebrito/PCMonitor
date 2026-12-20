@@ -14,6 +14,8 @@ import android.net.Network;
 import android.net.RouteInfo;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -94,6 +96,24 @@ public class PCMonitorBridge {
     private final AtomicBoolean indexUpdateInFlight = new AtomicBoolean(false);
     private volatile boolean destroyed = false;
     private volatile boolean flashlightOn = false;
+    private CameraManager cameraManager;
+    private String torchCameraId;
+    private boolean torchCallbackRegistered = false;
+    private final CameraManager.TorchCallback torchCallback = new CameraManager.TorchCallback() {
+        @Override
+        public void onTorchModeChanged(String cameraId, boolean enabled) {
+            if (torchCameraId != null && torchCameraId.equals(cameraId)) {
+                flashlightOn = enabled;
+            }
+        }
+
+        @Override
+        public void onTorchModeUnavailable(String cameraId) {
+            if (torchCameraId != null && torchCameraId.equals(cameraId)) {
+                flashlightOn = false;
+            }
+        }
+    };
 
     public PCMonitorBridge(Activity activity, WebView webView) {
         this.activity = activity;
@@ -103,10 +123,26 @@ public class PCMonitorBridge {
         this.httpPool = new ThreadPoolExecutor(
                 4, 4, 25L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
         this.httpPool.allowCoreThreadTimeOut(true);
+        try {
+            this.cameraManager = (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
+            if (this.cameraManager != null) {
+                this.torchCameraId = resolveTorchCameraId(this.cameraManager);
+                this.cameraManager.registerTorchCallback(torchCallback, new Handler(Looper.getMainLooper()));
+                this.torchCallbackRegistered = true;
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public void shutdown() {
         destroyed = true;
+        if (torchCallbackRegistered && cameraManager != null) {
+            try {
+                cameraManager.unregisterTorchCallback(torchCallback);
+            } catch (Exception ignored) {
+            }
+            torchCallbackRegistered = false;
+        }
         httpPool.shutdownNow();
         discoverPool.shutdownNow();
     }
@@ -665,6 +701,19 @@ public class PCMonitorBridge {
         postJs("if(window.__onAppVisibility){window.__onAppVisibility(" + (visible ? "true" : "false") + ");}");
     }
 
+    public void notifyVisibilityImmediate(boolean visible) {
+        if (destroyed || webView == null) return;
+        final String script = "if(window.__onAppVisibility){window.__onAppVisibility(" + (visible ? "true" : "false") + ");}";
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                webView.evaluateJavascript(script, null);
+            } catch (Exception ignored) {
+            }
+        } else {
+            postJs(script);
+        }
+    }
+
     public void notifyUsbConnection(boolean connected, int countdownSec) {
         if (destroyed) return;
         postJs("if(window.__onUsbConnection){window.__onUsbConnection("
@@ -702,11 +751,8 @@ public class PCMonitorBridge {
         return flashlightOn;
     }
 
-    @JavascriptInterface
-    public boolean toggleFlashlight() {
+    private String resolveTorchCameraId(CameraManager cm) {
         try {
-            CameraManager cm = (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
-            if (cm == null) return flashlightOn;
             String targetId = null;
             for (String cid : cm.getCameraIdList()) {
                 CameraCharacteristics cc = cm.getCameraCharacteristics(cid);
@@ -714,13 +760,28 @@ public class PCMonitorBridge {
                 Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
                 if (Boolean.TRUE.equals(hasFlash)) {
                     if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
-                        targetId = cid;
-                        break;
+                        return cid;
                     }
                     if (targetId == null) targetId = cid;
                 }
             }
+            return targetId;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized boolean toggleFlashlight() {
+        try {
+            CameraManager cm = (cameraManager != null)
+                    ? cameraManager
+                    : (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return flashlightOn;
+            cameraManager = cm;
+            String targetId = (torchCameraId != null) ? torchCameraId : resolveTorchCameraId(cm);
             if (targetId != null) {
+                torchCameraId = targetId;
                 boolean next = !flashlightOn;
                 cm.setTorchMode(targetId, next);
                 flashlightOn = next;

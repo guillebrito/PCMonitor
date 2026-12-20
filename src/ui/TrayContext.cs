@@ -7,6 +7,8 @@ namespace PCMonitor
     // ==================== SYSTEM TRAY APPLICATION CONTEXT ====================
     class MonitorAppContext : ApplicationContext
     {
+        public static MonitorAppContext ActiveInstance { get; private set; }
+
         private NotifyIcon TrayIcon;
         private StatusForm StatusWin;
         private Icon AppIcon;
@@ -15,9 +17,12 @@ namespace PCMonitor
         private ToolStripMenuItem StartupMenuItem;
         private ToolStripMenuItem DemoMenuItem;
         private HotkeyWindow Hotkeys;
+        private Font openItemFont;
+        private bool Exiting = false;
 
         public MonitorAppContext(bool startMinimized)
         {
+            ActiveInstance = this;
             AppIcon = Program.CreateAppIcon();
             StatusWin = new StatusForm(AppIcon, this);
             try { Hotkeys = new HotkeyWindow(); } catch { }
@@ -33,7 +38,8 @@ namespace PCMonitor
             TrayMenu.Opening += delegate { SyncDemoMenu(); SyncStartupMenu(); };
 
             ToolStripMenuItem openItem = new ToolStripMenuItem("Abrir PCMonitor");
-            openItem.Font = new Font(openItem.Font, FontStyle.Bold);
+            openItemFont = new Font(openItem.Font, FontStyle.Bold);
+            openItem.Font = openItemFont;
             openItem.Click += delegate { ShowMainWindow(); };
             TrayMenu.Items.Add(openItem);
 
@@ -131,13 +137,68 @@ namespace PCMonitor
 
         public void ExitApp()
         {
+            if (StatusWin != null && !StatusWin.IsDisposed && StatusWin.IsHandleCreated && StatusWin.InvokeRequired)
+            {
+                try
+                {
+                    StatusWin.BeginInvoke(new MethodInvoker(ExitApp));
+                    return;
+                }
+                catch { }
+            }
+            if (Exiting) return;
+            Exiting = true;
             Program.AllowExit = true;
-            TrayIcon.Visible = false;
-            TrayIcon.Dispose();
+            if (TrayIcon != null)
+            {
+                try { TrayIcon.Visible = false; } catch { }
+                try { TrayIcon.Dispose(); } catch { }
+                TrayIcon = null;
+            }
             Program.ShutdownAll();
-            try { StatusWin.Close(); } catch { }
-            try { if (Hotkeys != null) Hotkeys.Dispose(); } catch { }
+            try { if (StatusWin != null && !StatusWin.IsDisposed) StatusWin.Close(); } catch { }
+            try { if (Hotkeys != null) { Hotkeys.Dispose(); Hotkeys = null; } } catch { }
             ExitThread();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (ActiveInstance == this) ActiveInstance = null;
+                if (TrayIcon != null)
+                {
+                    try { TrayIcon.Visible = false; } catch { }
+                    try { TrayIcon.Dispose(); } catch { }
+                    TrayIcon = null;
+                }
+                if (TrayMenu != null)
+                {
+                    try { TrayMenu.Dispose(); } catch { }
+                    TrayMenu = null;
+                }
+                if (openItemFont != null)
+                {
+                    try { openItemFont.Dispose(); } catch { }
+                    openItemFont = null;
+                }
+                if (Hotkeys != null)
+                {
+                    try { Hotkeys.Dispose(); } catch { }
+                    Hotkeys = null;
+                }
+                if (StatusWin != null)
+                {
+                    try { if (!StatusWin.IsDisposed) StatusWin.Dispose(); } catch { }
+                    StatusWin = null;
+                }
+                if (AppIcon != null)
+                {
+                    try { AppIcon.Dispose(); } catch { }
+                    AppIcon = null;
+                }
+            }
+            base.Dispose(disposing);
         }
     }
 }

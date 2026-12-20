@@ -74,10 +74,7 @@ namespace PCMonitor
                     {
                         Directory.CreateDirectory(dir);
                     }
-                    string tmpPath = path + ".tmp";
-                    File.WriteAllBytes(tmpPath, bytes);
-                    if (File.Exists(path)) File.Delete(path);
-                    File.Move(tmpPath, path);
+                    Program.WriteFileAtomically(path, trimmed);
                 }
                 return "{\"ok\":true,\"savedAt\":" + savedAt + "}";
             }

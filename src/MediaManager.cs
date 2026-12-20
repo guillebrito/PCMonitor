@@ -29,6 +29,7 @@ namespace PCMonitor
     static class MediaManager
     {
         private static readonly object LockObj = new object();
+        private static readonly object ManagerLock = new object();
         private static GlobalSystemMediaTransportControlsSessionManager Manager;
         private static string Title = "";
         private static string Artist = "";
@@ -46,10 +47,45 @@ namespace PCMonitor
         private static T AwaitOp<T>(Windows.Foundation.IAsyncOperation<T> op)
         {
             if (op == null) return default(T);
+            object sync = new object();
+            bool done = false;
+            bool disposed = false;
             ManualResetEvent ev = new ManualResetEvent(false);
-            op.Completed = delegate { try { ev.Set(); } catch { } };
-            if (op.Status == Windows.Foundation.AsyncStatus.Started) ev.WaitOne(2000);
-            ev.Dispose();
+            op.Completed = delegate
+            {
+                lock (sync)
+                {
+                    done = true;
+                    if (!disposed)
+                    {
+                        try { ev.Set(); } catch { }
+                    }
+                }
+            };
+            bool signaled = false;
+            try
+            {
+                lock (sync)
+                {
+                    signaled = done || op.Status != Windows.Foundation.AsyncStatus.Started;
+                }
+                if (!signaled)
+                {
+                    signaled = ev.WaitOne(2000);
+                }
+                if (!signaled && op.Status == Windows.Foundation.AsyncStatus.Started)
+                {
+                    try { op.Cancel(); } catch { }
+                }
+            }
+            finally
+            {
+                lock (sync)
+                {
+                    disposed = true;
+                    try { ev.Dispose(); } catch { }
+                }
+            }
             if (op.Status == Windows.Foundation.AsyncStatus.Completed) return op.GetResults();
             return default(T);
         }
@@ -57,32 +93,83 @@ namespace PCMonitor
         private static uint AwaitLoad(DataReaderLoadOperation op)
         {
             if (op == null) return 0;
+            object sync = new object();
+            bool done = false;
+            bool disposed = false;
             ManualResetEvent ev = new ManualResetEvent(false);
-            op.Completed = delegate { try { ev.Set(); } catch { } };
-            if (op.Status == Windows.Foundation.AsyncStatus.Started) ev.WaitOne(2000);
-            ev.Dispose();
+            op.Completed = delegate
+            {
+                lock (sync)
+                {
+                    done = true;
+                    if (!disposed)
+                    {
+                        try { ev.Set(); } catch { }
+                    }
+                }
+            };
+            bool signaled = false;
+            try
+            {
+                lock (sync)
+                {
+                    signaled = done || op.Status != Windows.Foundation.AsyncStatus.Started;
+                }
+                if (!signaled)
+                {
+                    signaled = ev.WaitOne(2000);
+                }
+                if (!signaled && op.Status == Windows.Foundation.AsyncStatus.Started)
+                {
+                    try { op.Cancel(); } catch { }
+                }
+            }
+            finally
+            {
+                lock (sync)
+                {
+                    disposed = true;
+                    try { ev.Dispose(); } catch { }
+                }
+            }
             if (op.Status == Windows.Foundation.AsyncStatus.Completed) return op.GetResults();
             return 0;
         }
 
         public static void Init()
         {
-            try
+            lock (ManagerLock)
             {
-                Manager = AwaitOp(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+                if (Manager != null) return;
+                try
+                {
+                    Manager = AwaitOp(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+                }
+                catch { }
             }
-            catch { }
         }
 
         private static GlobalSystemMediaTransportControlsSession PickSession()
         {
-            if (Manager == null) Init();
-            if (Manager == null) return null;
+            GlobalSystemMediaTransportControlsSessionManager mgr;
+            lock (ManagerLock)
+            {
+                if (Manager == null)
+                {
+                    try
+                    {
+                        Manager = AwaitOp(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+                    }
+                    catch { }
+                }
+                mgr = Manager;
+            }
+            if (mgr == null) return null;
             try
             {
-                GlobalSystemMediaTransportControlsSession cur = Manager.GetCurrentSession();
+                GlobalSystemMediaTransportControlsSession cur = mgr.GetCurrentSession();
                 if (cur != null) return cur;
-                var sessions = Manager.GetSessions();
+                var sessions = mgr.GetSessions();
                 if (sessions != null && sessions.Count > 0) return sessions[0];
             }
             catch { }

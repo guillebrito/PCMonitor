@@ -244,11 +244,19 @@ namespace PCMonitor
             {
                 e.Graphics.FillRectangle(b, r);
             }
-            using (Pen pen = new Pen(P.AccentText, 2f))
+            SmoothingMode prev = e.Graphics.SmoothingMode;
+            try
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                e.Graphics.DrawLine(pen, r.Left + 3, r.Top + r.Height / 2, r.Left + r.Width / 2 - 1, r.Bottom - 4);
-                e.Graphics.DrawLine(pen, r.Left + r.Width / 2 - 1, r.Bottom - 4, r.Right - 3, r.Top + 4);
+                using (Pen pen = new Pen(P.AccentText, 2f))
+                {
+                    e.Graphics.DrawLine(pen, r.Left + 3, r.Top + r.Height / 2, r.Left + r.Width / 2 - 1, r.Bottom - 4);
+                    e.Graphics.DrawLine(pen, r.Left + r.Width / 2 - 1, r.Bottom - 4, r.Right - 3, r.Top + 4);
+                }
+            }
+            finally
+            {
+                e.Graphics.SmoothingMode = prev;
             }
         }
     }

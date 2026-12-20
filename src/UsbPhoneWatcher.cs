@@ -54,7 +54,16 @@ namespace PCMonitor
             {
                 client = new TcpClient();
                 IAsyncResult ar = client.BeginConnect("127.0.0.1", 5037, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(1500))
+                bool connected = false;
+                try
+                {
+                    connected = ar.AsyncWaitHandle.WaitOne(1500);
+                }
+                finally
+                {
+                    try { ar.AsyncWaitHandle.Close(); } catch { }
+                }
+                if (!connected)
                 {
                     try { client.Close(); } catch { }
                     return false;

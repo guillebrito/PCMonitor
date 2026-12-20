@@ -127,8 +127,6 @@ namespace PCMonitor
                 if (NvProc != null)
                 {
                     try { if (!NvProc.HasExited) NvProc.Kill(); } catch { }
-                    try { NvProc.Dispose(); } catch { }
-                    NvProc = null;
                 }
             }
         }
@@ -914,9 +912,14 @@ namespace PCMonitor
 
                     p = Process.Start(psi);
                     lock (NvProcLock) { NvProc = p; }
+                    if (!Running) break;
 
-                    while (Running && IsClientActive() && !p.HasExited)
+                    while (Running && IsClientActive())
                     {
+                        bool exited;
+                        try { exited = p.HasExited; } catch { break; }
+                        if (exited) break;
+
                         if (LastClientPage >= 2 && !HasActiveRtssGame)
                         {
                             if (page2IdleSinceUtc == DateTime.MinValue) page2IdleSinceUtc = DateTime.UtcNow;
@@ -953,7 +956,15 @@ namespace PCMonitor
                 }
                 finally
                 {
-                    StopNvidiaProcess();
+                    lock (NvProcLock)
+                    {
+                        if (NvProc == p) NvProc = null;
+                    }
+                    if (p != null)
+                    {
+                        try { if (!p.HasExited) p.Kill(); } catch { }
+                        try { p.Dispose(); } catch { }
+                    }
                 }
 
                 if (Running && IsClientActive()) Thread.Sleep(3000);
@@ -987,20 +998,24 @@ namespace PCMonitor
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory"))
+                using (ManagementObjectCollection results = searcher.Get())
                 {
-                    foreach (ManagementObject obj in searcher.Get())
+                    foreach (ManagementObject obj in results)
                     {
-                        object cfg = obj["ConfiguredClockSpeed"];
-                        if (cfg != null)
+                        using (ManagementObject mo = obj)
                         {
-                            int v;
-                            if (int.TryParse(cfg.ToString(), out v) && v > 0) return v;
-                        }
-                        object spd = obj["Speed"];
-                        if (spd != null)
-                        {
-                            int v;
-                            if (int.TryParse(spd.ToString(), out v) && v > 0) return v;
+                            object cfg = mo["ConfiguredClockSpeed"];
+                            if (cfg != null)
+                            {
+                                int v;
+                                if (int.TryParse(cfg.ToString(), out v) && v > 0) return v;
+                            }
+                            object spd = mo["Speed"];
+                            if (spd != null)
+                            {
+                                int v;
+                                if (int.TryParse(spd.ToString(), out v) && v > 0) return v;
+                            }
                         }
                     }
                 }
@@ -1259,6 +1274,7 @@ namespace PCMonitor
         public static string GetStatsJsonCached()
         {
             DateTime now = DateTime.UtcNow;
+            long genAtStart;
             lock (StatsCacheLock)
             {
                 if (!string.IsNullOrEmpty(CachedStatsJson) && (now - CachedStatsUtc).TotalMilliseconds < 250.0)
@@ -1267,13 +1283,17 @@ namespace PCMonitor
                     return CachedStatsJson;
                 }
                 StatsCacheMisses++;
+                genAtStart = StatsCacheGen;
             }
 
             string fresh = BuildStatsJson();
             lock (StatsCacheLock)
             {
-                CachedStatsJson = fresh;
-                CachedStatsUtc = DateTime.UtcNow;
+                if (StatsCacheGen == genAtStart)
+                {
+                    CachedStatsJson = fresh;
+                    CachedStatsUtc = DateTime.UtcNow;
+                }
             }
             return fresh;
         }

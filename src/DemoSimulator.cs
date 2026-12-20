@@ -486,9 +486,9 @@ namespace PCMonitor
 
         public static string BuildDiscordJson()
         {
-            double t = (DateTime.UtcNow - StartedUtc).TotalSeconds;
             lock (StateLock)
             {
+                double t = (DateTime.UtcNow - StartedUtc).TotalSeconds;
                 if (DemoParticipants.Count == 0) ResetMatchesLocked();
                 int speakerIdx = DemoParticipants.Count > 0 ? (((int)(t / 2.6)) % DemoParticipants.Count) : 0;
                 StringBuilder sb = new StringBuilder();
@@ -639,9 +639,13 @@ namespace PCMonitor
 
         public static string BuildStatsJson(long uiVersion, string theme, string prefsJson)
         {
-            double t = (DateTime.UtcNow - StartedUtc).TotalSeconds;
+            double t;
             bool gameActive;
-            lock (StateLock) { gameActive = GameActive; }
+            lock (StateLock)
+            {
+                t = (DateTime.UtcNow - StartedUtc).TotalSeconds;
+                gameActive = GameActive;
+            }
 
             double cpuUsage = gameActive ? (52.0 + 18.0 * Math.Sin(t * 0.45) + 6.0 * Math.Cos(t * 1.1)) : (12.0 + 4.0 * Math.Sin(t * 0.3));
             double cpuTemp = gameActive ? (64.0 + 6.0 * Math.Sin(t * 0.25)) : (41.0 + 2.0 * Math.Sin(t * 0.2));
@@ -941,15 +945,23 @@ namespace PCMonitor
 
         public static string BuildWidgetsJson()
         {
-            List<DemoMatch> snapshot;
             bool hasLive = false;
+            string bocaJson;
+            string argJson;
+            string selJson;
+            string eurJson;
+            string otrosJson;
             lock (StateLock)
             {
-                snapshot = new List<DemoMatch>(Matches);
-                for (int i = 0; i < snapshot.Count; i++)
+                for (int i = 0; i < Matches.Count; i++)
                 {
-                    if (!snapshot[i].IsFinished) hasLive = true;
+                    if (!Matches[i].IsFinished) hasLive = true;
                 }
+                bocaJson = BuildGroupBoardJson(Matches, null, "boca");
+                argJson = BuildGroupBoardJson(Matches, null, "arg");
+                selJson = BuildGroupBoardJson(Matches, null, "selecciones");
+                eurJson = BuildGroupBoardJson(Matches, null, "europa");
+                otrosJson = BuildGroupBoardJson(Matches, null, "otros");
             }
 
             StringBuilder sb = new StringBuilder();
@@ -960,11 +972,11 @@ namespace PCMonitor
             sb.Append("\"city\":\"San Miguel de Tucumán (DEMO)\",");
             sb.Append("\"weather\":").Append(BuildWeatherJson()).Append(",");
             sb.Append("\"futbolLists\":{");
-            sb.Append("\"boca\":[").Append(BuildGroupBoardJson(snapshot, null, "boca")).Append("],");
-            sb.Append("\"arg\":[").Append(BuildGroupBoardJson(snapshot, null, "arg")).Append("],");
-            sb.Append("\"selecciones\":[").Append(BuildGroupBoardJson(snapshot, null, "selecciones")).Append("],");
-            sb.Append("\"europa\":[").Append(BuildGroupBoardJson(snapshot, null, "europa")).Append("],");
-            sb.Append("\"otros\":[").Append(BuildGroupBoardJson(snapshot, null, "otros")).Append("]");
+            sb.Append("\"boca\":[").Append(bocaJson).Append("],");
+            sb.Append("\"arg\":[").Append(argJson).Append("],");
+            sb.Append("\"selecciones\":[").Append(selJson).Append("],");
+            sb.Append("\"europa\":[").Append(eurJson).Append("],");
+            sb.Append("\"otros\":[").Append(otrosJson).Append("]");
             sb.Append("}}");
             return sb.ToString();
         }
@@ -989,9 +1001,9 @@ namespace PCMonitor
 
         public static string GetMatchSummaryJson(string evId)
         {
-            DemoMatch m = null;
             lock (StateLock)
             {
+                DemoMatch m = null;
                 for (int i = 0; i < Matches.Count; i++)
                 {
                     if (string.Equals(Matches[i].Id, evId, StringComparison.Ordinal))
@@ -1004,86 +1016,86 @@ namespace PCMonitor
                 {
                     m = Matches[0];
                 }
+                if (m == null) return "{\"ok\":false,\"error\":\"Partido demo no encontrado\"}";
+
+                string[] homeXI = (m.HomeId == "5")
+                    ? new string[] { "S. Romero", "L. Advíncula", "C. Lema", "M. Rojo", "L. Blanco", "G. Fernández", "C. Medina", "K. Zenón", "E. Zeballos", "E. Cavani", "M. Merentiel" }
+                    : new string[] { "D. Sand", "G. Bettini", "J. Orellana", "A. Dattola", "D. Banegas", "G. Abregú", "M. García", "J. Cuevas", "L. Fedele", "N. Moreno", "J. Arias" };
+                string[] awayXI = (m.AwayId == "16")
+                    ? new string[] { "F. Armani", "F. Bustos", "G. Pezzella", "P. Díaz", "M. Acuña", "M. Kranevitter", "S. Simón", "M. Meza", "C. Echeverri", "F. Colidio", "M. Borja" }
+                    : new string[] { "N. Losada", "J. Barinaga", "A. Rébola", "M. Moreno", "M. Ibacache", "S. Longo", "U. Sánchez", "F. González", "B. Reyna", "L. Passerini", "F. Jara" };
+
+                int hPass = 412;
+                int aPass = 348;
+                int hAcc = 356;
+                int aAcc = 289;
+
+                StringBuilder sb = new StringBuilder();
+                sb.Append("{\"ok\":true,\"summary\":{");
+                sb.Append("\"header\":{\"id\":\"").Append(m.Id).Append("\",\"competitions\":[");
+                sb.Append("{\"id\":\"").Append(m.Id).Append("\",\"venue\":{\"fullName\":\"").Append(Program.Esc(m.Venue))
+                  .Append("\",\"address\":{\"city\":\"").Append(Program.Esc(m.VenueCity)).Append("\"}},");
+                sb.Append("\"competitors\":[");
+                sb.Append("{\"id\":\"").Append(m.HomeId).Append("\",\"homeAway\":\"home\",\"score\":\"").Append(m.HomeScore)
+                  .Append("\",\"team\":{\"id\":\"").Append(m.HomeId).Append("\",\"displayName\":\"").Append(Program.Esc(m.HomeName))
+                  .Append("\",\"logos\":[{\"href\":\"").Append(Program.Esc(m.HomeLogo)).Append("\"}]}},");
+                sb.Append("{\"id\":\"").Append(m.AwayId).Append("\",\"homeAway\":\"away\",\"score\":\"").Append(m.AwayScore)
+                  .Append("\",\"team\":{\"id\":\"").Append(m.AwayId).Append("\",\"displayName\":\"").Append(Program.Esc(m.AwayName))
+                  .Append("\",\"logos\":[{\"href\":\"").Append(Program.Esc(m.AwayLogo)).Append("\"}]}}");
+                sb.Append("]}]},");
+
+                sb.Append("\"keyEvents\":[");
+                for (int i = 0; i < m.Events.Count; i++)
+                {
+                    DemoMatchEvent e = m.Events[i];
+                    if (i > 0) sb.Append(",");
+                    sb.Append("{\"type\":{\"text\":\"").Append(Program.Esc(e.TypeText)).Append("\"},");
+                    sb.Append("\"clock\":{\"displayValue\":\"").Append(Program.Esc(e.Minute)).Append("\"},");
+                    sb.Append("\"team\":{\"id\":\"").Append(Program.Esc(e.TeamId)).Append("\"},");
+                    sb.Append("\"scoringPlay\":").Append(e.ScoringPlay ? "true" : "false").Append(",");
+                    sb.Append("\"text\":\"").Append(Program.Esc(e.Text)).Append("\",");
+                    sb.Append("\"participants\":[{\"athlete\":{\"displayName\":\"").Append(Program.Esc(e.Player)).Append("\"}}]}");
+                }
+                sb.Append("],");
+
+                sb.Append("\"boxscore\":{\"teams\":[");
+                sb.Append("{\"homeAway\":\"home\",\"team\":{\"id\":\"").Append(m.HomeId).Append("\",\"displayName\":\"").Append(Program.Esc(m.HomeName)).Append("\"},\"statistics\":[");
+                sb.Append("{\"name\":\"possessionPct\",\"displayValue\":\"").Append(m.HomePoss).Append("\"},");
+                sb.Append("{\"name\":\"totalShots\",\"displayValue\":\"").Append(m.HomeShots).Append("\"},");
+                sb.Append("{\"name\":\"shotsOnTarget\",\"displayValue\":\"").Append(m.HomeOnTarget).Append("\"},");
+                sb.Append("{\"name\":\"wonCorners\",\"displayValue\":\"").Append(m.HomeCorners).Append("\"},");
+                sb.Append("{\"name\":\"foulsCommitted\",\"displayValue\":\"").Append(m.HomeFouls).Append("\"},");
+                sb.Append("{\"name\":\"offsides\",\"displayValue\":\"2\"},");
+                sb.Append("{\"name\":\"saves\",\"displayValue\":\"3\"},");
+                sb.Append("{\"name\":\"totalPasses\",\"displayValue\":\"").Append(hPass).Append("\"},");
+                sb.Append("{\"name\":\"accuratePasses\",\"displayValue\":\"").Append(hAcc).Append("\"},");
+                sb.Append("{\"name\":\"blockedShots\",\"displayValue\":\"2\"},");
+                sb.Append("{\"name\":\"totalTackles\",\"displayValue\":\"18\"},");
+                sb.Append("{\"name\":\"yellowCards\",\"displayValue\":\"").Append(m.HomeYellow).Append("\"},");
+                sb.Append("{\"name\":\"redCards\",\"displayValue\":\"").Append(m.HomeRed).Append("\"}");
+                sb.Append("]},");
+                sb.Append("{\"homeAway\":\"away\",\"team\":{\"id\":\"").Append(m.AwayId).Append("\",\"displayName\":\"").Append(Program.Esc(m.AwayName)).Append("\"},\"statistics\":[");
+                sb.Append("{\"name\":\"possessionPct\",\"displayValue\":\"").Append(100 - m.HomePoss).Append("\"},");
+                sb.Append("{\"name\":\"totalShots\",\"displayValue\":\"").Append(m.AwayShots).Append("\"},");
+                sb.Append("{\"name\":\"shotsOnTarget\",\"displayValue\":\"").Append(m.AwayOnTarget).Append("\"},");
+                sb.Append("{\"name\":\"wonCorners\",\"displayValue\":\"").Append(m.AwayCorners).Append("\"},");
+                sb.Append("{\"name\":\"foulsCommitted\",\"displayValue\":\"").Append(m.AwayFouls).Append("\"},");
+                sb.Append("{\"name\":\"offsides\",\"displayValue\":\"1\"},");
+                sb.Append("{\"name\":\"saves\",\"displayValue\":\"5\"},");
+                sb.Append("{\"name\":\"totalPasses\",\"displayValue\":\"").Append(aPass).Append("\"},");
+                sb.Append("{\"name\":\"accuratePasses\",\"displayValue\":\"").Append(aAcc).Append("\"},");
+                sb.Append("{\"name\":\"blockedShots\",\"displayValue\":\"3\"},");
+                sb.Append("{\"name\":\"totalTackles\",\"displayValue\":\"14\"},");
+                sb.Append("{\"name\":\"yellowCards\",\"displayValue\":\"").Append(m.AwayYellow).Append("\"},");
+                sb.Append("{\"name\":\"redCards\",\"displayValue\":\"").Append(m.AwayRed).Append("\"}");
+                sb.Append("]}]},");
+
+                sb.Append("\"rosters\":[");
+                sb.Append(BuildRosterJson(m.HomeId, m.HomeName, "home", homeXI)).Append(",");
+                sb.Append(BuildRosterJson(m.AwayId, m.AwayName, "away", awayXI));
+                sb.Append("]}}");
+                return sb.ToString();
             }
-            if (m == null) return "{\"ok\":false,\"error\":\"Partido demo no encontrado\"}";
-
-            string[] homeXI = (m.HomeId == "5")
-                ? new string[] { "S. Romero", "L. Advíncula", "C. Lema", "M. Rojo", "L. Blanco", "G. Fernández", "C. Medina", "K. Zenón", "E. Zeballos", "E. Cavani", "M. Merentiel" }
-                : new string[] { "D. Sand", "G. Bettini", "J. Orellana", "A. Dattola", "D. Banegas", "G. Abregú", "M. García", "J. Cuevas", "L. Fedele", "N. Moreno", "J. Arias" };
-            string[] awayXI = (m.AwayId == "16")
-                ? new string[] { "F. Armani", "F. Bustos", "G. Pezzella", "P. Díaz", "M. Acuña", "M. Kranevitter", "S. Simón", "M. Meza", "C. Echeverri", "F. Colidio", "M. Borja" }
-                : new string[] { "N. Losada", "J. Barinaga", "A. Rébola", "M. Moreno", "M. Ibacache", "S. Longo", "U. Sánchez", "F. González", "B. Reyna", "L. Passerini", "F. Jara" };
-
-            int hPass = 412;
-            int aPass = 348;
-            int hAcc = 356;
-            int aAcc = 289;
-
-            StringBuilder sb = new StringBuilder();
-            sb.Append("{\"ok\":true,\"summary\":{");
-            sb.Append("\"header\":{\"id\":\"").Append(m.Id).Append("\",\"competitions\":[");
-            sb.Append("{\"id\":\"").Append(m.Id).Append("\",\"venue\":{\"fullName\":\"").Append(Program.Esc(m.Venue))
-              .Append("\",\"address\":{\"city\":\"").Append(Program.Esc(m.VenueCity)).Append("\"}},");
-            sb.Append("\"competitors\":[");
-            sb.Append("{\"id\":\"").Append(m.HomeId).Append("\",\"homeAway\":\"home\",\"score\":\"").Append(m.HomeScore)
-              .Append("\",\"team\":{\"id\":\"").Append(m.HomeId).Append("\",\"displayName\":\"").Append(Program.Esc(m.HomeName))
-              .Append("\",\"logos\":[{\"href\":\"").Append(Program.Esc(m.HomeLogo)).Append("\"}]}},");
-            sb.Append("{\"id\":\"").Append(m.AwayId).Append("\",\"homeAway\":\"away\",\"score\":\"").Append(m.AwayScore)
-              .Append("\",\"team\":{\"id\":\"").Append(m.AwayId).Append("\",\"displayName\":\"").Append(Program.Esc(m.AwayName))
-              .Append("\",\"logos\":[{\"href\":\"").Append(Program.Esc(m.AwayLogo)).Append("\"}]}}");
-            sb.Append("]}]},");
-
-            sb.Append("\"keyEvents\":[");
-            for (int i = 0; i < m.Events.Count; i++)
-            {
-                DemoMatchEvent e = m.Events[i];
-                if (i > 0) sb.Append(",");
-                sb.Append("{\"type\":{\"text\":\"").Append(Program.Esc(e.TypeText)).Append("\"},");
-                sb.Append("\"clock\":{\"displayValue\":\"").Append(Program.Esc(e.Minute)).Append("\"},");
-                sb.Append("\"team\":{\"id\":\"").Append(Program.Esc(e.TeamId)).Append("\"},");
-                sb.Append("\"scoringPlay\":").Append(e.ScoringPlay ? "true" : "false").Append(",");
-                sb.Append("\"text\":\"").Append(Program.Esc(e.Text)).Append("\",");
-                sb.Append("\"participants\":[{\"athlete\":{\"displayName\":\"").Append(Program.Esc(e.Player)).Append("\"}}]}");
-            }
-            sb.Append("],");
-
-            sb.Append("\"boxscore\":{\"teams\":[");
-            sb.Append("{\"homeAway\":\"home\",\"team\":{\"id\":\"").Append(m.HomeId).Append("\",\"displayName\":\"").Append(Program.Esc(m.HomeName)).Append("\"},\"statistics\":[");
-            sb.Append("{\"name\":\"possessionPct\",\"displayValue\":\"").Append(m.HomePoss).Append("\"},");
-            sb.Append("{\"name\":\"totalShots\",\"displayValue\":\"").Append(m.HomeShots).Append("\"},");
-            sb.Append("{\"name\":\"shotsOnTarget\",\"displayValue\":\"").Append(m.HomeOnTarget).Append("\"},");
-            sb.Append("{\"name\":\"wonCorners\",\"displayValue\":\"").Append(m.HomeCorners).Append("\"},");
-            sb.Append("{\"name\":\"foulsCommitted\",\"displayValue\":\"").Append(m.HomeFouls).Append("\"},");
-            sb.Append("{\"name\":\"offsides\",\"displayValue\":\"2\"},");
-            sb.Append("{\"name\":\"saves\",\"displayValue\":\"3\"},");
-            sb.Append("{\"name\":\"totalPasses\",\"displayValue\":\"").Append(hPass).Append("\"},");
-            sb.Append("{\"name\":\"accuratePasses\",\"displayValue\":\"").Append(hAcc).Append("\"},");
-            sb.Append("{\"name\":\"blockedShots\",\"displayValue\":\"2\"},");
-            sb.Append("{\"name\":\"totalTackles\",\"displayValue\":\"18\"},");
-            sb.Append("{\"name\":\"yellowCards\",\"displayValue\":\"").Append(m.HomeYellow).Append("\"},");
-            sb.Append("{\"name\":\"redCards\",\"displayValue\":\"").Append(m.HomeRed).Append("\"}");
-            sb.Append("]},");
-            sb.Append("{\"homeAway\":\"away\",\"team\":{\"id\":\"").Append(m.AwayId).Append("\",\"displayName\":\"").Append(Program.Esc(m.AwayName)).Append("\"},\"statistics\":[");
-            sb.Append("{\"name\":\"possessionPct\",\"displayValue\":\"").Append(100 - m.HomePoss).Append("\"},");
-            sb.Append("{\"name\":\"totalShots\",\"displayValue\":\"").Append(m.AwayShots).Append("\"},");
-            sb.Append("{\"name\":\"shotsOnTarget\",\"displayValue\":\"").Append(m.AwayOnTarget).Append("\"},");
-            sb.Append("{\"name\":\"wonCorners\",\"displayValue\":\"").Append(m.AwayCorners).Append("\"},");
-            sb.Append("{\"name\":\"foulsCommitted\",\"displayValue\":\"").Append(m.AwayFouls).Append("\"},");
-            sb.Append("{\"name\":\"offsides\",\"displayValue\":\"1\"},");
-            sb.Append("{\"name\":\"saves\",\"displayValue\":\"5\"},");
-            sb.Append("{\"name\":\"totalPasses\",\"displayValue\":\"").Append(aPass).Append("\"},");
-            sb.Append("{\"name\":\"accuratePasses\",\"displayValue\":\"").Append(aAcc).Append("\"},");
-            sb.Append("{\"name\":\"blockedShots\",\"displayValue\":\"3\"},");
-            sb.Append("{\"name\":\"totalTackles\",\"displayValue\":\"14\"},");
-            sb.Append("{\"name\":\"yellowCards\",\"displayValue\":\"").Append(m.AwayYellow).Append("\"},");
-            sb.Append("{\"name\":\"redCards\",\"displayValue\":\"").Append(m.AwayRed).Append("\"}");
-            sb.Append("]}]},");
-
-            sb.Append("\"rosters\":[");
-            sb.Append(BuildRosterJson(m.HomeId, m.HomeName, "home", homeXI)).Append(",");
-            sb.Append(BuildRosterJson(m.AwayId, m.AwayName, "away", awayXI));
-            sb.Append("]}}");
-            return sb.ToString();
         }
 
         private static string DemoTierJson(double cpu, double gpu, double cpuMax, double gpuMax, int cnt)

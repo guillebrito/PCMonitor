@@ -467,10 +467,13 @@
         else if (idx === 1 && typeof renderPage1Stats === 'function') renderPage1Stats(lastStatsData);
         else if (idx === 3 && typeof updatePipMediaUI === 'function') updatePipMediaUI(lastStatsData.media, lastStatsData.audio);
       }
-      if (idx === 2 && typeof updateClock === 'function') {
-        updateClock();
-        if (typeof syncMatchListScrollAnchor === 'function') {
-          requestAnimationFrame(() => syncMatchListScrollAnchor());
+      if (idx === 2) {
+        if (typeof flushFutbolRenderIfDirty === 'function') flushFutbolRenderIfDirty();
+        if (typeof updateClock === 'function') {
+          updateClock();
+          if (typeof syncMatchListScrollAnchor === 'function') {
+            requestAnimationFrame(() => syncMatchListScrollAnchor());
+          }
         }
       }
       if (idx === 0 && typeof schedulePoll === 'function') {
@@ -657,7 +660,7 @@
       battAlertState.timer = null;
       battAlertState.currentTier = '';
       const banner = document.getElementById('battAlertBanner');
-      if (banner) banner.classList.remove('show');
+      if (banner) banner.classList.remove('show', 'mild', 'low20', 'crit10');
     }
 
     function evaluateBatteryAlerts(pct, charging) {
@@ -806,9 +809,11 @@
       clearInterval(audioHubDevTimer);
       clearInterval(audioHubSessTimer);
       audioHubDevTimer = setInterval(() => {
+        if (appHidden || document.hidden || pcOfflineMode) return;
         if (modal.classList.contains('open')) loadAudioHubDevices(true);
       }, 2000);
       audioHubSessTimer = setInterval(() => {
+        if (appHidden || document.hidden || pcOfflineMode) return;
         if (modal.classList.contains('open')) loadAudioHubSessions(true);
       }, 2500);
     }
@@ -1523,9 +1528,9 @@
         const statsUrl = apiUrl('/api/stats?page=' + encodeURIComponent(currentPageIdx));
         if (!statsUrl) throw new Error('PC URL empty');
         let fetchOpts = { cache: 'no-store' };
-        if (IS_NATIVE_APK && typeof AbortController !== 'undefined') {
+        if (typeof AbortController !== 'undefined') {
           const ac = new AbortController();
-          const abortMs = pcOfflineMode ? 1200 : 2500;
+          const abortMs = (IS_NATIVE_APK && pcOfflineMode) ? 1200 : 6000;
           statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
           fetchOpts.signal = ac.signal;
         }
@@ -1641,6 +1646,7 @@
           if (pcConsecutiveFailures >= 2 || noUrl) {
             const enteringOffline = !pcOfflineMode;
             pcOfflineMode = true;
+            if (typeof syncPipAvailability === 'function') syncPipAvailability(false);
             document.getElementById('connDot').className = 'status-dot offline';
             document.getElementById('connDot2').className = 'status-dot offline';
             document.getElementById('connText').textContent = 'PC APAGADA';
@@ -1683,6 +1689,7 @@
           document.getElementById('connText').textContent = 'RECONECTANDO';
         }
       } finally {
+        if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
         inFlight = false;
       }
     }

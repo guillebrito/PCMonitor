@@ -398,8 +398,11 @@ namespace PCMonitor
             bool hasSentFrame = false;
             MemoryStream ms = new MemoryStream(131072);
             EncoderParameters ep = new EncoderParameters(1);
-            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+            EncoderParameter qualityParam = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+            ep.Param[0] = qualityParam;
             byte[] crlf = new byte[] { 13, 10 };
+            IntPtr cachedHwnd = IntPtr.Zero;
+            int lastScanTick = 0;
 
             try
             {
@@ -419,9 +422,19 @@ namespace PCMonitor
                 while (Program.IsRunning() && Interlocked.Read(ref ActiveStreamId) == myId)
                 {
                     sw.Restart();
-                    string title;
-                    int w, h;
-                    IntPtr hwnd = FindPipWindow(out title, out w, out h);
+                    int nowScanTick = Environment.TickCount;
+                    bool needScan = (cachedHwnd == IntPtr.Zero)
+                        || !IsWindow(cachedHwnd)
+                        || !IsWindowVisible(cachedHwnd)
+                        || unchecked(nowScanTick - lastScanTick) >= 1000;
+                    if (needScan)
+                    {
+                        string title;
+                        int w, h;
+                        cachedHwnd = FindPipWindow(out title, out w, out h);
+                        lastScanTick = nowScanTick;
+                    }
+                    IntPtr hwnd = cachedHwnd;
                     if (hwnd == IntPtr.Zero) break;
 
                     if (IsWindow(hwnd) && !IsIconic(hwnd))
@@ -526,6 +539,7 @@ namespace PCMonitor
                 try { if (rawG != null) rawG.Dispose(); } catch { }
                 try { if (raw != null) raw.Dispose(); } catch { }
                 try { ms.Dispose(); } catch { }
+                try { if (qualityParam != null) qualityParam.Dispose(); } catch { }
                 try { ep.Dispose(); } catch { }
             }
         }

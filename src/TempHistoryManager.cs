@@ -288,9 +288,9 @@ namespace PCMonitor
             {
                 TimeSpan rem = targetUtc - DateTime.UtcNow;
                 if (rem.TotalMilliseconds <= 0) return true;
-                int ms = rem.TotalMilliseconds > 1000 ? 1000 : (int)Math.Ceiling(rem.TotalMilliseconds);
-                if (ms < 50) ms = 50;
-                Thread.Sleep(ms);
+                int remMs = rem.TotalMilliseconds > int.MaxValue ? int.MaxValue : (int)Math.Ceiling(rem.TotalMilliseconds);
+                if (remMs < 50) remMs = 50;
+                if (Program.ShutdownEvent.WaitOne(remMs)) return false;
             }
             return false;
         }
@@ -765,10 +765,7 @@ namespace PCMonitor
             {
                 Directory.CreateDirectory(dir);
             }
-            string tmpPath = path + ".tmp";
-            File.WriteAllText(tmpPath, sb.ToString(), new UTF8Encoding(false));
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmpPath, path);
+            Program.WriteFileAtomically(path, sb.ToString());
         }
 
         private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)

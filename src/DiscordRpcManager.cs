@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Net;
@@ -37,6 +38,7 @@ namespace PCMonitor
         private static readonly object PipeLock = new object();
         private static readonly object StateLock = new object();
         private static readonly object FreqLock = new object();
+        private static readonly object ConfigSaveLock = new object();
         private static readonly List<FrequentChannel> FrequentChannels = new List<FrequentChannel>();
         private static bool FreqLoaded = false;
         private const int MaxFrequentChannels = 8;
@@ -213,21 +215,24 @@ namespace PCMonitor
 
         private static void SaveConfig()
         {
-            try
+            lock (ConfigSaveLock)
             {
-                StringBuilder sb = new StringBuilder();
-                sb.Append("{\r\n");
-                sb.Append("  \"clientId\": \"").Append(Program.Esc(ClientId)).Append("\",\r\n");
-                sb.Append("  \"clientSecret\": \"").Append(Program.Esc(ClientSecret)).Append("\",\r\n");
-                sb.Append("  \"redirectUri\": \"").Append(Program.Esc(RedirectUri)).Append("\",\r\n");
-                sb.Append("  \"accessToken\": \"").Append(Program.Esc(AccessToken)).Append("\",\r\n");
-                sb.Append("  \"refreshToken\": \"").Append(Program.Esc(RefreshToken)).Append("\"\r\n");
-                sb.Append("}\r\n");
-                File.WriteAllText(ConfigPath, sb.ToString(), new UTF8Encoding(false));
-            }
-            catch (Exception ex)
-            {
-                AppLogger.LogError("DiscordRpcManager.SaveConfig", ex);
+                try
+                {
+                    StringBuilder sb = new StringBuilder();
+                    sb.Append("{\r\n");
+                    sb.Append("  \"clientId\": \"").Append(Program.Esc(ClientId)).Append("\",\r\n");
+                    sb.Append("  \"clientSecret\": \"").Append(Program.Esc(ClientSecret)).Append("\",\r\n");
+                    sb.Append("  \"redirectUri\": \"").Append(Program.Esc(RedirectUri)).Append("\",\r\n");
+                    sb.Append("  \"accessToken\": \"").Append(Program.Esc(AccessToken)).Append("\",\r\n");
+                    sb.Append("  \"refreshToken\": \"").Append(Program.Esc(RefreshToken)).Append("\"\r\n");
+                    sb.Append("}\r\n");
+                    Program.WriteFileAtomically(ConfigPath, sb.ToString());
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError("DiscordRpcManager.SaveConfig", ex);
+                }
             }
         }
 
@@ -453,13 +458,13 @@ namespace PCMonitor
             {
                 for (int i = 0; i < evts.Length; i++)
                 {
-                    SafeSendCommand("{\"cmd\":\"UNSUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(prevCh) + "\"},\"nonce\":\"unsub_" + (NonceCounter++) + "\"}");
+                    SafeSendCommand("{\"cmd\":\"UNSUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(prevCh) + "\"},\"nonce\":\"unsub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                 }
             }
 
             for (int i = 0; i < evts.Length; i++)
             {
-                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\"},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
+                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"" + evts[i] + "\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\"},\"nonce\":\"sub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
             }
         }
 
@@ -545,7 +550,7 @@ namespace PCMonitor
                 ChannelId = chId;
                 GuildId = guildId;
             }
-            SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + (NonceCounter++) + "\"}");
+            SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + Interlocked.Increment(ref NonceCounter) + "\"}");
             SubscribeChannelEvents(chId);
         }
 
@@ -616,29 +621,58 @@ namespace PCMonitor
 
         private static void RequestAuthorize()
         {
-            string nonce = "authz_" + (NonceCounter++);
-            string json = "{\"cmd\":\"AUTHORIZE\",\"args\":{\"client_id\":\"" + ClientId + "\",\"scopes\":[\"rpc\"]},\"nonce\":\"" + nonce + "\"}";
+            string nonce = "authz_" + Interlocked.Increment(ref NonceCounter);
+            string json = "{\"cmd\":\"AUTHORIZE\",\"args\":{\"client_id\":\"" + Program.Esc(ClientId) + "\",\"scopes\":[\"rpc\"]},\"nonce\":\"" + nonce + "\"}";
             SendFrame(1, json);
         }
 
         private static void SendAuthenticate()
         {
-            string nonce = "auth_" + (NonceCounter++);
-            string json = "{\"cmd\":\"AUTHENTICATE\",\"args\":{\"access_token\":\"" + AccessToken + "\"},\"nonce\":\"" + nonce + "\"}";
+            string nonce = "auth_" + Interlocked.Increment(ref NonceCounter);
+            string json = "{\"cmd\":\"AUTHENTICATE\",\"args\":{\"access_token\":\"" + Program.Esc(AccessToken) + "\"},\"nonce\":\"" + nonce + "\"}";
             SendFrame(1, json);
+        }
+
+        private static bool IsDiscordRunning()
+        {
+            Process[] procs = null;
+            try
+            {
+                procs = Process.GetProcessesByName("Discord");
+                return procs != null && procs.Length > 0;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (procs != null)
+                {
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        try { if (procs[i] != null) procs[i].Dispose(); } catch { }
+                    }
+                }
+            }
         }
 
         private static NamedPipeClientStream ConnectPipe()
         {
+            if (!IsDiscordRunning()) return null;
             for (int i = 0; i < 10; i++)
             {
+                NamedPipeClientStream p = null;
                 try
                 {
-                    NamedPipeClientStream p = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
-                    p.Connect(300);
+                    p = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
+                    p.Connect(80);
                     return p;
                 }
-                catch { }
+                catch
+                {
+                    if (p != null) { try { p.Dispose(); } catch { } }
+                }
             }
             return null;
         }
@@ -710,11 +744,7 @@ namespace PCMonitor
                     sb.Append("\r\n");
                 }
                 sb.Append("]\r\n");
-                string path = ChannelsPath;
-                string tmp = path + ".tmp";
-                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
+                Program.WriteFileAtomically(ChannelsPath, sb.ToString());
             }
             catch (Exception ex)
             {
@@ -760,7 +790,7 @@ namespace PCMonitor
             if (!isConn) return false;
             try
             {
-                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\",\"force\":true},\"nonce\":\"jvc_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\",\"force\":true},\"nonce\":\"jvc_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 SendFrame(1, json);
                 return true;
             }
@@ -794,7 +824,11 @@ namespace PCMonitor
         public static void RunLoop()
         {
             EnsureFrequentChannelsLoaded();
-            if (!LoadConfig()) return;
+            while (Program.Running && !LoadConfig())
+            {
+                Program.ShutdownEvent.WaitOne(10000);
+            }
+            if (!Program.Running) return;
 
             while (Program.Running)
             {
@@ -811,7 +845,7 @@ namespace PCMonitor
                     lock (PipeLock) { Pipe = p; }
 
                     // Step 1: Handshake
-                    SendFrame(0, "{\"v\":1,\"client_id\":\"" + ClientId + "\"}");
+                    SendFrame(0, "{\"v\":1,\"client_id\":\"" + Program.Esc(ClientId) + "\"}");
 
                     bool authStarted = false;
                     while (Program.Running && p.IsConnected)
@@ -877,10 +911,10 @@ namespace PCMonitor
                             else
                             {
                                 lock (StateLock) { Connected = true; ResetVoiceStateLocked(); }
-                                SafeSendCommand("{\"cmd\":\"GET_VOICE_SETTINGS\",\"args\":{},\"nonce\":\"vs_" + (NonceCounter++) + "\"}");
-                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_SETTINGS_UPDATE\",\"args\":{},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
-                                SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + (NonceCounter++) + "\"}");
-                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_CHANNEL_SELECT\",\"args\":{},\"nonce\":\"sub_" + (NonceCounter++) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"GET_VOICE_SETTINGS\",\"args\":{},\"nonce\":\"vs_" + Interlocked.Increment(ref NonceCounter) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_SETTINGS_UPDATE\",\"args\":{},\"nonce\":\"sub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + Interlocked.Increment(ref NonceCounter) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_CHANNEL_SELECT\",\"args\":{},\"nonce\":\"sub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                             }
                             continue;
                         }
@@ -960,7 +994,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mute\":" + (target ? "true" : "false") + "},\"nonce\":\"sm_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mute\":" + (target ? "true" : "false") + "},\"nonce\":\"sm_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 SendFrame(1, json);
             }
             catch { }
@@ -978,7 +1012,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"deaf\":" + (target ? "true" : "false") + "},\"nonce\":\"sd_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"deaf\":" + (target ? "true" : "false") + "},\"nonce\":\"sd_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 SendFrame(1, json);
             }
             catch { }
@@ -996,7 +1030,7 @@ namespace PCMonitor
             if (!isConn) return false;
             try
             {
-                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":null,\"force\":true},\"nonce\":\"lvc_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":null,\"force\":true},\"nonce\":\"lvc_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 SendFrame(1, json);
                 return true;
             }
@@ -1020,7 +1054,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mode\":{\"type\":\"" + target + "\"}},\"nonce\":\"vm_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mode\":{\"type\":\"" + target + "\"}},\"nonce\":\"vm_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 if (!SendFrame(1, json))
                 {
                     lock (StateLock) { VoiceMode = prev; }
@@ -1048,7 +1082,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"input\":{\"volume\":" + clamped + "}},\"nonce\":\"iv_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"input\":{\"volume\":" + clamped + "}},\"nonce\":\"iv_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 if (!SendFrame(1, json))
                 {
                     lock (StateLock) { InputVolume = prev; }
@@ -1076,7 +1110,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"output\":{\"volume\":" + clamped + "}},\"nonce\":\"ov_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"output\":{\"volume\":" + clamped + "}},\"nonce\":\"ov_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 if (!SendFrame(1, json))
                 {
                     lock (StateLock) { OutputVolume = prev; }
@@ -1105,7 +1139,7 @@ namespace PCMonitor
             }
             try
             {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"noise_suppression\":" + (target ? "true" : "false") + "},\"nonce\":\"ns_" + (NonceCounter++) + "\"}";
+                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"noise_suppression\":" + (target ? "true" : "false") + "},\"nonce\":\"ns_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 if (!SendFrame(1, json))
                 {
                     lock (StateLock) { NoiseSuppression = prev; }
@@ -1145,7 +1179,7 @@ namespace PCMonitor
             {
                 string json = "{\"cmd\":\"SET_USER_VOICE_SETTINGS\",\"args\":{\"user_id\":\"" + Program.Esc(userId) +
                               "\",\"volume\":" + clamped + ",\"mute\":" + (mute ? "true" : "false") +
-                              "},\"nonce\":\"uv_" + (NonceCounter++) + "\"}";
+                              "},\"nonce\":\"uv_" + Interlocked.Increment(ref NonceCounter) + "\"}";
                 SendFrame(1, json);
                 return true;
             }

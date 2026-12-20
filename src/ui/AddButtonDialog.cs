@@ -43,10 +43,28 @@ namespace PCMonitor
         private List<ButtonPreset> AllPresets = new List<ButtonPreset>();
         private List<ButtonPreset> FilteredPresets = new List<ButtonPreset>();
 
+        private Font BaseFont;
+        private Font TitleFont;
+        private Font CatFont;
+        private Font ActionBoldFont;
+        private Font AddBtnFont;
+        private Font ItemTitleFont;
+        private Font ItemDescFont;
+        private Font ItemTagFont;
+
         public AddButtonPresetDialog(UiPalette palette)
         {
             Palette = palette;
             BuildPresets();
+
+            BaseFont = new Font("Segoe UI", 9.0f, FontStyle.Regular);
+            TitleFont = new Font("Segoe UI", 12f, FontStyle.Bold);
+            CatFont = new Font("Segoe UI", 8.2f, FontStyle.Bold);
+            ActionBoldFont = new Font("Segoe UI", 9.0f, FontStyle.Bold);
+            AddBtnFont = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            ItemTitleFont = new Font("Segoe UI", 9.4f, FontStyle.Bold);
+            ItemDescFont = new Font("Segoe UI", 8.1f, FontStyle.Regular);
+            ItemTagFont = new Font("Segoe UI", 7.6f, FontStyle.Bold);
 
             this.Text = "Agregar botón a la Botonera";
             this.ClientSize = new Size(520, 512);
@@ -56,11 +74,11 @@ namespace PCMonitor
             this.StartPosition = FormStartPosition.CenterParent;
             this.BackColor = palette.Bg;
             this.ForeColor = palette.Text;
-            this.Font = new Font("Segoe UI", 9.0f);
+            this.Font = BaseFont;
 
             Label title = new Label();
             title.Text = "Elegí un botón predeterminado";
-            title.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+            title.Font = TitleFont;
             title.ForeColor = palette.Accent;
             title.Location = new Point(16, 12);
             title.AutoSize = true;
@@ -83,7 +101,7 @@ namespace PCMonitor
                 cb.Tag = cat;
                 cb.FlatStyle = FlatStyle.Flat;
                 cb.FlatAppearance.BorderSize = 1;
-                cb.Font = new Font("Segoe UI", 8.2f, FontStyle.Bold);
+                cb.Font = CatFont;
                 cb.Location = new Point(cx, 62);
                 int cw = 58;
                 if (cat == "Celular" || cat == "Sistema") cw = 66;
@@ -136,7 +154,7 @@ namespace PCMonitor
             macroBtn.ForeColor = palette.Accent2;
             macroBtn.FlatAppearance.BorderColor = palette.Accent2;
             macroBtn.FlatAppearance.BorderSize = 1;
-            macroBtn.Font = new Font("Segoe UI", 9.0f, FontStyle.Bold);
+            macroBtn.Font = ActionBoldFont;
             macroBtn.Location = new Point(16, 376);
             macroBtn.Size = new Size(488, 34);
             macroBtn.Cursor = Cursors.Hand;
@@ -157,7 +175,7 @@ namespace PCMonitor
             scratchBtn.ForeColor = palette.Accent;
             scratchBtn.FlatAppearance.BorderColor = palette.Accent;
             scratchBtn.FlatAppearance.BorderSize = 1;
-            scratchBtn.Font = new Font("Segoe UI", 9.0f, FontStyle.Bold);
+            scratchBtn.Font = ActionBoldFont;
             scratchBtn.Location = new Point(16, 418);
             scratchBtn.Size = new Size(488, 34);
             scratchBtn.Cursor = Cursors.Hand;
@@ -177,7 +195,7 @@ namespace PCMonitor
             AddBtn.BackColor = palette.Accent;
             AddBtn.ForeColor = Color.FromArgb(8, 12, 18);
             AddBtn.FlatAppearance.BorderSize = 0;
-            AddBtn.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            AddBtn.Font = AddBtnFont;
             AddBtn.Location = new Point(256, 464);
             AddBtn.Size = new Size(154, 34);
             AddBtn.Cursor = Cursors.Hand;
@@ -191,7 +209,7 @@ namespace PCMonitor
             cancelBtn.ForeColor = palette.Text;
             cancelBtn.FlatAppearance.BorderColor = palette.Border;
             cancelBtn.FlatAppearance.BorderSize = 1;
-            cancelBtn.Font = new Font("Segoe UI", 9.0f);
+            cancelBtn.Font = BaseFont;
             cancelBtn.Location = new Point(418, 464);
             cancelBtn.Size = new Size(86, 34);
             cancelBtn.Cursor = Cursors.Hand;
@@ -281,13 +299,33 @@ namespace PCMonitor
             Rectangle descRect = new Rectangle(e.Bounds.X + 12, e.Bounds.Y + 21, e.Bounds.Width - 20, 17);
             Rectangle tagRect = new Rectangle(e.Bounds.Right - 96, e.Bounds.Y + 5, 86, 16);
 
-            using (Font fTitle = new Font("Segoe UI", 9.4f, FontStyle.Bold))
-            using (Font fDesc = new Font("Segoe UI", 8.1f, FontStyle.Regular))
-            using (Font fTag = new Font("Segoe UI", 7.6f, FontStyle.Bold))
+            TextRenderer.DrawText(e.Graphics, p.Label, ItemTitleFont, titleRect, selected ? Palette.Accent : Palette.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, p.Description, ItemDescFont, descRect, Palette.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, p.Category.ToUpperInvariant(), ItemTagFont, tagRect, Palette.Accent2, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        }
+
+        private static void DisposeFont(ref Font f)
+        {
+            if (f != null)
             {
-                TextRenderer.DrawText(e.Graphics, p.Label, fTitle, titleRect, selected ? Palette.Accent : Palette.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(e.Graphics, p.Description, fDesc, descRect, Palette.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(e.Graphics, p.Category.ToUpperInvariant(), fTag, tagRect, Palette.Accent2, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                try { f.Dispose(); } catch { }
+                f = null;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                DisposeFont(ref BaseFont);
+                DisposeFont(ref TitleFont);
+                DisposeFont(ref CatFont);
+                DisposeFont(ref ActionBoldFont);
+                DisposeFont(ref AddBtnFont);
+                DisposeFont(ref ItemTitleFont);
+                DisposeFont(ref ItemDescFont);
+                DisposeFont(ref ItemTagFont);
             }
         }
 

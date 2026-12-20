@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace PCMonitor
@@ -54,7 +55,27 @@ namespace PCMonitor
         private Button ExitBtn;
 
         private System.Windows.Forms.Timer RefreshTimer;
+        private System.Windows.Forms.Timer SleepSaveTimer;
+        private int RefreshInFlight = 0;
         private string PrimaryUrl = "";
+
+        // Cached reusable GDI fonts (disposed in Dispose)
+        private Font BaseFont;
+        private Font HeaderTitleFont;
+        private Font HeaderSubFont;
+        private Font BadgeFont;
+        private Font NavBoldFont;
+        private Font NavRegFont;
+        private Font SubNavBoldFont;
+        private Font SubNavRegFont;
+        private Font MutedFont;
+        private Font CheckFont;
+        private Font BtnSecFont;
+        private Font UrlFont;
+        private Font DemoCheckFont;
+        private Font ListItemBoldFont;
+        private Font ListMetaBoldFont;
+        private Font ListMetaRegFont;
 
         public StatusForm(Icon icon, MonitorAppContext ctx)
         {
@@ -64,6 +85,8 @@ namespace PCMonitor
             SelectedCityLat = AppConfig.WeatherLat;
             SelectedCityLon = AppConfig.WeatherLon;
 
+            InitFonts();
+
             this.Icon = icon;
             this.Text = "PCMonitor — Panel de Control";
             this.ClientSize = new Size(620, 562);
@@ -72,7 +95,7 @@ namespace PCMonitor
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Palette.Bg;
             this.ForeColor = Palette.Text;
-            this.Font = new Font("Segoe UI", 9.0f);
+            this.Font = BaseFont;
             this.DoubleBuffered = true;
 
             BuildHeader();
@@ -104,6 +127,8 @@ namespace PCMonitor
             };
             RefreshTimer.Start();
 
+            this.Load += delegate { RefreshInfo(); };
+
             this.FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
                 if (!Program.AllowExit && e.CloseReason == CloseReason.UserClosing)
@@ -116,6 +141,79 @@ namespace PCMonitor
             RefreshInfo();
         }
 
+        private void InitFonts()
+        {
+            BaseFont = new Font("Segoe UI", 9.0f, FontStyle.Regular);
+            HeaderTitleFont = new Font("Segoe UI", 15.5f, FontStyle.Bold);
+            HeaderSubFont = new Font("Segoe UI", 10.5f, FontStyle.Regular);
+            BadgeFont = new Font("Segoe UI", 7.8f, FontStyle.Bold);
+            NavBoldFont = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            NavRegFont = new Font("Segoe UI", 9.2f, FontStyle.Regular);
+            SubNavBoldFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+            SubNavRegFont = new Font("Segoe UI", 8.8f, FontStyle.Regular);
+            MutedFont = new Font("Segoe UI", 8.4f, FontStyle.Regular);
+            CheckFont = new Font("Segoe UI", 8.8f, FontStyle.Regular);
+            BtnSecFont = new Font("Segoe UI", 8.6f, FontStyle.Regular);
+            UrlFont = new Font("Consolas", 9.8f, FontStyle.Bold);
+            DemoCheckFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            ListItemBoldFont = new Font("Segoe UI", 8.6f, FontStyle.Bold);
+            ListMetaBoldFont = new Font("Segoe UI", 7.4f, FontStyle.Bold);
+            ListMetaRegFont = new Font("Segoe UI", 7.4f, FontStyle.Regular);
+        }
+
+        private static void DisposeFont(ref Font f)
+        {
+            if (f != null)
+            {
+                try { f.Dispose(); } catch { }
+                f = null;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (RefreshTimer != null)
+                {
+                    try { RefreshTimer.Stop(); } catch { }
+                    try { RefreshTimer.Dispose(); } catch { }
+                    RefreshTimer = null;
+                }
+                if (SleepSaveTimer != null)
+                {
+                    bool pendingSave = SleepSaveTimer.Enabled;
+                    try { SleepSaveTimer.Stop(); } catch { }
+                    try { SleepSaveTimer.Dispose(); } catch { }
+                    SleepSaveTimer = null;
+                    if (pendingSave)
+                    {
+                        try { AppConfig.Save(Program.BaseDir); } catch { }
+                    }
+                }
+            }
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                DisposeFont(ref BaseFont);
+                DisposeFont(ref HeaderTitleFont);
+                DisposeFont(ref HeaderSubFont);
+                DisposeFont(ref BadgeFont);
+                DisposeFont(ref NavBoldFont);
+                DisposeFont(ref NavRegFont);
+                DisposeFont(ref SubNavBoldFont);
+                DisposeFont(ref SubNavRegFont);
+                DisposeFont(ref MutedFont);
+                DisposeFont(ref CheckFont);
+                DisposeFont(ref BtnSecFont);
+                DisposeFont(ref UrlFont);
+                DisposeFont(ref DemoCheckFont);
+                DisposeFont(ref ListItemBoldFont);
+                DisposeFont(ref ListMetaBoldFont);
+                DisposeFont(ref ListMetaRegFont);
+            }
+        }
+
         private void BuildHeader()
         {
             TopAccentBar = new Panel();
@@ -125,21 +223,21 @@ namespace PCMonitor
 
             HeaderTitleLbl = new Label();
             HeaderTitleLbl.Text = "PCMonitor";
-            HeaderTitleLbl.Font = new Font("Segoe UI", 15.5f, FontStyle.Bold);
+            HeaderTitleLbl.Font = HeaderTitleFont;
             HeaderTitleLbl.Location = new Point(16, 12);
             HeaderTitleLbl.AutoSize = true;
             this.Controls.Add(HeaderTitleLbl);
 
             HeaderSubLbl = new Label();
             HeaderSubLbl.Text = "Panel de Control";
-            HeaderSubLbl.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
+            HeaderSubLbl.Font = HeaderSubFont;
             HeaderSubLbl.Location = new Point(Math.Max(144, HeaderTitleLbl.Right + 8), 18);
             HeaderSubLbl.AutoSize = true;
             this.Controls.Add(HeaderSubLbl);
 
             DemoBadgeLbl = new Label();
             DemoBadgeLbl.Text = "DEMO ACTIVO";
-            DemoBadgeLbl.Font = new Font("Segoe UI", 7.8f, FontStyle.Bold);
+            DemoBadgeLbl.Font = BadgeFont;
             DemoBadgeLbl.TextAlign = ContentAlignment.MiddleCenter;
             DemoBadgeLbl.Location = new Point(392, 17);
             DemoBadgeLbl.Size = new Size(92, 22);
@@ -148,7 +246,7 @@ namespace PCMonitor
 
             ThemeBadgeLbl = new Label();
             ThemeBadgeLbl.Text = Palette.DisplayName;
-            ThemeBadgeLbl.Font = new Font("Segoe UI", 7.8f, FontStyle.Bold);
+            ThemeBadgeLbl.Font = BadgeFont;
             ThemeBadgeLbl.TextAlign = ContentAlignment.MiddleCenter;
             ThemeBadgeLbl.Location = new Point(492, 17);
             ThemeBadgeLbl.Size = new Size(114, 22);
@@ -186,7 +284,7 @@ namespace PCMonitor
                 btn.UseVisualStyleBackColor = false;
                 btn.Location = new Point(curX, 1);
                 btn.Size = new Size(widths[i], 31);
-                btn.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+                btn.Font = NavBoldFont;
                 btn.Click += delegate { SelectTopTab(idx); };
                 NavStripPanel.Controls.Add(btn);
                 TopTabButtons[i] = btn;
@@ -236,7 +334,7 @@ namespace PCMonitor
                 TopTabButtons[i].BackColor = active ? Palette.Bg : Palette.Card;
                 TopTabButtons[i].ForeColor = active ? Palette.Accent : Palette.Muted;
                 TopTabButtons[i].FlatAppearance.MouseOverBackColor = active ? Palette.Bg : Palette.BtnHover;
-                TopTabButtons[i].Font = new Font("Segoe UI", 9.2f, active ? FontStyle.Bold : FontStyle.Regular);
+                TopTabButtons[i].Font = active ? NavBoldFont : NavRegFont;
                 TopTabLines[i].BackColor = active ? Palette.Accent : Palette.Border;
                 if (TopTabPanels[i] != null) TopTabPanels[i].BackColor = Palette.Bg;
             }
@@ -257,7 +355,7 @@ namespace PCMonitor
             {
                 Label hdr = new Label();
                 hdr.Text = heading;
-                hdr.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+                hdr.Font = SubNavBoldFont;
                 hdr.Location = new Point(14, 8);
                 hdr.AutoSize = true;
                 card.Controls.Add(hdr);
@@ -270,7 +368,7 @@ namespace PCMonitor
         {
             Label lbl = new Label();
             lbl.Text = text;
-            lbl.Font = new Font("Segoe UI", 8.4f, FontStyle.Regular);
+            lbl.Font = MutedFont;
             lbl.Location = new Point(x, y);
             if (w > 0 && h > 0) lbl.Size = new Size(w, h);
             else lbl.AutoSize = true;
@@ -283,7 +381,7 @@ namespace PCMonitor
         {
             Label lbl = new Label();
             lbl.Text = text;
-            lbl.Font = new Font("Segoe UI", 9.0f, FontStyle.Regular);
+            lbl.Font = BaseFont;
             lbl.Location = new Point(x, y);
             lbl.AutoSize = true;
             parent.Controls.Add(lbl);
@@ -295,7 +393,7 @@ namespace PCMonitor
         {
             CheckBox cb = new CheckBox();
             cb.Text = text;
-            cb.Font = new Font("Segoe UI", 8.8f, FontStyle.Regular);
+            cb.Font = CheckFont;
             cb.Location = new Point(x, y);
             if (w > 0) cb.Size = new Size(w, 22);
             else cb.AutoSize = true;
@@ -315,19 +413,19 @@ namespace PCMonitor
             btn.UseVisualStyleBackColor = false;
             if (style == "primary")
             {
-                btn.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+                btn.Font = SubNavBoldFont;
                 btn.FlatAppearance.BorderSize = 0;
                 PrimaryButtons.Add(btn);
             }
             else if (style == "danger")
             {
-                btn.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+                btn.Font = SubNavBoldFont;
                 btn.FlatAppearance.BorderSize = 1;
                 DangerButtons.Add(btn);
             }
             else
             {
-                btn.Font = new Font("Segoe UI", 8.6f, FontStyle.Regular);
+                btn.Font = BtnSecFont;
                 btn.FlatAppearance.BorderSize = 1;
                 SecondaryButtons.Add(btn);
             }
@@ -382,7 +480,7 @@ namespace PCMonitor
             UrlBox.ReadOnly = true;
             UrlBox.ScrollBars = ScrollBars.Vertical;
             UrlBox.BorderStyle = BorderStyle.None;
-            UrlBox.Font = new Font("Consolas", 9.8f, FontStyle.Bold);
+            UrlBox.Font = UrlFont;
             UrlBox.Dock = DockStyle.Fill;
             urlWrap.Controls.Add(UrlBox);
 
@@ -439,10 +537,21 @@ namespace PCMonitor
             SleepSecInput.BorderStyle = BorderStyle.FixedSingle;
             SleepSecInput.Location = new Point(292, 137);
             SleepSecInput.Size = new Size(76, 24);
+            SleepSaveTimer = new System.Windows.Forms.Timer();
+            SleepSaveTimer.Interval = 400;
+            SleepSaveTimer.Tick += delegate
+            {
+                if (SleepSaveTimer != null) SleepSaveTimer.Stop();
+                AppConfig.Save(Program.BaseDir);
+            };
             SleepSecInput.ValueChanged += delegate
             {
                 AppConfig.DisconnectSleepSeconds = (int)SleepSecInput.Value;
-                AppConfig.Save(Program.BaseDir);
+                if (SleepSaveTimer != null)
+                {
+                    SleepSaveTimer.Stop();
+                    SleepSaveTimer.Start();
+                }
             };
             sysCard.Controls.Add(SleepSecInput);
             InputControls.Add(SleepSecInput);
@@ -613,9 +722,46 @@ namespace PCMonitor
 
         public void RefreshInfo()
         {
-            List<string> urls = Program.GetLocalUrls(out PrimaryUrl);
-            UrlBox.Text = urls.Count > 0 ? string.Join(Environment.NewLine, urls.ToArray()) : PrimaryUrl;
-            StatusLabel.Text = Program.GetStatusSummary();
+            if (this.IsDisposed || this.Disposing) return;
+            if (Interlocked.CompareExchange(ref RefreshInFlight, 1, 0) != 0) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string primary = "";
+                string urlText = "";
+                string statusText = "";
+                bool ok = false;
+                try
+                {
+                    List<string> urls = Program.GetLocalUrls(out primary);
+                    urlText = urls.Count > 0 ? string.Join(Environment.NewLine, urls.ToArray()) : primary;
+                    statusText = Program.GetStatusSummary();
+                    ok = true;
+                }
+                catch { }
+                finally
+                {
+                    Interlocked.Exchange(ref RefreshInFlight, 0);
+                }
+
+                if (!ok || this.IsDisposed || this.Disposing || !this.IsHandleCreated) return;
+                try
+                {
+                    this.BeginInvoke(new MethodInvoker(delegate
+                    {
+                        if (this.IsDisposed || this.Disposing) return;
+                        if (!string.IsNullOrEmpty(primary)) PrimaryUrl = primary;
+                        if (UrlBox != null && !UrlBox.IsDisposed && !string.Equals(UrlBox.Text, urlText, StringComparison.Ordinal))
+                        {
+                            UrlBox.Text = urlText;
+                        }
+                        if (StatusLabel != null && !StatusLabel.IsDisposed && !string.Equals(StatusLabel.Text, statusText, StringComparison.Ordinal))
+                        {
+                            StatusLabel.Text = statusText;
+                        }
+                    }));
+                }
+                catch { }
+            });
         }
     }
 }
