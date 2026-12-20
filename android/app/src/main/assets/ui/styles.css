@@ -5305,6 +5305,7 @@
   width: 94vw;
   max-width: 640px;
   height: 84dvh;
+  height: 92dvh;
   max-height: 92dvh;
   border-color: rgba(0, 230, 118, 0.5);
   display: flex;
@@ -5458,6 +5459,7 @@
 .temp-hist-box {
   width: 96vw;
   max-width: 720px;
+  height: 92dvh;
   max-height: 92dvh;
   border-color: rgba(0, 229, 255, 0.45);
   padding: 10px 12px;
@@ -5521,9 +5523,36 @@
 .th-kpi-delta.up { color: #ff8a9b; background: rgba(255, 92, 114, 0.18); }
 .th-kpi-delta.down { color: #6ee7b7; background: rgba(0, 230, 118, 0.16); }
 
+.temp-data-box {
+  width: 92vw;
+  max-width: 640px;
+  max-height: 86dvh;
+  border-color: rgba(0, 229, 255, 0.45);
+  padding: 10px 12px;
+  gap: 8px;
+}
+.th-icon-btn {
+  width: 30px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.th-icon-btn:active { transform: scale(0.93); }
+.th-icon-btn:disabled { opacity: 0.55; cursor: default; }
 .th-chart-wrap {
-  flex-shrink: 0;
-  height: 118px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   background: #04070c;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
@@ -5531,20 +5560,26 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
-.th-chart-wrap svg { width: 100%; height: 100%; display: block; }
+.th-chart-wrap svg { display: block; max-width: 100%; max-height: 100%; }
 .th-empty { font-size: 11.5px; color: var(--muted); text-align: center; padding: 10px 14px; line-height: 1.4; }
-
-.th-table-wrap {
+.th-kpi-dual { font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.th-g { color: #22d3ee; }
+.th-c { color: #c4b5fd; }
+.th-data-scroll {
   flex: 1;
-  min-height: 58px;
-  max-height: 36dvh;
+  min-height: 0;
   overflow-y: auto;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
+}
+.th-table-wrap {
+  flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
 }
 .th-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .th-table th {

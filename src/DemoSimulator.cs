@@ -1150,21 +1150,26 @@ namespace PCMonitor
             daily.Append("]");
 
             StringBuilder recent = new StringBuilder("[");
-            string[] tiers = new string[] { "idle", "idle", "medium", "high", "high", "medium", "idle", "medium", "high", "medium", "idle", "idle" };
-            for (int i = 0; i < tiers.Length; i++)
+            string[] cpuTiers = new string[] { "idle", "medium", "medium", "high", "medium", "medium", "idle", "medium", "high", "medium", "idle", "idle" };
+            string[] gpuTiers = new string[] { "idle", "idle", "medium", "high", "high", "idle", "idle", "medium", "high", "idle", "idle", "idle" };
+            for (int i = 0; i < cpuTiers.Length; i++)
             {
                 DateTime t = now.AddMinutes(-30 * i);
                 long ts = nowMs - (long)i * 1800000L;
-                string tr = tiers[i];
-                double ct = tr == "high" ? 71.2 : (tr == "medium" ? 56.4 : 41.8);
-                double gt = tr == "high" ? 73.5 : (tr == "medium" ? 54.1 : 38.9);
-                double cl = tr == "high" ? 68.0 : (tr == "medium" ? 28.0 : 6.5);
-                double gl = tr == "high" ? 86.0 : (tr == "medium" ? 31.0 : 4.0);
+                string ctr = cpuTiers[i];
+                string gtr = gpuTiers[i];
+                string tr = (ctr == "high" || gtr == "high") ? "high" : ((ctr == "medium" || gtr == "medium") ? "medium" : "idle");
+                double ct = ctr == "high" ? 71.2 : (ctr == "medium" ? 56.4 : 41.8);
+                double gt = gtr == "high" ? 73.5 : (gtr == "medium" ? 54.1 : 38.9);
+                double cl = ctr == "high" ? 68.0 : (ctr == "medium" ? 28.0 : 6.5);
+                double gl = gtr == "high" ? 86.0 : (gtr == "medium" ? 31.0 : 3.0);
                 if (i > 0) recent.Append(",");
                 recent.Append("{\"ts\":").Append(ts.ToString(CultureInfo.InvariantCulture))
                     .Append(",\"date\":\"").Append(t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                     .Append("\",\"time\":\"").Append(t.ToString("HH:mm", CultureInfo.InvariantCulture))
                     .Append("\",\"tier\":\"").Append(tr)
+                    .Append("\",\"cpuTier\":\"").Append(ctr)
+                    .Append("\",\"gpuTier\":\"").Append(gtr)
                     .Append("\",\"cpuTemp\":").Append((ct + (i % 3) * 0.7).ToString("F1", CultureInfo.InvariantCulture))
                     .Append(",\"gpuTemp\":").Append((gt + (i % 4) * 0.5).ToString("F1", CultureInfo.InvariantCulture))
                     .Append(",\"cpuLoad\":").Append(cl.ToString("F1", CultureInfo.InvariantCulture))

@@ -1,10 +1,13 @@
 package com.guillebrito.pcmonitor;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
@@ -14,6 +17,7 @@ import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -87,6 +91,7 @@ public class PCMonitorBridge {
     private final ExecutorService discoverPool = Executors.newSingleThreadExecutor();
     private final AtomicBoolean indexUpdateInFlight = new AtomicBoolean(false);
     private volatile boolean destroyed = false;
+    private volatile boolean flashlightOn = false;
 
     public PCMonitorBridge(Activity activity, WebView webView) {
         this.activity = activity;
@@ -665,6 +670,60 @@ public class PCMonitorBridge {
                 }
             }
         });
+    }
+
+    @JavascriptInterface
+    public boolean isFlashlightOn() {
+        return flashlightOn;
+    }
+
+    @JavascriptInterface
+    public boolean toggleFlashlight() {
+        try {
+            CameraManager cm = (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return flashlightOn;
+            String targetId = null;
+            for (String cid : cm.getCameraIdList()) {
+                CameraCharacteristics cc = cm.getCameraCharacteristics(cid);
+                Boolean hasFlash = cc.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+                if (Boolean.TRUE.equals(hasFlash)) {
+                    if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                        targetId = cid;
+                        break;
+                    }
+                    if (targetId == null) targetId = cid;
+                }
+            }
+            if (targetId != null) {
+                boolean next = !flashlightOn;
+                cm.setTorchMode(targetId, next);
+                flashlightOn = next;
+                return next;
+            }
+        } catch (Exception ignored) {
+        }
+        return flashlightOn;
+    }
+
+    @JavascriptInterface
+    public boolean openTetheringSettings() {
+        try {
+            Intent intent = new Intent();
+            intent.setComponent(new ComponentName("com.android.settings", "com.android.settings.TetherSettings"));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(fallback);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
     }
 
     private static String quoteJs(String s) {

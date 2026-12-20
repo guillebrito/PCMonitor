@@ -73,7 +73,7 @@ namespace PCMonitor
             sub.AutoSize = true;
             this.Controls.Add(sub);
 
-            string[] cats = new string[] { "Todos", "Sistema", "Audio", "PCMonitor", "Apps y Webs" };
+            string[] cats = new string[] { "Todos", "Celular", "Sistema", "Audio", "PCMonitor", "Apps y Webs" };
             int cx = 16;
             for (int i = 0; i < cats.Length; i++)
             {
@@ -83,9 +83,14 @@ namespace PCMonitor
                 cb.Tag = cat;
                 cb.FlatStyle = FlatStyle.Flat;
                 cb.FlatAppearance.BorderSize = 1;
-                cb.Font = new Font("Segoe UI", 8.4f, FontStyle.Bold);
+                cb.Font = new Font("Segoe UI", 8.2f, FontStyle.Bold);
                 cb.Location = new Point(cx, 62);
-                cb.Size = new Size(cat == "Apps y Webs" ? 104 : (cat == "PCMonitor" ? 88 : 74), 26);
+                int cw = 58;
+                if (cat == "Celular" || cat == "Sistema") cw = 66;
+                else if (cat == "Audio") cw = 56;
+                else if (cat == "PCMonitor") cw = 82;
+                else if (cat == "Apps y Webs") cw = 92;
+                cb.Size = new Size(cw, 26);
                 cb.Cursor = Cursors.Hand;
                 cb.Click += delegate
                 {
@@ -297,7 +302,23 @@ namespace PCMonitor
 
         private void BuildPresets()
         {
+            // Celular
+            AllPresets.Add(new ButtonPreset("phone_usbtether", "USB Internet", "Celular", "Activa/desactiva compartir internet del celular por USB a la PC", "builtin", "", "phone_usbtether"));
+            AllPresets.Add(new ButtonPreset("phone_wifi", "Wi-Fi Cel", "Celular", "Activa o desactiva el Wi-Fi del celular vía ADB", "builtin", "", "phone_wifi"));
+            AllPresets.Add(new ButtonPreset("phone_data", "Datos Móv.", "Celular", "Activa o desactiva los datos móviles del celular", "builtin", "", "phone_data"));
+            AllPresets.Add(new ButtonPreset("phone_bt", "Bluetooth Cel", "Celular", "Activa o desactiva el Bluetooth del celular", "builtin", "", "phone_bt"));
+            AllPresets.Add(new ButtonPreset("phone_flashlight", "Linterna", "Celular", "Enciende o apaga la linterna trasera del celular", "builtin", "", "phone_flashlight"));
+            AllPresets.Add(new ButtonPreset("phone_bright", "Brillo Cel", "Celular", "Rota brillo del celular (15% / 50% / 100% / Auto)", "builtin", "", "phone_bright"));
+            AllPresets.Add(new ButtonPreset("phone_dim", "Modo Noche", "Celular", "Activa o desactiva el atenuado nocturno OLED", "builtin", "", "phone_dim"));
+            AllPresets.Add(new ButtonPreset("phone_eco", "Modo Eco", "Celular", "Activa o desactiva el modo ahorro en el celular", "builtin", "", "phone_eco"));
+            AllPresets.Add(new ButtonPreset("phone_screenoff", "Apagar Cel", "Celular", "Apaga la pantalla del celular inmediatamente", "builtin", "", "phone_screenoff"));
+            AllPresets.Add(new ButtonPreset("phone_screenshot", "Captura Cel", "Celular", "Guarda una captura de pantalla en la galería del celular", "builtin", "", "phone_screenshot"));
+            AllPresets.Add(new ButtonPreset("phone_notifs", "Notif. Cel", "Celular", "Despliega la barra de notificaciones de Android", "builtin", "", "phone_notifs"));
+
             // Sistema
+            AllPresets.Add(new ButtonPreset("screenshot", "Captura", "Sistema", "Captura de pantalla de Windows (Win + ImprPant)", "builtin", "", "screenshot"));
+            AllPresets.Add(new ButtonPreset("taskmgr", "Tareas", "Sistema", "Abre o cierra el Administrador de tareas", "builtin", "", "taskmgr"));
+            AllPresets.Add(new ButtonPreset("power", "Energía", "Sistema", "Abre el menú de Bloquear / Suspender / Reiniciar / Apagar", "builtin", "", "power"));
             AllPresets.Add(new ButtonPreset("snip", "Recorte", "Sistema", "Abre el recorte de pantalla (Win + Shift + S)", "builtin", "", "snip"));
             AllPresets.Add(new ButtonPreset("desktop", "Escritorio", "Sistema", "Minimiza o restaura todas las ventanas (Win + D)", "builtin", "", "desktop"));
             AllPresets.Add(new ButtonPreset("project", "Proyectar", "Sistema", "Cambia modo de monitores (Win + P)", "builtin", "", "project"));
@@ -313,6 +334,8 @@ namespace PCMonitor
             AllPresets.Add(new ButtonPreset("settings", "Ajustes Win", "Sistema", "Abre la Configuración de Windows", "builtin", "", "settings"));
 
             // Audio
+            AllPresets.Add(new ButtonPreset("audiohub", "Audio", "Audio", "Abre el Hub de Salidas de Audio y Mezclador", "builtin", "", "audiohub"));
+            AllPresets.Add(new ButtonPreset("mutemic", "Mute Mic", "Audio", "Silencia o activa el micrófono de Windows", "builtin", "", "mutemic"));
             AllPresets.Add(new ButtonPreset("switchaudio", "Cambiar Audio", "Audio", "Rota rápido entre tus salidas de audio", "builtin", "", "switchaudio"));
             AllPresets.Add(new ButtonPreset("volmute", "Silenciar PC", "Audio", "Silencia o activa el sonido general", "builtin", "", "volmute"));
             AllPresets.Add(new ButtonPreset("playpause", "Play / Pausa", "Audio", "Pausa o reanuda la reproducción actual", "builtin", "", "playpause"));
@@ -328,6 +351,11 @@ namespace PCMonitor
             AllPresets.Add(new ButtonPreset("demo", "Modo Demo", "PCMonitor", "Activa o desactiva el simulador de métricas y partidos", "builtin", "", "demo"));
 
             // Apps y Webs
+            AllPresets.Add(new ButtonPreset("steam", "Steam", "Apps y Webs", "Abre el Lanzador de Juegos (Steam y otros launchers)", "builtin", "", "steam"));
+            AllPresets.Add(new ButtonPreset("swgoh", "SWGoH", "Apps y Webs", "Abre o cierra Star Wars: Galaxy of Heroes", "builtin", "", "swgoh"));
+            AllPresets.Add(new ButtonPreset("stremio", "Stremio", "Apps y Webs", "Abre o cierra Stremio", "builtin", "", "stremio"));
+            AllPresets.Add(new ButtonPreset("ytmusic", "YT Music", "Apps y Webs", "Abre o cierra YouTube Music", "builtin", "", "ytmusic"));
+            AllPresets.Add(new ButtonPreset("discord", "Discord", "Apps y Webs", "Abre el Discord Hub (voz, participantes y canales)", "builtin", "", "discord"));
             AllPresets.Add(new ButtonPreset("xbox", "Xbox App", "Apps y Webs", "Abre o cierra la aplicación Xbox", "builtin", "", "xbox"));
             AllPresets.Add(new ButtonPreset("epic", "Epic Games", "Apps y Webs", "Abre o cierra Epic Games Launcher", "builtin", "", "epic"));
             AllPresets.Add(new ButtonPreset("ea", "EA App", "Apps y Webs", "Abre o cierra EA Desktop", "builtin", "", "ea"));

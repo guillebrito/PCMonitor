@@ -621,10 +621,102 @@
       discordmute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
       discorddeafen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M3 18v-6a9 9 0 0 1 13.5-7.8M21 12v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
       ubisoft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 13.5c.6-3.2 3.3-5 6-4.2 2 .6 2.8 2.7 1.6 4.4-1.1 1.6-3.6 1.6-4.2.1"/><circle cx="12.3" cy="12.4" r="1.1" fill="currentColor" stroke="none"/></svg>',
-      macro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><line x1="6" y1="10" x2="6.01" y2="10"/><line x1="10" y1="10" x2="10.01" y2="10"/><line x1="14" y1="10" x2="14.01" y2="10"/><line x1="18" y1="10" x2="18.01" y2="10"/><line x1="7.5" y1="14.5" x2="16.5" y2="14.5"/></svg>'
+      macro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><line x1="6" y1="10" x2="6.01" y2="10"/><line x1="10" y1="10" x2="10.01" y2="10"/><line x1="14" y1="10" x2="14.01" y2="10"/><line x1="18" y1="10" x2="18.01" y2="10"/><line x1="7.5" y1="14.5" x2="16.5" y2="14.5"/></svg>',
+      phone_usbtether: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18" r="2"/><path d="M12 16V4"/><polyline points="9 7 12 4 15 7"/><path d="M12 13L7 10V8"/><rect x="5" y="6" width="4" height="3" rx="0.5"/><path d="M12 12l5-2V8"/><circle cx="17" cy="7" r="1.5"/></svg>',
+      phone_wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
+      phone_data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 8 21 12 17 16"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="7 16 3 12 7 8"/></svg>',
+      phone_bt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>',
+      phone_flashlight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><line x1="6" y1="6" x2="18" y2="6"/><line x1="12" y1="12" x2="12" y2="12.01"/></svg>',
+      phone_bright: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg>',
+      phone_dim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+      phone_eco: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
+      phone_screenoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+      phone_screenshot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+      phone_notifs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
     };
 
     const APP_FALLBACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>';
+
+    function clearButtonColor(el) {
+      el.classList.remove('has-color');
+      ['--bc', '--bc-border', '--bc-text', '--bc-bg', '--bc-glow'].forEach(p => el.style.removeProperty(p));
+    }
+
+    async function handlePhoneDeckAction(key, btnEl) {
+      if (btnEl) flashBtn(btnEl);
+      if (key === 'phone_flashlight') {
+        if (IS_NATIVE_APK && typeof window.PCMonitorNative.toggleFlashlight === 'function') {
+          try {
+            const on = !!window.PCMonitorNative.toggleFlashlight();
+            if (btnEl) btnEl.classList.toggle('is-open', on);
+            showToast(on ? 'Linterna encendida' : 'Linterna apagada');
+          } catch (e) { showToast('No se pudo controlar la linterna'); }
+        } else {
+          showToast('Disponible solo en la App Android');
+        }
+        return;
+      }
+      if (key === 'phone_bright') {
+        const steps = [0.15, 0.5, 1.0, -1];
+        let nextIdx = 0;
+        for (let i = 0; i < steps.length; i++) {
+          if ((steps[i] < 0 && userBrightnessPref < 0) || (steps[i] >= 0 && Math.abs(userBrightnessPref - steps[i]) < 0.05)) {
+            nextIdx = (i + 1) % steps.length;
+            break;
+          }
+        }
+        setHardwareBrightness(steps[nextIdx]);
+        return;
+      }
+      if (key === 'phone_dim') {
+        toggleOledDim();
+        if (btnEl) btnEl.classList.toggle('is-open', oledDimOn);
+        return;
+      }
+      if (key === 'phone_eco') {
+        toggleEcoMode();
+        if (btnEl) btnEl.classList.toggle('is-open', ecoModeOn);
+        return;
+      }
+      if (key === 'phone_usbtether') {
+        if (IS_NATIVE_APK && pcOfflineMode && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
+          try { window.PCMonitorNative.openTetheringSettings(); } catch (e) {}
+          showToast('Abriendo ajuste USB Internet');
+          return;
+        }
+        try {
+          const res = await apiFetch('/api/action?id=phone_usbtether', { method: 'POST' });
+          const d = await res.json();
+          if (d && d.ok) {
+            if (btnEl && typeof d.active === 'boolean') btnEl.classList.toggle('is-open', d.active);
+            if (d.message) showToast(d.message);
+            setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 1800);
+          } else {
+            if (IS_NATIVE_APK && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
+              try { window.PCMonitorNative.openTetheringSettings(); } catch (e) {}
+            }
+            showToast((d && d.message) ? d.message : 'Sin conexión con PC/ADB');
+          }
+        } catch (e) {
+          if (IS_NATIVE_APK && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
+            try { window.PCMonitorNative.openTetheringSettings(); } catch (e2) {}
+            showToast('Abriendo ajuste USB Internet');
+          } else {
+            showToast('Sin conexión con la PC');
+          }
+        }
+        return;
+      }
+      if (key === 'phone_screenoff') {
+        if (IS_NATIVE_APK && pcOfflineMode) {
+          window.__onStandbyBlackout(true);
+          return;
+        }
+        runAction('phone_screenoff');
+        return;
+      }
+      runAction(key);
+    }
 
     function applyButtonColor(el, hex) {
       const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -685,6 +777,8 @@
 
           const labelSpan = (key === 'mutemic') ? null : el.querySelector('span');
           if (labelSpan && b.label) labelSpan.textContent = b.label;
+          if (b.color) applyButtonColor(el, b.color);
+          else clearButtonColor(el);
           frag.appendChild(el);
         } else {
           const btnEl = document.createElement('button');
@@ -699,6 +793,13 @@
             btnEl.onclick = function () { flashBtn(this); openDiscordModal(); };
           } else if (key === 'pip') {
             btnEl.onclick = function () { flashBtn(this); goPage(3); };
+          } else if (key.startsWith('phone_')) {
+            btnEl.onclick = function () { handlePhoneDeckAction(key, btnEl); };
+            if (key === 'phone_dim') btnEl.classList.toggle('is-open', oledDimOn);
+            else if (key === 'phone_eco') btnEl.classList.toggle('is-open', ecoModeOn);
+            else if (key === 'phone_flashlight' && IS_NATIVE_APK && typeof window.PCMonitorNative.isFlashlightOn === 'function') {
+              try { btnEl.classList.toggle('is-open', !!window.PCMonitorNative.isFlashlightOn()); } catch (e) {}
+            }
           } else {
             btnEl.onclick = function () { flashBtn(this); runAction(key); };
           }
@@ -1955,7 +2056,7 @@
     }
 
     // ==================== TEMPERATURE HISTORY (MAINTENANCE) ====================
-    let thSensor = 'gpu';
+    let thSensor = 'both';
     let thPeriod = 'monthly';
     let thData = null;
     const thVisibleTiers = { idle: true, medium: true, high: true };
@@ -1968,24 +2069,55 @@
       high:   { label: 'Alto',   color: '#ff5c72', hint: '≥50%' }
     };
 
-    function openTempHistoryModal(initialSensor) {
-      if (initialSensor === 'cpu' || initialSensor === 'gpu') thSensor = initialSensor;
-      const modal = document.getElementById('tempHistoryModal');
+    const TH_PERIOD_NAMES = {
+      monthly: 'Mes',
+      weekly: 'Semana',
+      daily: 'Día',
+      recent: '30m'
+    };
+
+    function openTempDataModal() {
+      const modal = document.getElementById('tempDataModal');
       if (!modal) return;
       thClearArmed = false;
       clearTimeout(thClearTimer);
       const cb = document.getElementById('thClearBtn');
       if (cb) cb.textContent = 'Limpiar';
+      const titleEl = document.getElementById('thDataTitle');
+      if (titleEl) {
+        const pLbl = TH_PERIOD_NAMES[thPeriod] || thPeriod;
+        const sLbl = thSensor === 'both' ? 'Ambos' : thSensor.toUpperCase();
+        titleEl.textContent = '📋 Datos · ' + pLbl + ' · ' + sLbl;
+      }
+      if (thData) renderTempHistoryTableOnly();
+      modal.classList.add('open');
+    }
+
+    function closeTempDataModal() {
+      const modal = document.getElementById('tempDataModal');
+      if (modal) modal.classList.remove('open');
+      thClearArmed = false;
+      clearTimeout(thClearTimer);
+      const cb = document.getElementById('thClearBtn');
+      if (cb) cb.textContent = 'Limpiar';
+    }
+
+    function openTempHistoryModal() {
+      thSensor = 'both';
+      const modal = document.getElementById('tempHistoryModal');
+      if (!modal) return;
+      closeTempDataModal();
       syncTempHistoryPills();
       modal.classList.add('open');
-      loadTempHistory();
+      loadTempHistory().then(() => {
+        requestAnimationFrame(() => { if (thData) renderTempHistory(); });
+      });
     }
 
     function closeTempHistoryModal() {
       const modal = document.getElementById('tempHistoryModal');
       if (modal) modal.classList.remove('open');
-      thClearArmed = false;
-      clearTimeout(thClearTimer);
+      closeTempDataModal();
     }
 
     function syncTempHistoryPills() {
@@ -1998,7 +2130,7 @@
     }
 
     function setTempHistorySensor(sensor) {
-      if (sensor !== 'cpu' && sensor !== 'gpu') return;
+      if (sensor !== 'both' && sensor !== 'cpu' && sensor !== 'gpu') return;
       thSensor = sensor;
       syncTempHistoryPills();
       renderTempHistory();
@@ -2018,6 +2150,13 @@
       thVisibleTiers[tier] = !thVisibleTiers[tier];
       renderTempHistory();
     }
+
+    window.addEventListener('resize', () => {
+      const modal = document.getElementById('tempHistoryModal');
+      if (modal && modal.classList.contains('open') && thData) {
+        renderTempHistory();
+      }
+    });
 
     async function loadTempHistory() {
       const chart = document.getElementById('thChartWrap');
@@ -2041,11 +2180,44 @@
       return (typeof v === 'number' && !isNaN(v) && v > 0) ? (v.toFixed(1).replace(/\.0$/, '') + '°') : '--';
     }
 
-    function renderTempHistoryChart(items, sensor) {
+    function layoutThEndLabels(labels, minY, maxY, minGap) {
+      if (!labels.length) return labels;
+      labels.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < labels.length; i++) {
+        if (labels[i].y - labels[i - 1].y < minGap) {
+          labels[i].y = labels[i - 1].y + minGap;
+        }
+      }
+      if (labels[labels.length - 1].y > maxY) {
+        labels[labels.length - 1].y = maxY;
+        for (let i = labels.length - 2; i >= 0; i--) {
+          if (labels[i + 1].y - labels[i].y < minGap) {
+            labels[i].y = labels[i + 1].y - minGap;
+          }
+        }
+      }
+      for (let i = 0; i < labels.length; i++) {
+        if (labels[i].y < minY) labels[i].y = minY;
+      }
+      return labels;
+    }
+
+    function getThChartSize(wrap) {
+      const rect = wrap.getBoundingClientRect();
+      const W = Math.max(280, Math.round((rect.width || 620) - 12));
+      const H = Math.max(120, Math.round((rect.height || 210) - 8));
+      return { W, H };
+    }
+
+    function renderTempHistoryChart(items, sensorMode) {
       const wrap = document.getElementById('thChartWrap');
       if (!wrap) return;
+      const showGpu = (sensorMode === 'both' || sensorMode === 'gpu');
+      const showCpu = (sensorMode === 'both' || sensorMode === 'cpu');
+      const abOn = !!(lastStatsData && lastStatsData.afterburner);
+
       if (!items || !items.length) {
-        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 30 min o tocá <b>↻ Medir</b>.</div>';
+        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 30 min o tocá <b>🔍</b>.</div>';
         return;
       }
 
@@ -2053,75 +2225,120 @@
       let minV = Infinity, maxV = -Infinity;
       let totalPoints = 0;
 
+      const sz = getThChartSize(wrap);
+      const W = sz.W, H = sz.H;
+      const pL = 34, pR = 40, pT = 14, pB = 22;
+
       if (thPeriod === 'recent') {
         const ordered = items.slice().reverse();
-        const key = sensor === 'cpu' ? 'cpuTemp' : 'gpuTemp';
         ordered.forEach(s => {
-          const v = s[key];
-          if (typeof v === 'number' && v > 0 && thVisibleTiers[s.tier]) {
-            if (v < minV) minV = v;
-            if (v > maxV) maxV = v;
+          const gTr = s.gpuTier || s.tier || 'medium';
+          const cTr = s.cpuTier || s.tier || 'medium';
+          if (showGpu && typeof s.gpuTemp === 'number' && s.gpuTemp > 0 && thVisibleTiers[gTr]) {
+            if (s.gpuTemp < minV) minV = s.gpuTemp;
+            if (s.gpuTemp > maxV) maxV = s.gpuTemp;
+            totalPoints++;
+          }
+          if (showCpu && typeof s.cpuTemp === 'number' && s.cpuTemp > 0 && thVisibleTiers[cTr]) {
+            if (s.cpuTemp < minV) minV = s.cpuTemp;
+            if (s.cpuTemp > maxV) maxV = s.cpuTemp;
             totalPoints++;
           }
         });
         if (totalPoints === 0) {
-          wrap.innerHTML = '<div class="th-empty">Sin lecturas de ' + sensor.toUpperCase() + ' para los filtros activos.</div>';
+          wrap.innerHTML = '<div class="th-empty">' + (sensorMode === 'cpu' && !abOn ? 'Sin lecturas de CPU · Abrí MSI Afterburner' : 'Sin lecturas para los filtros activos.') + '</div>';
           return;
         }
-        const W = 640, H = 108, pL = 32, pR = 14, pT = 10, pB = 20;
+
         const lo = Math.floor((minV - 3) / 5) * 5;
         const hi = Math.ceil((maxV + 3) / 5) * 5;
         const spanY = Math.max(5, hi - lo);
         const spanX = Math.max(1, ordered.length - 1);
-        const toX = (i) => pL + (i / spanX) * (W - pL - pR);
+        const toX = (i) => ordered.length === 1 ? (W + pL - pR) / 2 : pL + (i / spanX) * (W - pL - pR);
         const toY = (v) => pT + (1 - (v - lo) / spanY) * (H - pT - pB);
 
-        let gridSvg = '';
+        let svg = '';
         [lo, lo + spanY / 2, hi].forEach(gv => {
           const y = toY(gv).toFixed(1);
-          gridSvg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
-          gridSvg += `<text x="${pL - 5}" y="${(parseFloat(y) + 3.5).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end">${Math.round(gv)}°</text>`;
+          svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
+          svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#94a3b8" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
         });
 
-        let linePts = [];
-        let dotsSvg = '';
-        const step = Math.max(1, Math.ceil(ordered.length / 8));
+        const xStep = Math.max(1, Math.ceil(ordered.length / 8));
         ordered.forEach((s, i) => {
-          const v = s[key];
-          const x = toX(i);
-          if (i % step === 0 || i === ordered.length - 1) {
-            gridSvg += `<text x="${x.toFixed(1)}" y="${H - 4}" fill="#94a3b8" font-size="8.5" text-anchor="middle">${escMd(s.time || '')}</text>`;
-          }
-          if (typeof v === 'number' && v > 0 && thVisibleTiers[s.tier]) {
-            const y = toY(v);
-            const col = (TH_TIER_META[s.tier] && TH_TIER_META[s.tier].color) || '#38bdf8';
-            linePts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-            dotsSvg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${col}" stroke="#04070c" stroke-width="1.2"/>`;
+          if (i % xStep === 0 || i === ordered.length - 1) {
+            svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(s.time || '')}</text>`;
           }
         });
-        const poly = linePts.length >= 2 ? `<polyline fill="none" stroke="rgba(148,163,184,0.55)" stroke-width="1.6" stroke-linejoin="round" points="${linePts.join(' ')}"/>` : '';
-        wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gridSvg}${poly}${dotsSvg}</svg>`;
+
+        const endLabels = [];
+        const drawRecentSensor = (isGpu) => {
+          const tempKey = isGpu ? 'gpuTemp' : 'cpuTemp';
+          const tierKey = isGpu ? 'gpuTier' : 'cpuTier';
+          const lineCol = isGpu ? 'rgba(0,229,255,0.72)' : 'rgba(167,139,250,0.82)';
+          const dash = isGpu ? '' : ' stroke-dasharray="5,3"';
+          const pts = [];
+          let dots = '';
+          let lastPt = null;
+          ordered.forEach((s, i) => {
+            const v = s[tempKey];
+            const tr = s[tierKey] || s.tier || 'medium';
+            if (typeof v === 'number' && v > 0 && thVisibleTiers[tr]) {
+              const x = toX(i);
+              const y = toY(v);
+              const tierCol = (TH_TIER_META[tr] && TH_TIER_META[tr].color) || '#38bdf8';
+              pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+              dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.5"/>`;
+              lastPt = { x, y };
+            }
+          });
+          if (pts.length >= 2) {
+            svg += `<polyline fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"${dash} points="${pts.join(' ')}"/>`;
+          }
+          svg += dots;
+          if (lastPt) {
+            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#22d3ee' : '#c4b5fd' });
+          }
+        };
+
+        if (showGpu) drawRecentSensor(true);
+        if (showCpu) drawRecentSensor(false);
+
+        layoutThEndLabels(endLabels, pT + 8, H - pB - 2, 13).forEach(lb => {
+          svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.5" font-weight="800">${lb.text}</text>`;
+        });
+
+        wrap.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
         return;
       }
 
       // Aggregated views: monthly / weekly / daily
       items.forEach(it => {
         tiers.forEach(t => {
-          const v = it[t] && it[t][sensor];
-          if (typeof v === 'number' && v > 0) {
-            if (v < minV) minV = v;
-            if (v > maxV) maxV = v;
-            totalPoints++;
+          if (showGpu) {
+            const gv = it[t] && it[t].gpu;
+            if (typeof gv === 'number' && gv > 0) {
+              if (gv < minV) minV = gv;
+              if (gv > maxV) maxV = gv;
+              totalPoints++;
+            }
+          }
+          if (showCpu) {
+            const cv = it[t] && it[t].cpu;
+            if (typeof cv === 'number' && cv > 0) {
+              if (cv < minV) minV = cv;
+              if (cv > maxV) maxV = cv;
+              totalPoints++;
+            }
           }
         });
       });
 
       if (totalPoints === 0) {
-        wrap.innerHTML = '<div class="th-empty">Sin lecturas de ' + sensor.toUpperCase() + ' para los filtros activos.</div>';
+        wrap.innerHTML = '<div class="th-empty">' + (sensorMode === 'cpu' && !abOn ? 'Sin lecturas de CPU · Abrí MSI Afterburner' : 'Sin lecturas para los filtros activos.') + '</div>';
         return;
       }
 
-      const W = 640, H = 108, pL = 32, pR = 16, pT = 10, pB = 20;
       const lo = Math.floor((minV - 3) / 5) * 5;
       const hi = Math.ceil((maxV + 3) / 5) * 5;
       const spanY = Math.max(5, hi - lo);
@@ -2133,53 +2350,135 @@
       [lo, lo + spanY / 2, hi].forEach(gv => {
         const y = toY(gv).toFixed(1);
         svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
-        svg += `<text x="${pL - 5}" y="${(parseFloat(y) + 3.5).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end">${Math.round(gv)}°</text>`;
+        svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#94a3b8" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
       });
 
       const xStep = Math.max(1, Math.ceil(items.length / 8));
       items.forEach((it, i) => {
         if (i % xStep === 0 || i === items.length - 1) {
-          svg += `<text x="${toX(i).toFixed(1)}" y="${H - 4}" fill="#94a3b8" font-size="8.5" text-anchor="middle">${escMd(it.label || it.key || '')}</text>`;
+          svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(it.label || it.key || '')}</text>`;
         }
       });
 
+      const endLabels = [];
       tiers.forEach(t => {
-        const col = TH_TIER_META[t].color;
-        const pts = [];
-        let circles = '';
-        items.forEach((it, i) => {
-          const v = it[t] && it[t][sensor];
-          if (typeof v === 'number' && v > 0) {
-            const x = toX(i).toFixed(1);
-            const y = toY(v).toFixed(1);
-            pts.push(`${x},${y}`);
-            circles += `<circle cx="${x}" cy="${y}" r="3.2" fill="${col}" stroke="#04070c" stroke-width="1.2"/>`;
+        const tierCol = TH_TIER_META[t].color;
+        const drawTierSensor = (sensorKey, isGpu) => {
+          const pts = [];
+          let circles = '';
+          let lastPt = null;
+          items.forEach((it, i) => {
+            const v = it[t] && it[t][sensorKey];
+            if (typeof v === 'number' && v > 0) {
+              const x = toX(i);
+              const y = toY(v);
+              pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+              circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.4"/>`;
+              lastPt = { x, y };
+            }
+          });
+          if (pts.length >= 2) {
+            const dash = isGpu ? '' : ' stroke-dasharray="5,3"';
+            const op = isGpu ? '1' : '0.9';
+            svg += `<polyline fill="none" stroke="${tierCol}" stroke-opacity="${op}" stroke-width="${isGpu ? '2.3' : '2.0'}" stroke-linejoin="round" stroke-linecap="round"${dash} points="${pts.join(' ')}"/>`;
           }
-        });
-        if (pts.length >= 2) {
-          svg += `<polyline fill="none" stroke="${col}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>`;
-        }
-        svg += circles;
+          svg += circles;
+          if (lastPt) {
+            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#22d3ee' : '#c4b5fd' });
+          }
+        };
+
+        if (showGpu) drawTierSensor('gpu', true);
+        if (showCpu) drawTierSensor('cpu', false);
       });
 
-      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg>`;
+      layoutThEndLabels(endLabels, pT + 8, H - pB - 2, 13).forEach(lb => {
+        svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.2" font-weight="800">${lb.text}</text>`;
+      });
+
+      wrap.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+    }
+
+    function getActiveTempHistoryList() {
+      if (!thData) return [];
+      return thPeriod === 'monthly' ? (thData.monthly || [])
+           : thPeriod === 'weekly'  ? (thData.weekly || [])
+           : thPeriod === 'daily'   ? (thData.daily || [])
+           : (thData.recent || []);
+    }
+
+    function renderTempHistoryTableOnly() {
+      const tblEl = document.getElementById('thTableWrap');
+      if (!tblEl) return;
+      const list = getActiveTempHistoryList();
+      if (!list.length) {
+        tblEl.innerHTML = '<div class="th-empty">Sin datos registrados aún.</div>';
+        return;
+      }
+      if (thPeriod === 'recent') {
+        const rows = list.map(s => {
+          const cTier = s.cpuTier || s.tier || 'medium';
+          const gTier = s.gpuTier || s.tier || 'medium';
+          const cMeta = TH_TIER_META[cTier] || TH_TIER_META.medium;
+          const gMeta = TH_TIER_META[gTier] || TH_TIER_META.medium;
+          const dtShort = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + ' ' : '';
+          const cLoad = (typeof s.cpuLoad === 'number' && s.cpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.cpuLoad)}%)</span>` : '';
+          const gLoad = (typeof s.gpuLoad === 'number' && s.gpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.gpuLoad)}%)</span>` : '';
+          return `<tr>
+            <td>${escMd(dtShort + (s.time || ''))}</td>
+            <td>${fmtThTemp(s.gpuTemp)}${gLoad} <span class="th-tier-badge ${escMd(gTier)}">${gMeta.label}</span></td>
+            <td>${fmtThTemp(s.cpuTemp)}${cLoad} <span class="th-tier-badge ${escMd(cTier)}">${cMeta.label}</span></td>
+          </tr>`;
+        }).join('');
+        tblEl.innerHTML = `<table class="th-table"><thead><tr><th>Fecha</th><th>GPU (carga indep.)</th><th>CPU (carga indep.)</th></tr></thead><tbody>${rows}</tbody></table>`;
+      } else {
+        const rev = list.slice().reverse();
+        const unitLbl = thPeriod === 'daily' ? 'n' : 'd';
+        const rows = rev.map(it => {
+          const cell = (t) => {
+            const o = it[t];
+            if (!o) return '<span style="color:#475569;">--</span>';
+            if (thSensor === 'both') {
+              const hasG = (typeof o.gpu === 'number' && o.gpu > 0);
+              const hasC = (typeof o.cpu === 'number' && o.cpu > 0);
+              if (!hasG && !hasC) return '<span style="color:#475569;">--</span>';
+              return `<span class="th-g">G ${fmtThTemp(hasG ? o.gpu : null)}</span> <span style="color:#475569;">/</span> <span class="th-c">C ${fmtThTemp(hasC ? o.cpu : null)}</span>`;
+            }
+            const maxKey = thSensor === 'cpu' ? 'cpuMax' : 'gpuMax';
+            if (typeof o[thSensor] !== 'number' || o[thSensor] <= 0) return '<span style="color:#475569;">--</span>';
+            const mx = (typeof o[maxKey] === 'number' && o[maxKey] > 0) ? `<span class="th-sub">máx ${Math.round(o[maxKey])}° · ${o.cnt}${unitLbl}</span>` : '';
+            return `${fmtThTemp(o[thSensor])}${mx}`;
+          };
+          return `<tr>
+            <td>${escMd(it.label || it.key)}</td>
+            <td style="color:#6ee7b7;">${cell('idle')}</td>
+            <td style="color:#fcd34d;">${cell('medium')}</td>
+            <td style="color:#fda4af;">${cell('high')}</td>
+          </tr>`;
+        }).join('');
+        tblEl.innerHTML = `<table class="th-table"><thead><tr><th>${thPeriod === 'monthly' ? 'Mes' : (thPeriod === 'weekly' ? 'Semana' : 'Día')}</th><th>Reposo</th><th>Medio</th><th>Alto</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
     }
 
     function renderTempHistory() {
       if (!thData) return;
       const kpiEl = document.getElementById('thKpiStrip');
-      const tblEl = document.getElementById('thTableWrap');
-      const footEl = document.getElementById('thFootInfo');
-      const list = thPeriod === 'monthly' ? (thData.monthly || [])
-                 : thPeriod === 'weekly'  ? (thData.weekly || [])
-                 : thPeriod === 'daily'   ? (thData.daily || [])
-                 : (thData.recent || []);
-
-      // KPI strip (uses current aggregated period or monthly baseline when viewing 30m)
+      const list = getActiveTempHistoryList();
       const kpiSource = (thPeriod === 'recent') ? (thData.monthly || []) : list;
       if (kpiEl) {
         kpiEl.innerHTML = ['idle', 'medium', 'high'].map(tier => {
           const meta = TH_TIER_META[tier];
+          const offCls = thVisibleTiers[tier] ? '' : ' off';
+          if (thSensor === 'both') {
+            const gVals = kpiSource.map(x => x[tier] && x[tier].gpu).filter(v => typeof v === 'number' && v > 0);
+            const cVals = kpiSource.map(x => x[tier] && x[tier].cpu).filter(v => typeof v === 'number' && v > 0);
+            const gLatest = gVals.length ? gVals[gVals.length - 1] : null;
+            const cLatest = cVals.length ? cVals[cVals.length - 1] : null;
+            return `<button class="th-kpi ${tier}${offCls}" onclick="toggleTempHistoryTier('${tier}')">
+              <span class="th-kpi-lbl"><span class="th-kpi-dot"></span>${meta.label}</span>
+              <span class="th-kpi-dual"><span class="th-g">G ${fmtThTemp(gLatest)}</span><span style="color:#475569;">·</span><span class="th-c">C ${fmtThTemp(cLatest)}</span></span>
+            </button>`;
+          }
           const vals = kpiSource.map(x => x[tier] && x[tier][thSensor]).filter(v => typeof v === 'number' && v > 0);
           const latest = vals.length ? vals[vals.length - 1] : null;
           const first = vals.length >= 2 ? vals[0] : null;
@@ -2190,7 +2489,6 @@
             const cls = diff >= 1.5 ? ' up' : (diff <= -1.5 ? ' down' : '');
             deltaHtml = `<span class="th-kpi-delta${cls}">${sign}${diff.toFixed(1)}°</span>`;
           }
-          const offCls = thVisibleTiers[tier] ? '' : ' off';
           return `<button class="th-kpi ${tier}${offCls}" onclick="toggleTempHistoryTier('${tier}')">
             <span class="th-kpi-lbl"><span class="th-kpi-dot"></span>${meta.label}</span>
             <span style="display:flex; align-items:center; gap:5px;">
@@ -2202,56 +2500,12 @@
       }
 
       renderTempHistoryChart(list, thSensor);
-
-      if (tblEl) {
-        if (!list.length) {
-          tblEl.innerHTML = '<div class="th-empty">Sin datos registrados aún.</div>';
-        } else if (thPeriod === 'recent') {
-          const rows = list.map(s => {
-            const meta = TH_TIER_META[s.tier] || TH_TIER_META.medium;
-            const dtShort = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + ' ' : '';
-            const cLoad = (typeof s.cpuLoad === 'number' && s.cpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.cpuLoad)}%)</span>` : '';
-            const gLoad = (typeof s.gpuLoad === 'number' && s.gpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.gpuLoad)}%)</span>` : '';
-            return `<tr>
-              <td>${escMd(dtShort + (s.time || ''))}</td>
-              <td><span class="th-tier-badge ${escMd(s.tier)}">${meta.label}</span></td>
-              <td>${fmtThTemp(s.cpuTemp)}${cLoad}</td>
-              <td>${fmtThTemp(s.gpuTemp)}${gLoad}</td>
-            </tr>`;
-          }).join('');
-          tblEl.innerHTML = `<table class="th-table"><thead><tr><th>Fecha</th><th>Carga</th><th>CPU</th><th>GPU</th></tr></thead><tbody>${rows}</tbody></table>`;
-        } else {
-          const rev = list.slice().reverse();
-          const maxKey = thSensor === 'cpu' ? 'cpuMax' : 'gpuMax';
-          const unitLbl = thPeriod === 'daily' ? 'n' : 'd';
-          const rows = rev.map(it => {
-            const cell = (t) => {
-              const o = it[t];
-              if (!o || typeof o[thSensor] !== 'number' || o[thSensor] <= 0) return '<span style="color:#475569;">--</span>';
-              const mx = (typeof o[maxKey] === 'number' && o[maxKey] > 0) ? `<span class="th-sub">máx ${Math.round(o[maxKey])}° · ${o.cnt}${unitLbl}</span>` : '';
-              return `${fmtThTemp(o[thSensor])}${mx}`;
-            };
-            return `<tr>
-              <td>${escMd(it.label || it.key)}</td>
-              <td style="color:#6ee7b7;">${cell('idle')}</td>
-              <td style="color:#fcd34d;">${cell('medium')}</td>
-              <td style="color:#fda4af;">${cell('high')}</td>
-            </tr>`;
-          }).join('');
-          tblEl.innerHTML = `<table class="th-table"><thead><tr><th>${thPeriod === 'monthly' ? 'Mes' : (thPeriod === 'weekly' ? 'Semana' : 'Día')}</th><th>Reposo</th><th>Medio</th><th>Alto</th></tr></thead><tbody>${rows}</tbody></table>`;
-        }
-      }
-
-      if (footEl) {
-        const nextMin = Math.max(1, Math.round((Number(thData.nextSampleInSec) || 0) / 60));
-        const demoTag = thData.demo ? ' · DEMO' : '';
-        footEl.textContent = `Cada 30 min (próxima en ~${nextMin} min)${demoTag} · Carga CPU/GPU`;
-      }
+      renderTempHistoryTableOnly();
     }
 
     async function triggerManualTempSample() {
       const btn = document.getElementById('thSampleBtn');
-      if (btn) { btn.disabled = true; btn.textContent = 'Midiendo...'; }
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
       try {
         const res = await apiFetch('/api/temps/sample', { method: 'POST' });
         const d = await res.json();
@@ -2264,7 +2518,7 @@
       } catch (e) {
         showToast('Sin conexión con la PC');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '↻ Medir'; }
+        if (btn) { btn.disabled = false; btn.textContent = '🔍'; }
       }
     }
 

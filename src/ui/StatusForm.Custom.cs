@@ -56,6 +56,7 @@ namespace PCMonitor
         private Label BtnTargetLbl;
         private TextBox BtnTargetBox;
         private Button BtnBrowse;
+        private Button BtnReplace;
         private Button BtnConfigureFree;
         private TextBox BtnIconBox;
         private Panel BtnColorSwatch;
@@ -484,8 +485,11 @@ namespace PCMonitor
             BtnDelete.Click += delegate { DeleteSelectedButton(); };
 
             // Right-side editor
-            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado en el celular", 316, 24, 236);
+            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 24, 140);
             BtnEnabledCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
+
+            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 22, 92, 23, "secondary");
+            BtnReplace.Click += delegate { ReplaceSelectedButton(); };
 
             MakeMutedLabel(deckCard, "Etiqueta:", 316, 48, 120, 14);
             BtnLabelBox = new TextBox();
@@ -534,9 +538,9 @@ namespace PCMonitor
             BtnBrowse = MakeButton(deckCard, "...", 520, 144, 34, 24, "secondary");
             BtnBrowse.Click += delegate { BrowseButtonTarget(); };
 
-            BtnConfigureFree = MakeButton(deckCard, "Configurar espacio...", 316, 144, 238, 24, "primary");
+            BtnConfigureFree = MakeButton(deckCard, "Elegir botón...", 316, 144, 238, 24, "primary");
             BtnConfigureFree.Visible = false;
-            BtnConfigureFree.Click += delegate { ConfigureFreeSlot(); };
+            BtnConfigureFree.Click += delegate { ReplaceSelectedButton(); };
 
             // Feature #3: Icon (blank = auto .exe) & Color picker
             MakeMutedLabel(deckCard, "Ícono:", 316, 175, 42, 15);
@@ -776,6 +780,7 @@ namespace PCMonitor
                 int idx = ButtonsListBox.SelectedIndex;
                 bool has = idx >= 0 && idx < WorkingButtons.Count;
                 BtnEnabledCheck.Enabled = has;
+                BtnReplace.Enabled = has;
                 BtnLabelBox.Enabled = has;
                 BtnMonitorCombo.Enabled = has;
                 BtnIconBox.Enabled = has;
@@ -808,7 +813,6 @@ namespace PCMonitor
                 bool isBuiltin = (kind == "builtin");
                 bool isFree = (kind == "free");
                 bool isMacro = (kind == "macro");
-                bool isCore = IsCoreBuiltinId(b.Id);
 
                 BtnEnabledCheck.Checked = b.Enabled;
                 BtnLabelBox.Text = b.Label ?? "";
@@ -826,7 +830,7 @@ namespace PCMonitor
                 else BtnMonitorCombo.SelectedIndex = 0;
 
                 UpdateSlotEditorMode(isBuiltin, isFree, isMacro);
-                BtnDelete.Enabled = !isCore;
+                BtnDelete.Enabled = has;
                 UpdateColorSwatchPreview();
             }
             finally
@@ -837,7 +841,7 @@ namespace PCMonitor
 
         private void UpdateSlotEditorMode(bool isBuiltin, bool isFree, bool isMacro)
         {
-            BtnKindCombo.Enabled = !isBuiltin;
+            BtnKindCombo.Enabled = (ButtonsListBox != null && ButtonsListBox.SelectedIndex >= 0 && ButtonsListBox.SelectedIndex < WorkingButtons.Count);
             if (isFree)
             {
                 BtnTargetLbl.Text = "Espacio libre (reemplazar aquí):";
@@ -913,15 +917,6 @@ namespace PCMonitor
             DeckFeedbackLbl.Text = "Color quitado (sin guardar)";
         }
 
-        private static bool IsCoreBuiltinId(string id)
-        {
-            if (string.IsNullOrEmpty(id)) return false;
-            string k = id.Trim().ToLowerInvariant();
-            return k == "steam" || k == "swgoh" || k == "stremio" || k == "ytmusic" ||
-                   k == "discord" || k == "mutemic" ||
-                   k == "taskmgr" || k == "audiohub" || k == "screenshot" || k == "power";
-        }
-
         private void ApplyEditorToSelected()
         {
             if (SuppressBtnEdit) return;
@@ -933,33 +928,43 @@ namespace PCMonitor
             b.Label = BtnLabelBox.Text.Trim();
             b.Icon = BtnIconBox.Text.Trim();
 
-            if (!string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase))
+            int kIdx = BtnKindCombo.SelectedIndex;
+            bool wasBuiltin = string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase);
+            if (kIdx == 0)
             {
-                int kIdx = BtnKindCombo.SelectedIndex;
-                if (kIdx == 4)
+                if (!wasBuiltin)
                 {
-                    b.Kind = "macro";
-                    b.Target = BtnTargetBox.Text.Trim().ToUpperInvariant();
-                    if (string.IsNullOrEmpty(b.Icon) || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase)) b.Icon = "macro";
-                    UpdateSlotEditorMode(false, false, true);
-                }
-                else if (kIdx == 3)
-                {
-                    b.Kind = "free";
-                    b.Icon = "free";
+                    b.Kind = "builtin";
                     b.Target = "";
-                    UpdateSlotEditorMode(false, true, false);
                 }
-                else
+                UpdateSlotEditorMode(true, false, false);
+            }
+            else if (kIdx == 4)
+            {
+                if (wasBuiltin) b.Id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                b.Kind = "macro";
+                b.Target = BtnTargetBox.Text.Trim().ToUpperInvariant();
+                if (wasBuiltin || string.IsNullOrEmpty(b.Icon) || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase)) b.Icon = "macro";
+                UpdateSlotEditorMode(false, false, true);
+            }
+            else if (kIdx == 3)
+            {
+                if (wasBuiltin) b.Id = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                b.Kind = "free";
+                b.Icon = "free";
+                b.Target = "";
+                UpdateSlotEditorMode(false, true, false);
+            }
+            else
+            {
+                if (wasBuiltin) b.Id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                b.Kind = (kIdx == 2) ? "url" : "app";
+                b.Target = BtnTargetBox.Text.Trim();
+                if (wasBuiltin || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "macro", StringComparison.OrdinalIgnoreCase))
                 {
-                    b.Kind = (kIdx == 2) ? "url" : "app";
-                    b.Target = BtnTargetBox.Text.Trim();
-                    if (string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "macro", StringComparison.OrdinalIgnoreCase))
-                    {
-                        b.Icon = (b.Kind == "url") ? "web" : "";
-                    }
-                    UpdateSlotEditorMode(false, false, false);
+                    b.Icon = (b.Kind == "url") ? "web" : "";
                 }
+                UpdateSlotEditorMode(false, false, false);
             }
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
@@ -967,14 +972,14 @@ namespace PCMonitor
             DeckFeedbackLbl.Text = "Cambios sin guardar";
         }
 
-        private void ConfigureFreeSlot()
+        private void ReplaceSelectedButton()
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
 
             using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
             {
-                dlg.Text = "Configurar espacio libre";
+                dlg.Text = "Cambiar botón por...";
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 if (dlg.CreateMacro)
@@ -1149,12 +1154,6 @@ namespace PCMonitor
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
-            AppConfig.CustomButtonConfig b = WorkingButtons[idx];
-            if (IsCoreBuiltinId(b.Id))
-            {
-                DeckFeedbackLbl.Text = "Los botones base se deshabilitan con el tilde";
-                return;
-            }
             WorkingButtons.RemoveAt(idx);
             RefreshButtonsList(Math.Max(0, idx - 1));
             DeckFeedbackLbl.Text = "Botón eliminado (sin guardar)";

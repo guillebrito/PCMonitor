@@ -68,6 +68,7 @@ namespace PCMonitor
         private static bool AppEpic = false;
         private static bool AppEa = false;
         private static bool AppUbisoft = false;
+        private static bool AppPhoneUsbTether = false;
         private static HashSet<string> ActiveCustomAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static volatile bool HasActiveRtssGame = false;
 
@@ -737,6 +738,7 @@ namespace PCMonitor
                 return true;
             }, IntPtr.Zero);
 
+            bool phoneUsbTetherOn = UsbPhoneWatcher.IsUsbTetheringActiveOnWindows();
             lock (StatsLock)
             {
                 AppSteam = steamOpen;
@@ -750,6 +752,7 @@ namespace PCMonitor
                 AppEpic = epicOpen;
                 AppEa = eaOpen;
                 AppUbisoft = ubiOpen;
+                AppPhoneUsbTether = phoneUsbTetherOn;
                 ActiveCustomAppIds = activeCustom;
             }
 
@@ -1271,7 +1274,7 @@ namespace PCMonitor
             string cpuName, gpuName;
             bool nvOk, mMuted, micM;
             bool aSteam, aDiscord, aSwgoh, aStremio, aYtMusic, aTaskMgr;
-            bool aSettings, aXbox, aEpic, aEa, aUbisoft;
+            bool aSettings, aXbox, aEpic, aEa, aUbisoft, aPhoneUsbTether;
             List<string> aCustomIds;
             int mVol;
 
@@ -1318,6 +1321,7 @@ namespace PCMonitor
                 aEpic = AppEpic;
                 aEa = AppEa;
                 aUbisoft = AppUbisoft;
+                aPhoneUsbTether = AppPhoneUsbTether;
                 aCustomIds = new List<string>(ActiveCustomAppIds);
             }
 
@@ -1451,6 +1455,7 @@ namespace PCMonitor
             sb.Append("\"epic\":").Append(aEpic ? "true" : "false").Append(",");
             sb.Append("\"ea\":").Append(aEa ? "true" : "false").Append(",");
             sb.Append("\"ubisoft\":").Append(aUbisoft ? "true" : "false").Append(",");
+            sb.Append("\"phone_usbtether\":").Append(aPhoneUsbTether ? "true" : "false").Append(",");
             sb.Append("\"custom\":{");
             for (int ci = 0; ci < aCustomIds.Count; ci++)
             {

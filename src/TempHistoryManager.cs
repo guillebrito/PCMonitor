@@ -40,7 +40,7 @@ namespace PCMonitor
                 get { return CpuCnt > 0 || GpuCnt > 0; }
             }
 
-            public void AddSample(double cpuTemp, double gpuTemp)
+            public void AddCpuSample(double cpuTemp)
             {
                 if (IsValidTemp(cpuTemp))
                 {
@@ -48,6 +48,10 @@ namespace PCMonitor
                     CpuCnt++;
                     if (cpuTemp > CpuMax) CpuMax = cpuTemp;
                 }
+            }
+
+            public void AddGpuSample(double gpuTemp)
+            {
                 if (IsValidTemp(gpuTemp))
                 {
                     GpuSum += gpuTemp;
@@ -129,6 +133,8 @@ namespace PCMonitor
             public string Date = "";
             public string Time = "";
             public string Tier = "medium";
+            public string CpuTier = "medium";
+            public string GpuTier = "medium";
             public double CpuTemp = -1;
             public double GpuTemp = -1;
             public double CpuLoad = -1;
@@ -163,19 +169,19 @@ namespace PCMonitor
             return (long)(utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
         }
 
-        private static string ClassifyTier(double cpuUsage, double gpuUsage)
+        private static string ClassifyCpuTier(double cpuUsage)
         {
             double c = cpuUsage >= 0 ? cpuUsage : 0;
-            double g = gpuUsage;
+            if (c < 15.0) return "idle";
+            if (c >= 55.0) return "high";
+            return "medium";
+        }
 
-            if (c < 15.0 && (g < 0 || g < 15.0))
-            {
-                return "idle";
-            }
-            if (c >= 55.0 || g >= 50.0 || (g >= 0 && (c + g) >= 75.0))
-            {
-                return "high";
-            }
+        private static string ClassifyGpuTier(double gpuUsage)
+        {
+            double g = gpuUsage >= 0 ? gpuUsage : 0;
+            if (g < 15.0) return "idle";
+            if (g >= 50.0) return "high";
             return "medium";
         }
 
@@ -345,13 +351,16 @@ namespace PCMonitor
             double avgGpuTemp = gpuTempCnt > 0 ? Math.Round(gpuTempSum / gpuTempCnt, 1) : -1;
             double avgCpuLoad = cpuLoadCnt > 0 ? Math.Round(cpuLoadSum / cpuLoadCnt, 1) : -1;
             double avgGpuLoad = gpuLoadCnt > 0 ? Math.Round(gpuLoadSum / gpuLoadCnt, 1) : -1;
-            string tier = ClassifyTier(avgCpuLoad, avgGpuLoad);
+            string cpuTier = ClassifyCpuTier(avgCpuLoad);
+            string gpuTier = ClassifyGpuTier(avgGpuLoad);
 
             RecentSample sample = new RecentSample();
             sample.Ts = ToUnixMs(nowUtc);
             sample.Date = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             sample.Time = nowLocal.ToString("HH:mm", CultureInfo.InvariantCulture);
-            sample.Tier = tier;
+            sample.CpuTier = cpuTier;
+            sample.GpuTier = gpuTier;
+            sample.Tier = (cpuTier == "high" || gpuTier == "high") ? "high" : ((cpuTier == "medium" || gpuTier == "medium") ? "medium" : "idle");
             sample.CpuTemp = avgCpuTemp;
             sample.GpuTemp = avgGpuTemp;
             sample.CpuLoad = avgCpuLoad;
@@ -372,7 +381,8 @@ namespace PCMonitor
                     day.DateKey = sample.Date;
                     Days[sample.Date] = day;
                 }
-                day.GetTier(tier).AddSample(avgCpuTemp, avgGpuTemp);
+                if (IsValidTemp(avgCpuTemp)) day.GetTier(cpuTier).AddCpuSample(avgCpuTemp);
+                if (IsValidTemp(avgGpuTemp)) day.GetTier(gpuTier).AddGpuSample(avgGpuTemp);
 
                 ArchiveOldDaysLocked();
                 LastSampleTsMs = sample.Ts;
@@ -482,6 +492,8 @@ namespace PCMonitor
             sb.Append(",\"date\":\"").Append(Program.Esc(s.Date)).Append("\"");
             sb.Append(",\"time\":\"").Append(Program.Esc(s.Time)).Append("\"");
             sb.Append(",\"tier\":\"").Append(Program.Esc(s.Tier)).Append("\"");
+            sb.Append(",\"cpuTier\":\"").Append(Program.Esc(s.CpuTier)).Append("\"");
+            sb.Append(",\"gpuTier\":\"").Append(Program.Esc(s.GpuTier)).Append("\"");
             sb.Append(",\"cpuTemp\":").Append(FmtNullable(s.CpuTemp, 1));
             sb.Append(",\"gpuTemp\":").Append(FmtNullable(s.GpuTemp, 1));
             sb.Append(",\"cpuLoad\":").Append(FmtNullable(s.CpuLoad, 1));
@@ -876,6 +888,10 @@ namespace PCMonitor
                     s.Time = AppConfig.ExtractJsonString(o, "time") ?? "";
                     string tier = (AppConfig.ExtractJsonString(o, "tier") ?? "medium").ToLowerInvariant();
                     s.Tier = (tier == "idle" || tier == "high") ? tier : "medium";
+                    string cTier = (AppConfig.ExtractJsonString(o, "cpuTier") ?? s.Tier).ToLowerInvariant();
+                    s.CpuTier = (cTier == "idle" || cTier == "high") ? cTier : "medium";
+                    string gTier = (AppConfig.ExtractJsonString(o, "gpuTier") ?? s.Tier).ToLowerInvariant();
+                    s.GpuTier = (gTier == "idle" || gTier == "high") ? gTier : "medium";
                     s.CpuTemp = ExtractDouble(o, "cpuTemp", -1);
                     s.GpuTemp = ExtractDouble(o, "gpuTemp", -1);
                     s.CpuLoad = ExtractDouble(o, "cpuLoad", -1);

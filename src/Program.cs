@@ -1352,6 +1352,14 @@ namespace PCMonitor
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo Ubisoft Connect\"}";
                 }
+                if (id == "phone_usbtether" || id == "phone_wifi" || id == "phone_data" ||
+                    id == "phone_bt" || id == "phone_screenoff" || id == "phone_screenshot" ||
+                    id == "phone_notifs")
+                {
+                    string pResp = UsbPhoneWatcher.HandlePhoneAction(id);
+                    if (id == "phone_usbtether") InvalidateStatsCache();
+                    return pResp;
+                }
                 if (id == "demo")
                 {
                     bool next = !DemoSimulator.Enabled;

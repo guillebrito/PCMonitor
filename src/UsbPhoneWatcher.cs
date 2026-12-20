@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -181,6 +182,137 @@ namespace PCMonitor
                     ApplyReverse(ser);
                 }
             });
+        }
+
+        public static bool IsUsbTetheringActiveOnWindows()
+        {
+            try
+            {
+                NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < nics.Length; i++)
+                {
+                    NetworkInterface ni = nics[i];
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    string text = ((ni.Description ?? "") + " " + (ni.Name ?? "")).ToLowerInvariant();
+                    if (text.Contains("rndis") || text.Contains("remote ndis"))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static string RunAdbShellOutput(string serial, string shellArgs, int timeoutMs)
+        {
+            try
+            {
+                string adb = AppConfig.AdbPath;
+                if (string.IsNullOrEmpty(adb) || !File.Exists(adb)) return "";
+
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = adb;
+                psi.Arguments = "-s " + serial + " shell " + shellArgs;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+
+                using (Process proc = Process.Start(psi))
+                {
+                    if (proc == null) return "";
+                    string output = proc.StandardOutput.ReadToEnd();
+                    if (!proc.WaitForExit(timeoutMs))
+                    {
+                        try { proc.Kill(); } catch { }
+                        return "";
+                    }
+                    return (output ?? "").Trim();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("UsbPhoneWatcher.RunAdbShellOutput", ex);
+                return "";
+            }
+        }
+
+        public static string HandlePhoneAction(string id)
+        {
+            string ser = ConnectedPhoneSerial;
+            if (string.IsNullOrEmpty(ser))
+            {
+                return "{\"ok\":false,\"message\":\"Celular no conectado por USB/ADB\"}";
+            }
+            if (!File.Exists(AppConfig.AdbPath))
+            {
+                return "{\"ok\":false,\"message\":\"ADB no encontrado\"}";
+            }
+
+            if (id == "phone_usbtether")
+            {
+                string fn = RunAdbShellOutput(ser, "svc usb getFunctions", 5000).ToLowerInvariant();
+                bool currentlyOn = fn.Contains("rndis") || (string.IsNullOrEmpty(fn) && IsUsbTetheringActiveOnWindows());
+                bool nextOn = !currentlyOn;
+                string cmd = nextOn ? "shell svc usb setFunctions rndis" : "shell svc usb setFunctions";
+                RunAdbCommand("-s " + ser + " " + cmd, 8000);
+
+                // Re-apply ADB reverse tunnel after USB gadget re-enumeration
+                string capSer = ser;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    int[] waits = new int[] { 2000, 2500, 3500 };
+                    for (int i = 0; i < waits.Length; i++)
+                    {
+                        Thread.Sleep(waits[i]);
+                        try { ApplyReverse(capSer); } catch { }
+                    }
+                });
+
+                return "{\"ok\":true,\"active\":" + (nextOn ? "true" : "false")
+                    + ",\"message\":\"" + (nextOn ? "USB Internet activado" : "USB Internet desactivado") + "\"}";
+            }
+            if (id == "phone_wifi")
+            {
+                string cur = RunAdbShellOutput(ser, "settings get global wifi_on", 4000);
+                bool isOn = (cur == "1" || cur == "2");
+                RunAdbCommand("-s " + ser + (isOn ? " shell svc wifi disable" : " shell svc wifi enable"), 6000);
+                return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
+                    + ",\"message\":\"" + (!isOn ? "Wi-Fi celular activado" : "Wi-Fi celular desactivado") + "\"}";
+            }
+            if (id == "phone_data")
+            {
+                string cur = RunAdbShellOutput(ser, "settings get global mobile_data", 4000);
+                bool isOn = (cur == "1");
+                RunAdbCommand("-s " + ser + (isOn ? " shell svc data disable" : " shell svc data enable"), 6000);
+                return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
+                    + ",\"message\":\"" + (!isOn ? "Datos móviles activados" : "Datos móviles desactivados") + "\"}";
+            }
+            if (id == "phone_bt")
+            {
+                string cur = RunAdbShellOutput(ser, "settings get global bluetooth_on", 4000);
+                bool isOn = (cur == "1" || cur == "2");
+                RunAdbCommand("-s " + ser + (isOn ? " shell svc bluetooth disable" : " shell svc bluetooth enable"), 6000);
+                return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
+                    + ",\"message\":\"" + (!isOn ? "Bluetooth activado" : "Bluetooth desactivado") + "\"}";
+            }
+            if (id == "phone_screenoff")
+            {
+                bool ok = RunAdbCommand("-s " + ser + " shell input keyevent KEYCODE_SLEEP", 5000);
+                return "{\"ok\":" + (ok ? "true" : "false") + ",\"message\":\"Pantalla del celular apagada\"}";
+            }
+            if (id == "phone_screenshot")
+            {
+                bool ok = RunAdbCommand("-s " + ser + " shell input keyevent 120", 5000);
+                return "{\"ok\":" + (ok ? "true" : "false") + ",\"message\":\"Captura guardada en el celular\"}";
+            }
+            if (id == "phone_notifs")
+            {
+                bool ok = RunAdbCommand("-s " + ser + " shell cmd statusbar expand-notifications", 5000);
+                return "{\"ok\":" + (ok ? "true" : "false") + ",\"message\":\"Notificaciones abiertas\"}";
+            }
+            return "{\"ok\":false,\"message\":\"Acción de celular desconocida\"}";
         }
 
         public static void RunLoop()

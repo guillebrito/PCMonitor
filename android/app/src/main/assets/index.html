@@ -331,7 +331,8 @@
         <div class="th-head-left">
           <span class="tag" style="color:var(--cyan); font-size:13.5px;">🌡️ Historial Térmico</span>
           <div class="th-pills">
-            <button class="th-pill active" data-sensor="gpu" onclick="setTempHistorySensor('gpu')">GPU</button>
+            <button class="th-pill active" data-sensor="both" onclick="setTempHistorySensor('both')">Ambos</button>
+            <button class="th-pill" data-sensor="gpu" onclick="setTempHistorySensor('gpu')">GPU</button>
             <button class="th-pill" data-sensor="cpu" onclick="setTempHistorySensor('cpu')">CPU</button>
           </div>
           <div class="th-pills">
@@ -342,21 +343,24 @@
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-shrink:0;">
-          <button class="m-btn" id="thSampleBtn" style="flex:0; padding:5px 10px; font-size:11.5px; background:rgba(0,229,255,0.16); color:#a5f3fc; border:1px solid rgba(0,229,255,0.4);" onclick="triggerManualTempSample()">↻ Medir</button>
-          <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:12px;" onclick="closeTempHistoryModal()">Cerrar</button>
+          <button class="th-icon-btn" id="thToggleTableBtn" onclick="openTempDataModal()" title="Ver datos en tabla">📋</button>
+          <button class="th-icon-btn" id="thSampleBtn" onclick="triggerManualTempSample()" title="Medir temperatura ahora">🔍</button>
         </div>
       </div>
 
       <div class="th-kpi-strip" id="thKpiStrip"></div>
 
       <div class="th-chart-wrap" id="thChartWrap"></div>
+    </div>
+  </div>
 
-      <div class="th-table-wrap" id="thTableWrap" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
-
-      <div class="th-foot">
-        <span id="thFootInfo">Muestreo cada 30 min · Por carga CPU/GPU</span>
-        <button class="m-btn danger-soft" id="thClearBtn" style="flex:0; padding:3px 10px; font-size:10.5px;" onclick="clearTempHistoryTwoStep()">Limpiar</button>
+  <div class="modal-bg" id="tempDataModal" onclick="if(event.target===this) closeTempDataModal()">
+    <div class="audio-modal-box temp-data-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="audio-modal-head" style="flex-shrink:0;">
+        <span class="tag" style="color:var(--cyan); font-size:13.5px;" id="thDataTitle">📋 Datos Térmicos</span>
+        <button class="m-btn danger-soft" id="thClearBtn" style="flex:0; padding:4px 11px; font-size:11px;" onclick="clearTempHistoryTwoStep()">Limpiar</button>
       </div>
+      <div class="th-table-wrap th-data-scroll" id="thTableWrap" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
     </div>
   </div>
 
