@@ -38,15 +38,24 @@ namespace PCMonitor
         public static bool SwgohHideEaApp = true;
         public static bool DiscordDeckMigrated = false;
 
+        // 15-feature round preferences & hardware alerts
+        public static bool AutoStadiumFavorites = false;
+        public static string AlertTeams = "Boca Juniors,San Martín de Tucumán,Argentina";
+        public static bool HwAlertsEnabled = true;
+        public static int CpuTempAlertC = 85;
+        public static int GpuTempAlertC = 85;
+        public static int DiskLowAlertGB = 15;
+
         public class CustomButtonConfig
         {
             public string Id;
             public string Label;
-            public string Kind;     // "builtin" | "app" | "url"
+            public string Kind;     // "builtin" | "app" | "url" | "free" | "macro"
             public string Target;
             public bool Enabled;
             public string Icon;
             public string Monitor;  // "auto" | "primary" | "secondary"
+            public string Color;    // Optional "#RRGGBB" tint
 
             public CustomButtonConfig()
             {
@@ -57,9 +66,15 @@ namespace PCMonitor
                 Enabled = true;
                 Icon = "";
                 Monitor = "auto";
+                Color = "";
             }
 
             public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor)
+                : this(id, label, kind, target, enabled, icon, monitor, "")
+            {
+            }
+
+            public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor, string color)
             {
                 Id = id ?? "";
                 Label = label ?? "";
@@ -68,11 +83,12 @@ namespace PCMonitor
                 Enabled = enabled;
                 Icon = icon ?? "";
                 Monitor = string.IsNullOrEmpty(monitor) ? "auto" : monitor;
+                Color = color ?? "";
             }
 
             public CustomButtonConfig Clone()
             {
-                return new CustomButtonConfig(Id, Label, Kind, Target, Enabled, Icon, Monitor);
+                return new CustomButtonConfig(Id, Label, Kind, Target, Enabled, Icon, Monitor, Color);
             }
         }
 
@@ -141,7 +157,7 @@ namespace PCMonitor
         {
             if (string.IsNullOrEmpty(kind)) return "builtin";
             string k = kind.Trim().ToLowerInvariant();
-            if (k == "app" || k == "url" || k == "builtin" || k == "free") return k;
+            if (k == "app" || k == "url" || k == "builtin" || k == "free" || k == "macro") return k;
             return "builtin";
         }
 
@@ -202,7 +218,8 @@ namespace PCMonitor
                 bool enabled = ExtractJsonBool(obj, "enabled", true);
                 string icon = ExtractJsonString(obj, "icon") ?? id;
                 string monitor = SanitizeMonitor(ExtractJsonString(obj, "monitor"));
-                list.Add(new CustomButtonConfig(id.Trim(), label.Trim(), kind, target.Trim(), enabled, icon.Trim(), monitor));
+                string color = ExtractJsonString(obj, "color") ?? "";
+                list.Add(new CustomButtonConfig(id.Trim(), label.Trim(), kind, target.Trim(), enabled, icon.Trim(), monitor, color.Trim()));
             }
             return list.Count > 0 ? list : null;
         }
@@ -269,6 +286,17 @@ namespace PCMonitor
                 StremioMonitor2Fullscreen = ExtractJsonBool(json, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
                 SwgohHideEaApp = ExtractJsonBool(json, "swgohHideEaApp", SwgohHideEaApp);
                 DiscordDeckMigrated = ExtractJsonBool(json, "discordDeckMigrated", false);
+
+                AutoStadiumFavorites = ExtractJsonBool(json, "autoStadiumFavorites", AutoStadiumFavorites);
+                s = ExtractJsonString(json, "alertTeams");
+                if (s != null) AlertTeams = s.Trim();
+                HwAlertsEnabled = ExtractJsonBool(json, "hwAlertsEnabled", HwAlertsEnabled);
+                int cAlert = ExtractJsonInt(json, "cpuTempAlertC", CpuTempAlertC);
+                if (cAlert >= 50 && cAlert <= 110) CpuTempAlertC = cAlert;
+                int gAlert = ExtractJsonInt(json, "gpuTempAlertC", GpuTempAlertC);
+                if (gAlert >= 50 && gAlert <= 110) GpuTempAlertC = gAlert;
+                int dAlert = ExtractJsonInt(json, "diskLowAlertGB", DiskLowAlertGB);
+                if (dAlert >= 1 && dAlert <= 500) DiskLowAlertGB = dAlert;
 
                 List<CustomButtonConfig> parsedButtons = ExtractCustomButtons(json);
                 if (parsedButtons != null && parsedButtons.Count > 0)
@@ -347,6 +375,12 @@ namespace PCMonitor
                 sb.AppendLine("  \"steamApiKey\": \"" + Program.Esc(SteamApiKey) + "\",");
                 sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
                 sb.AppendLine("  \"discordDeckMigrated\": " + (DiscordDeckMigrated ? "true" : "false") + ",");
+                sb.AppendLine("  \"autoStadiumFavorites\": " + (AutoStadiumFavorites ? "true" : "false") + ",");
+                sb.AppendLine("  \"alertTeams\": \"" + Program.Esc(AlertTeams) + "\",");
+                sb.AppendLine("  \"hwAlertsEnabled\": " + (HwAlertsEnabled ? "true" : "false") + ",");
+                sb.AppendLine("  \"cpuTempAlertC\": " + CpuTempAlertC + ",");
+                sb.AppendLine("  \"gpuTempAlertC\": " + GpuTempAlertC + ",");
+                sb.AppendLine("  \"diskLowAlertGB\": " + DiskLowAlertGB + ",");
                 sb.AppendLine("  \"specialRules\": {");
                 sb.AppendLine("    \"stremioAutoAudio\": " + (StremioAutoAudio ? "true" : "false") + ",");
                 sb.AppendLine("    \"stremioMonitor2Fullscreen\": " + (StremioMonitor2Fullscreen ? "true" : "false") + ",");
@@ -368,6 +402,7 @@ namespace PCMonitor
                       .Append("\",\"enabled\":").Append(b.Enabled ? "true" : "false")
                       .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
                       .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
+                      .Append("\",\"color\":\"").Append(Program.Esc(b.Color ?? ""))
                       .Append("\"}");
                     if (i < btns.Count - 1) sb.Append(",");
                     sb.AppendLine();
@@ -386,10 +421,10 @@ namespace PCMonitor
             }
         }
 
-        public static string[] GetFavoriteTeamsList()
+        private static string[] SplitTeamsList(string rawText)
         {
-            if (string.IsNullOrEmpty(FavoriteTeams)) return new string[0];
-            string[] raw = FavoriteTeams.Split(new char[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            if (string.IsNullOrEmpty(rawText)) return new string[0];
+            string[] raw = rawText.Split(new char[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
             List<string> list = new List<string>();
             for (int i = 0; i < raw.Length; i++)
             {
@@ -405,13 +440,25 @@ namespace PCMonitor
             return list.ToArray();
         }
 
+        public static string[] GetFavoriteTeamsList()
+        {
+            return SplitTeamsList(FavoriteTeams);
+        }
+
+        public static string[] GetAlertTeamsList()
+        {
+            return SplitTeamsList(AlertTeams);
+        }
+
         public static string BuildClientConfigJson()
         {
             string[] teams = GetFavoriteTeamsList();
+            string[] alertTeams = GetAlertTeamsList();
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"weatherCity\":\"").Append(Program.Esc(WeatherCity)).Append("\",");
             sb.Append("\"weatherAuto\":").Append(WeatherAuto ? "true" : "false").Append(",");
             sb.Append("\"disconnectSleepSeconds\":").Append(DisconnectSleepSeconds).Append(",");
+            sb.Append("\"autoStadiumFavorites\":").Append(AutoStadiumFavorites ? "true" : "false").Append(",");
             sb.Append("\"favoriteTeams\":[");
             for (int i = 0; i < teams.Length; i++)
             {
@@ -419,6 +466,19 @@ namespace PCMonitor
                 sb.Append("\"").Append(Program.Esc(teams[i])).Append("\"");
             }
             sb.Append("],");
+            sb.Append("\"alertTeams\":[");
+            for (int i = 0; i < alertTeams.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                sb.Append("\"").Append(Program.Esc(alertTeams[i])).Append("\"");
+            }
+            sb.Append("],");
+            sb.Append("\"hwAlerts\":{");
+            sb.Append("\"enabled\":").Append(HwAlertsEnabled ? "true" : "false").Append(",");
+            sb.Append("\"cpuTempC\":").Append(CpuTempAlertC).Append(",");
+            sb.Append("\"gpuTempC\":").Append(GpuTempAlertC).Append(",");
+            sb.Append("\"diskLowGB\":").Append(DiskLowAlertGB);
+            sb.Append("},");
             sb.Append("\"demoMode\":").Append(DemoSimulator.Enabled ? "true" : "false").Append(",");
             sb.Append("\"specialRules\":{");
             sb.Append("\"stremioAutoAudio\":").Append(StremioAutoAudio ? "true" : "false").Append(",");
@@ -438,6 +498,7 @@ namespace PCMonitor
                   .Append("\",\"enabled\":").Append(b.Enabled ? "true" : "false")
                   .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
                   .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
+                  .Append("\",\"color\":\"").Append(Program.Esc(b.Color ?? ""))
                   .Append("\"}");
             }
             sb.Append("]}");

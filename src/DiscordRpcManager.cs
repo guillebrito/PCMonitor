@@ -26,8 +26,20 @@ namespace PCMonitor
             public bool LocalMute = false;
         }
 
+        private class FrequentChannel
+        {
+            public string Id = "";
+            public string Name = "";
+            public string GuildId = "";
+            public long LastUsedMs = 0;
+        }
+
         private static readonly object PipeLock = new object();
         private static readonly object StateLock = new object();
+        private static readonly object FreqLock = new object();
+        private static readonly List<FrequentChannel> FrequentChannels = new List<FrequentChannel>();
+        private static bool FreqLoaded = false;
+        private const int MaxFrequentChannels = 8;
         private static NamedPipeClientStream Pipe;
 
         private static string ClientId = "";
@@ -493,6 +505,7 @@ namespace PCMonitor
             }
 
             SubscribeChannelEvents(chId);
+            UpsertFrequentChannel(chId, chName, guildId);
         }
 
         private static void HandleVoiceChannelSelect(string json)
@@ -614,8 +627,157 @@ namespace PCMonitor
             return null;
         }
 
+        private static string ChannelsPath
+        {
+            get
+            {
+                string baseDir = Program.BaseDir;
+                if (string.IsNullOrEmpty(baseDir)) baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                return Path.Combine(baseDir, "discord_channels.json");
+            }
+        }
+
+        private static long NowMs()
+        {
+            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        }
+
+        private static void EnsureFrequentChannelsLoaded()
+        {
+            lock (FreqLock)
+            {
+                if (FreqLoaded) return;
+                FreqLoaded = true;
+                try
+                {
+                    string path = ChannelsPath;
+                    if (!File.Exists(path)) return;
+                    string txt = File.ReadAllText(path, Encoding.UTF8);
+                    List<string> objs = SplitTopLevelObjects(txt);
+                    for (int i = 0; i < objs.Count && FrequentChannels.Count < MaxFrequentChannels; i++)
+                    {
+                        string o = objs[i];
+                        string id = MatchStr(o, "id");
+                        string name = MatchStr(o, "name");
+                        if (string.IsNullOrEmpty(id)) continue;
+                        FrequentChannel fc = new FrequentChannel();
+                        fc.Id = id;
+                        fc.Name = !string.IsNullOrEmpty(name) ? name : "Canal de voz";
+                        fc.GuildId = MatchStr(o, "guildId");
+                        fc.LastUsedMs = 0;
+                        Match mTs = Regex.Match(o, "\"lastUsedMs\"\\s*:\\s*(\\d+)");
+                        if (mTs.Success) long.TryParse(mTs.Groups[1].Value, out fc.LastUsedMs);
+                        FrequentChannels.Add(fc);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError("DiscordRpcManager.LoadFrequentChannels", ex);
+                }
+            }
+        }
+
+        private static void SaveFrequentChannelsLocked()
+        {
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.Append("[\r\n");
+                for (int i = 0; i < FrequentChannels.Count; i++)
+                {
+                    FrequentChannel fc = FrequentChannels[i];
+                    sb.Append("  {\"id\":\"").Append(Program.Esc(fc.Id))
+                      .Append("\",\"name\":\"").Append(Program.Esc(fc.Name))
+                      .Append("\",\"guildId\":\"").Append(Program.Esc(fc.GuildId))
+                      .Append("\",\"lastUsedMs\":").Append(fc.LastUsedMs).Append("}");
+                    if (i < FrequentChannels.Count - 1) sb.Append(",");
+                    sb.Append("\r\n");
+                }
+                sb.Append("]\r\n");
+                string path = ChannelsPath;
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(tmp, path);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.SaveFrequentChannels", ex);
+            }
+        }
+
+        private static void UpsertFrequentChannel(string id, string name, string guildId)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            EnsureFrequentChannelsLoaded();
+            lock (FreqLock)
+            {
+                string cleanName = !string.IsNullOrEmpty(name) ? name : "Canal de voz";
+                for (int i = FrequentChannels.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(FrequentChannels[i].Id, id, StringComparison.Ordinal))
+                    {
+                        if (string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(FrequentChannels[i].Name))
+                        {
+                            cleanName = FrequentChannels[i].Name;
+                        }
+                        if (string.IsNullOrEmpty(guildId)) guildId = FrequentChannels[i].GuildId;
+                        FrequentChannels.RemoveAt(i);
+                    }
+                }
+                FrequentChannel fc = new FrequentChannel();
+                fc.Id = id;
+                fc.Name = cleanName;
+                fc.GuildId = guildId ?? "";
+                fc.LastUsedMs = NowMs();
+                FrequentChannels.Insert(0, fc);
+                while (FrequentChannels.Count > MaxFrequentChannels) FrequentChannels.RemoveAt(FrequentChannels.Count - 1);
+                SaveFrequentChannelsLocked();
+            }
+        }
+
+        public static bool JoinVoiceChannel(string channelId)
+        {
+            if (string.IsNullOrEmpty(channelId)) return false;
+            bool isConn;
+            lock (StateLock) { isConn = Connected; }
+            if (!isConn) return false;
+            try
+            {
+                string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\",\"force\":true},\"nonce\":\"jvc_" + (NonceCounter++) + "\"}";
+                SendFrame(1, json);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("DiscordRpcManager.JoinVoiceChannel", ex);
+                return false;
+            }
+        }
+
+        public static bool RemoveFrequentChannel(string channelId)
+        {
+            if (string.IsNullOrEmpty(channelId)) return false;
+            EnsureFrequentChannelsLoaded();
+            lock (FreqLock)
+            {
+                bool removed = false;
+                for (int i = FrequentChannels.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(FrequentChannels[i].Id, channelId, StringComparison.Ordinal))
+                    {
+                        FrequentChannels.RemoveAt(i);
+                        removed = true;
+                    }
+                }
+                if (removed) SaveFrequentChannelsLocked();
+                return removed;
+            }
+        }
+
         public static void RunLoop()
         {
+            EnsureFrequentChannelsLoaded();
             if (!LoadConfig()) return;
 
             while (Program.Running)
@@ -938,6 +1100,25 @@ namespace PCMonitor
 
         public static string BuildJson()
         {
+            EnsureFrequentChannelsLoaded();
+            string freqJson;
+            lock (FreqLock)
+            {
+                StringBuilder fsb = new StringBuilder();
+                fsb.Append("[");
+                for (int i = 0; i < FrequentChannels.Count; i++)
+                {
+                    FrequentChannel fc = FrequentChannels[i];
+                    if (i > 0) fsb.Append(",");
+                    fsb.Append("{\"id\":\"").Append(Program.Esc(fc.Id))
+                       .Append("\",\"name\":\"").Append(Program.Esc(fc.Name))
+                       .Append("\",\"guildId\":\"").Append(Program.Esc(fc.GuildId))
+                       .Append("\"}");
+                }
+                fsb.Append("]");
+                freqJson = fsb.ToString();
+            }
+
             lock (StateLock)
             {
                 StringBuilder sb = new StringBuilder();
@@ -952,6 +1133,7 @@ namespace PCMonitor
                 sb.Append("\"inputVolume\":").Append(InputVolume).Append(",");
                 sb.Append("\"outputVolume\":").Append(OutputVolume).Append(",");
                 sb.Append("\"noiseSuppression\":").Append(NoiseSuppression ? "true" : "false").Append(",");
+                sb.Append("\"frequentChannels\":").Append(freqJson).Append(",");
                 sb.Append("\"participants\":[");
                 for (int i = 0; i < Participants.Count; i++)
                 {

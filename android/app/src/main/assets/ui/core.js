@@ -1,0 +1,1604 @@
+    // ==================== NATIVE ANDROID APK BRIDGE & HYBRID MODE ====================
+    const IS_NATIVE_APK = !!(typeof window !== 'undefined' && window.PCMonitorNative);
+    let pcOfflineMode = false;
+    let pcConsecutiveFailures = 0;
+    let pcOfflineInitialJumpDone = false;
+    let pcSuccessOnce = false;
+    let lastDiscoverAttemptTs = 0;
+
+    function getNativeServerUrl() {
+      if (!IS_NATIVE_APK || typeof window.PCMonitorNative.getServerUrl !== 'function') return '';
+      try {
+        return String(window.PCMonitorNative.getServerUrl() || '').trim().replace(/\/+$/, '');
+      } catch (e) { return ''; }
+    }
+
+    function apiUrl(path) {
+      if (!path) return path;
+      if (!IS_NATIVE_APK || !String(path).startsWith('/api/')) return path;
+      const base = getNativeServerUrl();
+      return base ? (base + path) : '';
+    }
+
+    function apiFetch(path, opts) {
+      const target = apiUrl(path);
+      if (!target) return Promise.reject(new Error('PC server URL not configured'));
+      return fetch(target, opts);
+    }
+
+    function nativeVibrate(level, fallbackPattern) {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.vibrate === 'function') {
+        try {
+          window.PCMonitorNative.vibrate(level);
+          return;
+        } catch (e) {}
+      }
+      if (typeof navigator !== 'undefined' && navigator.vibrate && fallbackPattern) {
+        try { navigator.vibrate(fallbackPattern); } catch (_) {}
+      }
+    }
+
+    const _nativeHttpPending = {};
+    let _nativeHttpSeq = 1;
+    window.__onNativeHttp = function (reqId, ok, body) {
+      const entry = _nativeHttpPending[String(reqId)];
+      if (!entry) return;
+      delete _nativeHttpPending[String(reqId)];
+      clearTimeout(entry.timer);
+      if (ok && body) entry.resolve(String(body));
+      else entry.reject(new Error('Native HTTP error'));
+    };
+
+    function nativeHttpGet(url) {
+      if (!IS_NATIVE_APK) return Promise.reject(new Error('Not native APK'));
+      if (typeof window.PCMonitorNative.httpGetAsync === 'function') {
+        return new Promise((resolve, reject) => {
+          const reqId = 'h_' + (_nativeHttpSeq++) + '_' + Date.now();
+          const timer = setTimeout(() => {
+            if (_nativeHttpPending[reqId]) {
+              delete _nativeHttpPending[reqId];
+              reject(new Error('Native HTTP timeout'));
+            }
+          }, 10000);
+          _nativeHttpPending[reqId] = { resolve, reject, timer };
+          try {
+            window.PCMonitorNative.httpGetAsync(reqId, url);
+          } catch (e) {
+            clearTimeout(timer);
+            delete _nativeHttpPending[reqId];
+            reject(e);
+          }
+        });
+      }
+      if (typeof window.PCMonitorNative.httpGet === 'function') {
+        return new Promise((resolve, reject) => {
+          setTimeout(() => {
+            try {
+              const body = window.PCMonitorNative.httpGet(url);
+              if (body) resolve(String(body));
+              else reject(new Error('Empty native HTTP response'));
+            } catch (e) { reject(e); }
+          }, 0);
+        });
+      }
+      return Promise.reject(new Error('No native httpGet available'));
+    }
+
+    async function nativeHttpJson(url) {
+      const txt = await nativeHttpGet(url);
+      return JSON.parse(txt);
+    }
+
+    const _nativeDiscoverPending = {};
+    let _nativeDiscoverSeq = 1;
+    window.__onNativeDiscover = function (reqId, foundUrl) {
+      const entry = _nativeDiscoverPending[String(reqId)];
+      if (!entry) return;
+      delete _nativeDiscoverPending[String(reqId)];
+      clearTimeout(entry.timer);
+      entry.resolve(String(foundUrl || '').trim().replace(/\/+$/, ''));
+    };
+
+    function nativeDiscoverPcUrl(fastOnly) {
+      if (!IS_NATIVE_APK) return Promise.resolve('');
+      const hasAsync = fastOnly
+        ? (typeof window.PCMonitorNative.discoverPcUrlFastAsync === 'function')
+        : (typeof window.PCMonitorNative.discoverPcUrlAsync === 'function');
+      if (hasAsync) {
+        return new Promise((resolve) => {
+          const reqId = 'd_' + (_nativeDiscoverSeq++) + '_' + Date.now();
+          const timer = setTimeout(() => {
+            if (_nativeDiscoverPending[reqId]) {
+              delete _nativeDiscoverPending[reqId];
+              resolve('');
+            }
+          }, fastOnly ? 4500 : 12000);
+          _nativeDiscoverPending[reqId] = { resolve, timer };
+          try {
+            if (fastOnly) window.PCMonitorNative.discoverPcUrlFastAsync(reqId);
+            else window.PCMonitorNative.discoverPcUrlAsync(reqId);
+          } catch (e) {
+            clearTimeout(timer);
+            delete _nativeDiscoverPending[reqId];
+            resolve('');
+          }
+        });
+      }
+      if (!fastOnly && typeof window.PCMonitorNative.discoverPcUrl === 'function') {
+        return new Promise((resolve) => {
+          setTimeout(() => {
+            try { resolve(String(window.PCMonitorNative.discoverPcUrl() || '').trim().replace(/\/+$/, '')); }
+            catch (e) { resolve(''); }
+          }, 0);
+        });
+      }
+      return Promise.resolve('');
+    }
+
+    function nativeDiscoverPcUrlFast() {
+      return nativeDiscoverPcUrl(true);
+    }
+
+    function syncSwgohIconSrc(forceReload) {
+      const img = document.getElementById('swgohIconImg');
+      const fb = document.getElementById('swgohFallbackSvg');
+      if (!img || !IS_NATIVE_APK) return;
+      const u = apiUrl('/api/icon/swgoh');
+      if (!u) return;
+      if (forceReload || !img.complete || img.naturalWidth === 0) {
+        img.onload = function () {
+          img.style.display = 'block';
+          if (fb) fb.style.display = 'none';
+        };
+        img.src = u + (forceReload ? ('?t=' + Date.now()) : '');
+      }
+    }
+
+    function normalizePcServerInput(raw) {
+      let s = String(raw || '').trim();
+      if (!s) return '';
+      if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+      s = s.replace(/\/+$/, '');
+      if (/^https?:\/\/[^/:]+$/i.test(s)) s += ':8080';
+      return s;
+    }
+
+    function onConnBadgeClick() {
+      if (!IS_NATIVE_APK) return;
+      openPcIpModal();
+    }
+
+    function openPcIpModal() {
+      const modal = document.getElementById('pcIpModal');
+      const inp = document.getElementById('pcIpInput');
+      const st = document.getElementById('pcIpStatusTxt');
+      if (!modal) return;
+      if (inp) inp.value = getNativeServerUrl();
+      if (st) {
+        st.textContent = pcOfflineMode ? 'PC APAGADA (Modo autónomo)' : 'LIVE · Conectado a la PC';
+        st.style.color = pcOfflineMode ? '#94a3b8' : '#00e676';
+      }
+      modal.classList.add('open');
+    }
+
+    function closePcIpModal() {
+      const modal = document.getElementById('pcIpModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function savePcIpFromModal() {
+      const inp = document.getElementById('pcIpInput');
+      const norm = normalizePcServerInput(inp ? inp.value : '');
+      if (!norm) {
+        showToast('Ingresá una IP o URL válida');
+        return;
+      }
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.setServerUrl === 'function') {
+        try { window.PCMonitorNative.setServerUrl(norm); } catch (e) {}
+      }
+      pcConsecutiveFailures = 0;
+      lastCoverVersion = -1;
+      syncSwgohIconSrc(true);
+      closePcIpModal();
+      showToast('Conectando a ' + norm);
+      if (typeof schedulePoll === 'function') schedulePoll(true);
+    }
+
+    async function discoverPcFromModal() {
+      const btn = document.getElementById('pcDiscoverBtn');
+      const inp = document.getElementById('pcIpInput');
+      const st = document.getElementById('pcIpStatusTxt');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Buscando PC...';
+      }
+      if (st) {
+        st.textContent = 'Escaneando red local / USB...';
+        st.style.color = 'var(--cyan)';
+      }
+      try {
+        const found = await nativeDiscoverPcUrl();
+        if (found) {
+          if (inp) inp.value = found;
+          if (IS_NATIVE_APK && typeof window.PCMonitorNative.setServerUrl === 'function') {
+            try { window.PCMonitorNative.setServerUrl(found); } catch (e) {}
+          }
+          pcConsecutiveFailures = 0;
+          lastCoverVersion = -1;
+          syncSwgohIconSrc(true);
+          closePcIpModal();
+          showToast('PC encontrada: ' + found);
+          if (typeof schedulePoll === 'function') schedulePoll(true);
+        } else {
+          if (st) {
+            st.textContent = 'No se encontró la PC encendida';
+            st.style.color = '#fbbf24';
+          }
+          showToast('No se encontró la PC en la red');
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🔍 Buscar PC automáticamente';
+        }
+      }
+    }
+
+    if (IS_NATIVE_APK) {
+      ['connBadge1', 'connBadge2'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('conn-badge-clickable');
+      });
+      syncSwgohIconSrc(false);
+    }
+
+    const MAX_PTS = 70;
+    const fpsHistory = [];
+    const gpuHistory = [];
+    const cpuHistory = [];
+
+    let sessionApp = '';
+    let sessionFpsSamples = [];
+    let noGameTicks = 0;
+
+    let lastCoverVersion = -1;
+    let initialUiVersion = null;
+    let appliedTheme = '';
+    let currentPageIdx = 0;
+    let lastStatsData = null;
+    let lastFpsActive = false;
+    let appHidden = false;
+    document.body.dataset.page = '0';
+
+    const THEME_SVG_PALETTES = {
+      oled:    { fps: '#00e676', gpu: '#00e5ff', cpu: '#9d7bff' },
+      amber:   { fps: '#ffb300', gpu: '#ff6b2b', cpu: '#38bdf8' },
+      crimson: { fps: '#ff2e55', gpu: '#ff5c72', cpu: '#cbd5e1' }
+    };
+
+    function applyTheme(themeId) {
+      const t = THEME_SVG_PALETTES[themeId] ? themeId : 'oled';
+      if (t === appliedTheme) return;
+      appliedTheme = t;
+      document.body.setAttribute('data-theme', t);
+      const pal = THEME_SVG_PALETTES[t];
+      const setSvgColor = (lineId, gradId, gridId, hex) => {
+        const line = document.getElementById(lineId);
+        if (line) line.setAttribute('stroke', hex);
+        const grad = document.getElementById(gradId);
+        if (grad) {
+          const stops = grad.querySelectorAll('stop');
+          stops.forEach(s => s.setAttribute('stop-color', hex));
+        }
+        const grid = document.getElementById(gridId);
+        if (grid) {
+          const p = grid.querySelector('path');
+          if (p) { p.setAttribute('stroke', hex); p.setAttribute('stroke-opacity', '0.16'); }
+        }
+      };
+      setSvgColor('fpsLine', 'fpsGrad', 'gridFps', pal.fps);
+      setSvgColor('gpuLine', 'gpuGrad', 'gridGpu', pal.gpu);
+      setSvgColor('cpuLine', 'cpuGrad', 'gridCpu', pal.cpu);
+    }
+    let isPlayingState = false;
+    let volDragging = false;
+    let volDebounce = null;
+    let toastTimer = null;
+
+    let wakeLock = null;
+    let inFlight = false;
+    let goalReturnTimer = null;
+    let goalReturnPage = null;
+    let isGoalTempJump = false;
+    let isGoalAutoScroll = false;
+    let goalAutoScrollTimer = null;
+
+    function cancelGoalReturn() {
+      if (goalReturnTimer) {
+        clearTimeout(goalReturnTimer);
+        goalReturnTimer = null;
+      }
+      goalReturnPage = null;
+    }
+
+    function triggerGoalScreenJump() {
+      if (currentPageIdx !== 2) {
+        // Preserve original screen if a second goal happens during the 10s peek
+        if (goalReturnPage === null) {
+          goalReturnPage = currentPageIdx;
+        }
+        isGoalTempJump = true;
+        isGoalAutoScroll = true;
+        clearTimeout(goalAutoScrollTimer);
+        goalAutoScrollTimer = setTimeout(() => { isGoalAutoScroll = false; }, 700);
+        goPage(2);
+        isGoalTempJump = false;
+      }
+      if (goalReturnPage !== null) {
+        clearTimeout(goalReturnTimer);
+        goalReturnTimer = setTimeout(() => {
+          const target = goalReturnPage;
+          goalReturnTimer = null;
+          goalReturnPage = null;
+          if (target !== null && target !== 2 && currentPageIdx === 2) {
+            if (target === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable)) return;
+            isGoalAutoScroll = true;
+            clearTimeout(goalAutoScrollTimer);
+            goalAutoScrollTimer = setTimeout(() => { isGoalAutoScroll = false; }, 700);
+            goPage(target);
+          }
+        }, 10000);
+      }
+    }
+
+    const pager = document.getElementById('pager');
+    let lastPageIdxEntered = 0;
+    let lastRemoteNavSeq = null;
+    let lastRemoteNavSteps = 0;
+
+    function handlePageChange(idx) {
+      document.body.dataset.page = String(idx);
+      if (idx === lastPageIdxEntered) return;
+      const prev = lastPageIdxEntered;
+      lastPageIdxEntered = idx;
+      if (lastStatsData) {
+        if (idx === 0 && typeof renderPage0Stats === 'function') renderPage0Stats(lastStatsData);
+        else if (idx === 1 && typeof renderPage1Stats === 'function') renderPage1Stats(lastStatsData);
+        else if (idx === 3 && typeof updatePipMediaUI === 'function') updatePipMediaUI(lastStatsData.media, lastStatsData.audio);
+      }
+      if (idx === 2 && typeof updateClock === 'function') {
+        updateClock();
+        if (typeof syncMatchListScrollAnchor === 'function') {
+          requestAnimationFrame(() => syncMatchListScrollAnchor());
+        }
+      }
+      if (idx === 0 && typeof schedulePoll === 'function') {
+        schedulePoll(true);
+      } else if (typeof schedulePoll === 'function') {
+        schedulePoll(false);
+      }
+      if (idx === 3 && typeof startPipMode === 'function') {
+        startPipMode();
+      } else if (prev === 3 && idx !== 3 && typeof stopPipMode === 'function') {
+        if (!isGoalTempJump && typeof pipAvailable !== 'undefined' && pipAvailable) {
+          pipDismissedByUser = true;
+        }
+        stopPipMode(true);
+      }
+    }
+
+    function goPage(idx) {
+      if (idx === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable)) return;
+      if (!isGoalAutoScroll && goalReturnPage !== null) {
+        cancelGoalReturn();
+      }
+      currentPageIdx = idx;
+      document.body.dataset.page = String(idx);
+      handlePageChange(idx);
+      pager.scrollTo({ left: idx * window.innerWidth, behavior: 'smooth' });
+    }
+    pager.addEventListener('scroll', () => {
+      const idx = Math.round(pager.scrollLeft / Math.max(1, window.innerWidth));
+      currentPageIdx = idx;
+      document.body.dataset.page = String(idx);
+      if (!isGoalAutoScroll && goalReturnPage !== null && idx !== 2) {
+        cancelGoalReturn();
+      }
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('dot' + i);
+        if (dot) dot.className = (i === idx) ? 'dot active' : (i === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable) ? 'dot pip-unavailable' : 'dot');
+      }
+      handlePageChange(idx);
+    }, { passive: true });
+
+    // Restore screen after auto-reload (Screen 4 activates automatically if PiP is open)
+    try {
+      const savedPage = parseInt(sessionStorage.getItem('pcmon_page') || '0', 10);
+      if (savedPage === 1 || savedPage === 2) {
+        sessionStorage.removeItem('pcmon_page');
+        currentPageIdx = savedPage;
+        document.body.dataset.page = String(savedPage);
+        lastPageIdxEntered = savedPage;
+        pager.style.scrollBehavior = 'auto';
+        pager.scrollLeft = savedPage * window.innerWidth;
+        requestAnimationFrame(() => { pager.style.scrollBehavior = 'smooth'; });
+        for (let i = 0; i < 4; i++) {
+          const dot = document.getElementById('dot' + i);
+          if (dot) dot.className = (i === savedPage) ? 'dot active' : (i === 3 ? 'dot pip-unavailable' : 'dot');
+        }
+      } else {
+        sessionStorage.removeItem('pcmon_page');
+      }
+    } catch (e) {}
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function flashBtn(el) {
+      if (!el) return;
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      clearTimeout(el._flashTimer);
+      el._flashTimer = setTimeout(() => el.classList.remove('flash'), 420);
+    }
+
+    function openPowerModal() { document.getElementById('powerModal').classList.add('open'); }
+    function closePowerModal() { document.getElementById('powerModal').classList.remove('open'); }
+    function execPower(actionId) {
+      closePowerModal();
+      runAction(actionId);
+    }
+
+    function updateVolSliderFill(val) {
+      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      const fill = document.getElementById('volFill');
+      if (fill) fill.style.width = pct + '%';
+    }
+
+    async function stepVolume(delta) {
+      volDragging = true;
+      const slider = document.getElementById('volSlider');
+      let next = Math.max(0, Math.min(100, parseInt(slider.value || '50', 10) + delta));
+      slider.value = next;
+      document.getElementById('volVal').textContent = next + '%';
+      updateVolSliderFill(next);
+      try {
+        const res = await apiFetch('/api/volume/step?delta=' + delta, { method: 'POST' });
+        const d = await res.json();
+        if (typeof d.volume === 'number') {
+          slider.value = d.volume;
+          document.getElementById('volVal').textContent = d.volume + '%';
+          updateVolSliderFill(d.volume);
+        }
+      } catch (e) {}
+      setTimeout(() => { volDragging = false; }, 350);
+    }
+
+    // ==================== BATTERY INDICATOR & 4-TIER ALERTS ====================
+    const battAlertState = {
+      prevPct: null,
+      prevCharging: null,
+      fired90Up: false,
+      fired90Down: false,
+      fired50: false,
+      fired20: false,
+      fired10: false,
+      currentTier: '',
+      timer: null
+    };
+
+    function renderBatteryPills(pct, charging) {
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const chg = !!charging;
+      let stateCls = '';
+      if (chg) stateCls = ' charging';
+      else if (p <= 10) stateCls = ' crit';
+      else if (p <= 20) stateCls = ' low';
+      else if (p <= 50) stateCls = ' warn';
+      const cls = 'batt-pill' + stateCls;
+      const bolt = chg ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' : '';
+      const icon = '<svg width="14" height="10" viewBox="0 0 26 14" fill="none"><rect x="1" y="1" width="21" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/><rect x="23" y="4.5" width="2" height="5" rx="0.8" fill="currentColor"/><rect x="3.2" y="3.2" width="' + Math.max(1, (16.6 * p / 100)).toFixed(1) + '" height="7.6" rx="1" fill="currentColor"/></svg>';
+      const html = bolt + icon + '<span>' + p + '%</span>';
+      ['batt1', 'batt2', 'batt3', 'batt4'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.className = cls;
+          el.innerHTML = html;
+          el.style.display = 'inline-flex';
+        }
+      });
+    }
+
+    function showBatteryAlert(tier, msg, autoDismissMs) {
+      const banner = document.getElementById('battAlertBanner');
+      const msgEl = document.getElementById('battAlertMsg');
+      if (!banner || !msgEl) return;
+      clearTimeout(battAlertState.timer);
+      battAlertState.currentTier = tier;
+      msgEl.textContent = msg;
+      banner.className = 'batt-alert-banner show ' + tier;
+      if (autoDismissMs > 0) {
+        battAlertState.timer = setTimeout(() => {
+          dismissBatteryAlert();
+        }, autoDismissMs);
+      }
+    }
+
+    function dismissBatteryAlert() {
+      clearTimeout(battAlertState.timer);
+      battAlertState.timer = null;
+      battAlertState.currentTier = '';
+      const banner = document.getElementById('battAlertBanner');
+      if (banner) banner.classList.remove('show');
+    }
+
+    function evaluateBatteryAlerts(pct, charging) {
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const chg = !!charging;
+      const prevP = battAlertState.prevPct;
+
+      // Hysteresis resets
+      if (!chg || p <= 87) battAlertState.fired90Up = false;
+      if (chg || p >= 93) battAlertState.fired90Down = false;
+      if (p >= 54) battAlertState.fired50 = false;
+      if (p >= 24) battAlertState.fired20 = false;
+      if (p >= 14) battAlertState.fired10 = false;
+
+      if (chg) {
+        // Auto-dismiss any 20% / 10% alert banner when charger connects
+        if (battAlertState.currentTier === 'low20' || battAlertState.currentTier === 'crit10') {
+          dismissBatteryAlert();
+        }
+        if (prevP !== null && prevP < 90 && p >= 90 && !battAlertState.fired90Up) {
+          battAlertState.fired90Up = true;
+          showBatteryAlert('mild', '🔋 Batería al 90% · Podés desconectar', 6000);
+        } else if (prevP === null && p >= 90) {
+          battAlertState.fired90Up = true;
+        }
+      } else {
+        if (prevP === null) {
+          // Startup check: trigger once if already <= 20% or <= 10% and discharging; mark higher mild thresholds as passed
+          if (p <= 10) {
+            battAlertState.fired10 = true;
+            battAlertState.fired20 = true;
+            battAlertState.fired50 = true;
+            battAlertState.fired90Down = true;
+            showBatteryAlert('crit10', '🚨 ¡Batería crítica (10%)! Conectá el cargador ya', 0);
+            nativeVibrate('critical10', [400, 100, 400, 100, 500, 120, 500]);
+          } else if (p <= 20) {
+            battAlertState.fired20 = true;
+            battAlertState.fired50 = true;
+            battAlertState.fired90Down = true;
+            showBatteryAlert('low20', '⚠️ ¡Batería baja (20%)! Conectá el cargador', 12000);
+            nativeVibrate('low20', [260, 120, 260, 120, 360]);
+          } else {
+            if (p <= 50) battAlertState.fired50 = true;
+            if (p <= 90) battAlertState.fired90Down = true;
+          }
+        } else {
+          if (p <= 10 && !battAlertState.fired10) {
+            battAlertState.fired10 = true;
+            battAlertState.fired20 = true;
+            showBatteryAlert('crit10', '🚨 ¡Batería crítica (10%)! Conectá el cargador ya', 0);
+            nativeVibrate('critical10', [400, 100, 400, 100, 500, 120, 500]);
+          } else if (p <= 20 && !battAlertState.fired20) {
+            battAlertState.fired20 = true;
+            showBatteryAlert('low20', '⚠️ ¡Batería baja (20%)! Conectá el cargador', 12000);
+            nativeVibrate('low20', [260, 120, 260, 120, 360]);
+          } else if (prevP > 50 && p <= 50 && !battAlertState.fired50) {
+            battAlertState.fired50 = true;
+            showBatteryAlert('mild', '🔋 Batería al 50%', 6000);
+          } else if (prevP > 90 && p <= 90 && !battAlertState.fired90Down) {
+            battAlertState.fired90Down = true;
+            showBatteryAlert('mild', '🔋 Batería al 90%', 6000);
+          }
+        }
+      }
+
+      battAlertState.prevPct = p;
+      battAlertState.prevCharging = chg;
+    }
+
+    window.__onNativeBattery = function (pct, charging) {
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const chg = !!charging;
+      renderBatteryPills(p, chg);
+      evaluateBatteryAlerts(p, chg);
+    };
+
+    window.testBatteryAlert = function (pct, charging) {
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      if (p <= 10) {
+        showBatteryAlert('crit10', '🚨 ¡Batería crítica (10%)! Conectá el cargador ya', 0);
+        nativeVibrate('critical10', [400, 100, 400, 100, 500, 120, 500]);
+      } else if (p <= 20) {
+        showBatteryAlert('low20', '⚠️ ¡Batería baja (20%)! Conectá el cargador', 12000);
+        nativeVibrate('low20', [260, 120, 260, 120, 360]);
+      } else if (p <= 50) {
+        showBatteryAlert('mild', '🔋 Batería al 50%', 6000);
+      } else if (charging === false) {
+        showBatteryAlert('mild', '🔋 Batería al 90%', 6000);
+      } else {
+        showBatteryAlert('mild', '🔋 Batería al 90% · Podés desconectar', 6000);
+      }
+    };
+
+    function initBatteryIndicator() {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.getBatteryJson === 'function') {
+        try {
+          const raw = window.PCMonitorNative.getBatteryJson();
+          if (raw) {
+            const b = JSON.parse(raw);
+            if (b && typeof b.pct === 'number') {
+              window.__onNativeBattery(b.pct, !!b.charging);
+            }
+          }
+        } catch (e) {}
+        return;
+      }
+      if (!navigator.getBattery) return;
+      navigator.getBattery().then(batt => {
+        function updateFromBrowser() {
+          window.__onNativeBattery(Math.round(batt.level * 100), !!batt.charging);
+        }
+        updateFromBrowser();
+        batt.addEventListener('levelchange', updateFromBrowser);
+        batt.addEventListener('chargingchange', updateFromBrowser);
+      }).catch(() => {});
+    }
+    initBatteryIndicator();
+
+    function getAudioDeviceIcon(name) {
+      const n = (name || '').toLowerCase();
+      if (/auricular|headphone|headset|earphone|bohne|buds|airpod/.test(n)) {
+        return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
+      }
+      if (/tv|ftv|philips|samsung|lg|sony|hdmi|monitor|display|nvidia high definition/.test(n)) {
+        return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>';
+      }
+      return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
+    }
+
+    let audioHubDevTimer = null;
+    let audioHubSessTimer = null;
+    let lastAudioDevsSig = '';
+    let lastMixerSessSig = '';
+    let mixerDraggingProc = null;
+    let mixerDragClearTimer = null;
+    const appVolTimers = {};
+
+    function openAudioHubModal() {
+      const modal = document.getElementById('audioHubModal');
+      if (!modal) return;
+      modal.classList.add('open');
+      lastAudioDevsSig = '';
+      lastMixerSessSig = '';
+      loadAudioHubDevices(false);
+      loadAudioHubSessions(false);
+      clearInterval(audioHubDevTimer);
+      clearInterval(audioHubSessTimer);
+      audioHubDevTimer = setInterval(() => {
+        if (modal.classList.contains('open')) loadAudioHubDevices(true);
+      }, 2000);
+      audioHubSessTimer = setInterval(() => {
+        if (modal.classList.contains('open')) loadAudioHubSessions(true);
+      }, 2500);
+    }
+
+    function refreshAudioHubNow() {
+      lastAudioDevsSig = '';
+      lastMixerSessSig = '';
+      loadAudioHubDevices(false);
+      loadAudioHubSessions(false);
+    }
+
+    function closeAudioHubModal() {
+      const modal = document.getElementById('audioHubModal');
+      if (modal) modal.classList.remove('open');
+      clearInterval(audioHubDevTimer);
+      clearInterval(audioHubSessTimer);
+      audioHubDevTimer = null;
+      audioHubSessTimer = null;
+      mixerDraggingProc = null;
+    }
+
+    function openAudioModal() { openAudioHubModal(); }
+    function closeAudioModal() { closeAudioHubModal(); }
+    function openMixerModal() { openAudioHubModal(); }
+    function closeMixerModal() { closeAudioHubModal(); }
+
+    async function loadAudioHubDevices(silent) {
+      const list = document.getElementById('audioList');
+      if (!list) return;
+      if (!silent) {
+        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>';
+      }
+      try {
+        const res = await apiFetch('/api/audio/devices', { cache: 'no-store' });
+        const devs = await res.json();
+        if (!devs || !devs.length) {
+          if (lastAudioDevsSig !== 'empty') {
+            lastAudioDevsSig = 'empty';
+            list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No se encontraron salidas de audio</div>';
+          }
+          return;
+        }
+        devs.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
+        const sig = devs.map(d => (d.id || '') + ':' + (d.name || '') + ':' + (d.isDefault ? '1' : '0')).join('|');
+        if (silent && sig === lastAudioDevsSig) return;
+        lastAudioDevsSig = sig;
+        list.innerHTML = '';
+        devs.forEach(dev => {
+          const btn = document.createElement('button');
+          btn.className = 'audio-item' + (dev.isDefault ? ' active' : '');
+
+          const left = document.createElement('div');
+          left.className = 'audio-item-left';
+
+          const iconSpan = document.createElement('span');
+          iconSpan.className = 'audio-item-icon';
+          iconSpan.innerHTML = getAudioDeviceIcon(dev.name);
+          left.appendChild(iconSpan);
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'audio-item-name';
+          nameSpan.textContent = dev.name;
+          left.appendChild(nameSpan);
+
+          btn.appendChild(left);
+          if (dev.isDefault) {
+            const b = document.createElement('span');
+            b.className = 'badge';
+            b.textContent = 'ACTIVO';
+            btn.appendChild(b);
+          }
+          btn.onclick = () => selectAudioDevice(dev.id);
+          list.appendChild(btn);
+        });
+      } catch (e) {
+        if (!silent) {
+          list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer dispositivos</div>';
+        }
+      }
+    }
+
+    async function selectAudioDevice(id) {
+      try {
+        const res = await apiFetch('/api/audio/select?id=' + encodeURIComponent(id), { method: 'POST' });
+        const d = await res.json();
+        if (d.message) showToast(d.message);
+        lastAudioDevsSig = '';
+        loadAudioHubDevices(true);
+      } catch (e) {
+        showToast('Error al cambiar audio');
+      }
+    }
+
+    function loadMixerSessions() { loadAudioHubSessions(false); }
+
+    async function loadAudioHubSessions(silent) {
+      const list = document.getElementById('mixerList');
+      if (!list) return;
+      if (silent && mixerDraggingProc) return;
+      if (!silent) {
+        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>';
+      }
+      try {
+        const res = await apiFetch('/api/audio/sessions', { cache: 'no-store' });
+        const items = await res.json();
+        if (!Array.isArray(items) || !items.length) {
+          if (lastMixerSessSig !== 'empty') {
+            lastMixerSessSig = 'empty';
+            list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">No hay apps con audio activas</div>';
+          }
+          return;
+        }
+        const sig = items.map(x => (x.proc || '') + ':' + (x.volume || 0) + ':' + (x.muted ? 1 : 0) + ':' + (x.active ? 1 : 0) + ':' + (x.isGame ? 1 : 0)).join('|');
+        if (silent && sig === lastMixerSessSig) return;
+        lastMixerSessSig = sig;
+        list.innerHTML = '';
+        items.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'mixer-row' + (item.isGame ? ' is-game' : '');
+
+          const topRow = document.createElement('div');
+          topRow.className = 'mixer-top-row';
+          topRow.innerHTML = `<span class="mixer-name">${escMd(item.name)}</span>`;
+
+          const ctrlRow = document.createElement('div');
+          ctrlRow.className = 'mixer-ctrl-row';
+
+          const muteBtn = document.createElement('button');
+          muteBtn.className = 'mixer-mute-btn' + (item.muted ? ' muted' : '');
+          muteBtn.innerHTML = !item.muted
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>'
+            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
+          const wrap = document.createElement('div');
+          wrap.className = 'vol-slider-wrap';
+          wrap.setAttribute('ontouchstart', 'event.stopPropagation()');
+          wrap.setAttribute('ontouchmove', 'event.stopPropagation()');
+          wrap.innerHTML = `<div class="vol-track"><div class="vol-fill" style="width:${item.volume}%"></div></div><input type="range" class="vol-slider" min="0" max="100" value="${item.volume}" />`;
+          const fillEl = wrap.querySelector('.vol-fill');
+          const sliderEl = wrap.querySelector('input');
+
+          const pctSpan = document.createElement('span');
+          pctSpan.className = 'mixer-pct';
+          pctSpan.textContent = item.volume + '%';
+
+          const startDrag = () => {
+            mixerDraggingProc = item.proc;
+            clearTimeout(mixerDragClearTimer);
+          };
+          const endDrag = () => {
+            clearTimeout(mixerDragClearTimer);
+            mixerDragClearTimer = setTimeout(() => { mixerDraggingProc = null; }, 1200);
+          };
+          sliderEl.addEventListener('touchstart', startDrag, { passive: true });
+          sliderEl.addEventListener('mousedown', startDrag);
+          sliderEl.addEventListener('touchend', endDrag, { passive: true });
+          sliderEl.addEventListener('mouseup', endDrag);
+          sliderEl.addEventListener('change', endDrag);
+
+          sliderEl.addEventListener('input', () => {
+            startDrag();
+            const v = parseInt(sliderEl.value, 10) || 0;
+            fillEl.style.width = v + '%';
+            pctSpan.textContent = v + '%';
+            muteBtn.classList.remove('muted');
+            clearTimeout(appVolTimers[item.proc]);
+            appVolTimers[item.proc] = setTimeout(() => {
+              apiFetch('/api/audio/appvol?proc=' + encodeURIComponent(item.proc) + '&level=' + v, { method: 'POST' }).catch(() => {});
+            }, 45);
+          });
+
+          muteBtn.onclick = async () => {
+            try {
+              const r = await apiFetch('/api/audio/appmute?proc=' + encodeURIComponent(item.proc), { method: 'POST' });
+              const d = await r.json();
+              const isM = !!d.muted;
+              muteBtn.classList.toggle('muted', isM);
+              muteBtn.innerHTML = isM
+                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+            } catch (e) {}
+          };
+
+          ctrlRow.appendChild(muteBtn);
+          ctrlRow.appendChild(wrap);
+          ctrlRow.appendChild(pctSpan);
+          row.appendChild(topRow);
+          row.appendChild(ctrlRow);
+          list.appendChild(row);
+        });
+      } catch (e) {
+        if (!silent) {
+          list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:14px;">Error al leer mezclador</div>';
+        }
+      }
+    }
+
+    // ==================== USB DISCONNECT SLEEP & STANDBY CURTAIN ====================
+    let usbSleepCountdownTimer = null;
+    let usbSleepRemaining = 0;
+
+    function updateUsbSleepToast() {
+      const el = document.getElementById('usbSleepToast');
+      if (!el) return;
+      if (usbSleepRemaining > 0) {
+        el.textContent = 'USB desconectado · Apagando pantalla en ' + usbSleepRemaining + 's (tocá para cancelar)';
+        el.classList.add('show');
+      } else {
+        el.classList.remove('show');
+      }
+    }
+
+    window.__onUsbConnection = function(connected, countdownSec) {
+      clearInterval(usbSleepCountdownTimer);
+      usbSleepCountdownTimer = null;
+      if (connected || !countdownSec || countdownSec <= 0) {
+        usbSleepRemaining = 0;
+        updateUsbSleepToast();
+        return;
+      }
+      usbSleepRemaining = Math.max(1, Math.round(countdownSec));
+      updateUsbSleepToast();
+      usbSleepCountdownTimer = setInterval(() => {
+        usbSleepRemaining--;
+        if (usbSleepRemaining <= 0) {
+          clearInterval(usbSleepCountdownTimer);
+          usbSleepCountdownTimer = null;
+          usbSleepRemaining = 0;
+        }
+        updateUsbSleepToast();
+      }, 1000);
+    };
+
+    window.__onStandbyBlackout = function(active) {
+      const curtain = document.getElementById('standbyCurtain');
+      if (!curtain) return;
+      if (active) {
+        curtain.classList.add('active');
+        usbSleepRemaining = 0;
+        updateUsbSleepToast();
+      } else {
+        curtain.classList.remove('active');
+      }
+    };
+
+    function cancelUsbSleepFromUi() {
+      window.__onUsbConnection(true, 0);
+      if (window.PCMonitorNative && typeof window.PCMonitorNative.cancelDisconnectSleep === 'function') {
+        try { window.PCMonitorNative.cancelDisconnectSleep(); } catch (e) {}
+      }
+    }
+
+    function wakeFromStandbyCurtain() {
+      window.__onStandbyBlackout(false);
+      cancelUsbSleepFromUi();
+    }
+
+    async function runAction(id) {
+      try {
+        const res = await apiFetch('/api/action?id=' + encodeURIComponent(id), { method: 'POST' });
+        const d = await res.json();
+        if (d.message) showToast(d.message);
+        if (id === 'mutemic' && typeof d.micMuted === 'boolean') {
+          updateMicUI(d.micMuted);
+        }
+        setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 350);
+      } catch (e) {
+        showToast('Sin conexión con la PC');
+      }
+    }
+
+    async function mediaCmd(cmd) {
+      // Optimistic toggle for zero perceived latency
+      if (cmd === 'playpause') {
+        isPlayingState = !isPlayingState;
+        updatePlayIcon(isPlayingState);
+      }
+      try {
+        await apiFetch('/api/media/' + cmd, { method: 'POST' });
+      } catch (e) {}
+    }
+
+    function updatePlayIcon(playing) {
+      document.getElementById('playIcon').style.display = playing ? 'none' : 'block';
+      document.getElementById('pauseIcon').style.display = playing ? 'block' : 'none';
+    }
+
+    function updateMicUI(muted) {
+      const btn = document.getElementById('micBtn');
+      const lbl = document.getElementById('micLabel');
+      if (muted) {
+        btn.classList.add('active-mute');
+        lbl.textContent = 'Mic Silenc.';
+      } else {
+        btn.classList.remove('active-mute');
+        lbl.textContent = 'Mute Mic';
+      }
+    }
+
+    function onVolInput(val) {
+      volDragging = true;
+      document.getElementById('volVal').textContent = val + '%';
+      updateVolSliderFill(val);
+      clearTimeout(volDebounce);
+      volDebounce = setTimeout(() => {
+        apiFetch('/api/volume?level=' + encodeURIComponent(val), { method: 'POST' }).catch(() => {});
+      }, 60);
+    }
+
+    function onVolCommit(val) {
+      apiFetch('/api/volume?level=' + encodeURIComponent(val), { method: 'POST' }).catch(() => {});
+      setTimeout(() => { volDragging = false; }, 350);
+    }
+
+    async function toggleVolMute() {
+      try {
+        const res = await apiFetch('/api/volume/mute', { method: 'POST' });
+        const d = await res.json();
+        updateVolMuteUI(d.muted);
+      } catch (e) {}
+    }
+
+    function updateVolMuteUI(muted) {
+      const btn = document.getElementById('volMuteBtn');
+      btn.className = muted ? 'vol-btn muted' : 'vol-btn';
+      document.getElementById('volWave1').style.opacity = muted ? '0.15' : '1';
+      document.getElementById('volWave2').style.opacity = muted ? '0.15' : '1';
+    }
+
+    function fmtTime(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function isStandalone() {
+      return IS_NATIVE_APK ||
+             window.matchMedia('(display-mode: fullscreen)').matches ||
+             window.matchMedia('(display-mode: standalone)').matches ||
+             window.navigator.standalone === true;
+    }
+
+    function updateFsHint() {
+      const hint = document.getElementById('fsHint');
+      if (document.fullscreenElement || document.webkitFullscreenElement || isStandalone()) {
+        hint.classList.add('hidden');
+      } else {
+        hint.classList.remove('hidden');
+      }
+    }
+
+    async function enterFullscreenAndWakeLock() {
+      if (IS_NATIVE_APK) {
+        updateFsHint();
+        return;
+      }
+      try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        }
+      } catch (e) {}
+
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch (e) {}
+
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+
+      updateFsHint();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && !isStandalone()) {
+        enterFullscreenAndWakeLock();
+      }
+    });
+    document.addEventListener('fullscreenchange', updateFsHint);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') enterFullscreenAndWakeLock();
+    });
+    updateFsHint();
+
+    function setTemp(el, val, warmAt, hotAt) {
+      const nextVal = (val !== null && val !== undefined) ? String(val) : '--';
+      const cls = (val !== null && val !== undefined)
+        ? (val >= hotAt ? 'hot' : (val >= warmAt ? 'warm' : 'cold'))
+        : 'cold';
+      const nextClass = 'tm-temp-overlay ' + cls;
+      if (el.dataset.lastVal !== nextVal) {
+        el.dataset.lastVal = nextVal;
+        el.innerHTML = `${nextVal}<span class="deg-c">°C</span>`;
+      }
+      if (el.className !== nextClass) {
+        el.className = nextClass;
+      }
+    }
+
+    function drawAreaChart(lineId, areaId, history, w, h, fixedMax) {
+      const line = document.getElementById(lineId);
+      const area = document.getElementById(areaId);
+      if (history.length < 2) {
+        line.setAttribute('points', '');
+        area.setAttribute('d', '');
+        return;
+      }
+      const maxV = fixedMax ? fixedMax : Math.max(60, ...history) * 1.12;
+      const startSlot = MAX_PTS - history.length;
+      const pts = history.map((v, i) => {
+        const x = ((startSlot + i) / (MAX_PTS - 1)) * w;
+        const clamped = Math.max(0, Math.min(maxV, v));
+        const y = h - (clamped / maxV) * (h - 6) - 2;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      line.setAttribute('points', pts.join(' '));
+      const firstX = pts[0].split(',')[0];
+      const lastX = pts[pts.length - 1].split(',')[0];
+      area.setAttribute('d', `M ${firstX},${h} L ${pts.join(' L ')} L ${lastX},${h} Z`);
+    }
+
+    function computeRollingFpsStats(samples) {
+      if (!samples.length) return { avg: null, min: null, max: null, p1: null, p01: null };
+      let sum = 0, min = Infinity, max = -Infinity;
+      for (let i = 0; i < samples.length; i++) {
+        const v = samples[i];
+        sum += v;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const idx1 = Math.max(0, Math.floor(sorted.length * 0.01));
+      const idx01 = Math.max(0, Math.floor(sorted.length * 0.001));
+      return {
+        avg: Math.round(sum / samples.length),
+        min: Math.round(min),
+        max: Math.round(max),
+        p1: Math.round(sorted[idx1]),
+        p01: Math.round(sorted[idx01])
+      };
+    }
+
+    const _fmtNet = (mbps) => {
+      if (mbps >= 10) return `${mbps.toFixed(1)} Mb/s`;
+      if (mbps >= 1) return `${mbps.toFixed(2)} Mb/s`;
+      if (mbps >= 0.01) return `${Math.round(mbps * 1000)} Kb/s`;
+      return '0 Kb/s';
+    };
+
+    function renderNetRow(elId, arrow, mbps, maxMbps, isUp) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const pct = mbps > 0.01 ? Math.min(100, Math.max(6, Math.round((Math.log10(1 + mbps * 4) / Math.log10(1 + maxMbps * 4)) * 100))) : 0;
+      const txt = _fmtNet(mbps);
+      const key = txt + '|' + pct;
+      if (el.dataset.lastKey === key) return;
+      el.dataset.lastKey = key;
+      const idleCls = mbps < 0.01 ? ' idle' : '';
+      const upCls = isUp ? ' up' : '';
+      const barBg = isUp ? 'linear-gradient(90deg, #00e5ff, #38bdf8)' : 'linear-gradient(90deg, #00e676, #34d399)';
+      el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${arrow}</strong> RED</span><span class="net-val${upCls}${idleCls}">${txt}</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${pct}%; background:${barBg};"></div></div>`;
+    }
+
+    function renderDiskRow(elId, dk, label) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!dk) {
+        if (el.dataset.lastKey === 'empty') return;
+        el.dataset.lastKey = 'empty';
+        el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> --</span><span class="disk-used">--%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:0%;"></div></div>`;
+        return;
+      }
+      const free = Math.round(dk.freeGB || 0);
+      const usedPct = Math.max(0, Math.min(100, Math.round(dk.usedPct || 0)));
+      const key = free + '|' + usedPct;
+      if (el.dataset.lastKey === key) return;
+      el.dataset.lastKey = key;
+      const isCrit = usedPct >= 90 || free < 15;
+      const isWarn = !isCrit && (usedPct >= 75 || free < 30);
+      const lvlCls = isCrit ? ' crit' : (isWarn ? ' warn' : '');
+      const freeStyle = isCrit ? ' style="color:var(--red);"' : (isWarn ? ' style="color:var(--amber);"' : '');
+      const barBg = isCrit ? 'var(--red)' : (isWarn ? 'var(--amber)' : 'linear-gradient(90deg, #00e5ff, #38bdf8)');
+      el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> <span${freeStyle}>${free} GB lib.</span></span><span class="disk-used${lvlCls}">${usedPct}%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${usedPct}%; background:${barBg};"></div></div>`;
+    }
+
+    function renderPage0Stats(d) {
+      if (!d) return;
+      const fpsEl = document.getElementById('fpsVal');
+      const ftEl = document.getElementById('ftVal');
+      const badge = document.getElementById('fpsBadge');
+
+      if (d.fps !== null && d.fps > 0) {
+        drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
+        fpsEl.textContent = Math.round(d.fps);
+        const ftTxt = d.frametime !== null ? String(d.frametime) : '--';
+        if (ftEl.dataset.lastVal !== ftTxt) {
+          ftEl.dataset.lastVal = ftTxt;
+          ftEl.innerHTML = ftTxt + '<span>ms</span>';
+        }
+        badge.textContent = d.activeApp ? d.activeApp.toUpperCase() : 'ACTIVO';
+        badge.className = 'pill live';
+
+        const calc = computeRollingFpsStats(sessionFpsSamples);
+        const avgV = (d.fpsAvg !== null && d.fpsAvg > 0) ? Math.round(d.fpsAvg) : calc.avg;
+        const minV = (d.fpsMin !== null && d.fpsMin > 0) ? Math.round(d.fpsMin) : calc.min;
+        const maxV = (d.fpsMax !== null && d.fpsMax > 0) ? Math.round(d.fpsMax) : calc.max;
+        const p1V  = (d.fps1Low !== null && d.fps1Low > 0) ? Math.round(d.fps1Low) : calc.p1;
+        const p01V = (d.fps01Low !== null && d.fps01Low > 0) ? Math.round(d.fps01Low) : calc.p01;
+
+        document.getElementById('fpsAvg').textContent = avgV !== null ? avgV : '--';
+        document.getElementById('fpsMin').textContent = minV !== null ? minV : '--';
+        document.getElementById('fpsMax').textContent = maxV !== null ? maxV : '--';
+        document.getElementById('fps1Low').textContent = p1V !== null ? p1V : '--';
+        document.getElementById('fps01Low').textContent = p01V !== null ? p01V : '--';
+      } else {
+        if (noGameTicks > 12) {
+          drawAreaChart('fpsLine', 'fpsArea', fpsHistory, 200, 70, null);
+        }
+        fpsEl.textContent = '--';
+        if (ftEl.dataset.lastVal !== '--') {
+          ftEl.dataset.lastVal = '--';
+          ftEl.innerHTML = '--<span>ms</span>';
+        }
+        document.getElementById('fpsAvg').textContent = '--';
+        document.getElementById('fpsMin').textContent = '--';
+        document.getElementById('fpsMax').textContent = '--';
+        document.getElementById('fps1Low').textContent = '--';
+        document.getElementById('fps01Low').textContent = '--';
+        badge.textContent = d.afterburner ? 'ESPERANDO JUEGO' : 'ABRÍ AFTERBURNER';
+        badge.className = 'pill off';
+      }
+
+      // GPU
+      document.getElementById('gpuName').textContent = (d.gpu.name || 'NVIDIA GPU').replace('NVIDIA GeForce ', '');
+      document.getElementById('gpuUsage').textContent = d.gpu.usage !== null ? `${d.gpu.usage}%` : '--%';
+      if (d.gpu.usage !== null) {
+        drawAreaChart('gpuLine', 'gpuArea', gpuHistory, 240, 100, 100);
+      }
+      setTemp(document.getElementById('gpuTemp'), d.gpu.temp, 70, 80);
+
+      if (d.gpu.vramUsedGB !== null && d.gpu.vramTotalGB !== null) {
+        const vPct = Math.min(100, Math.round((d.gpu.vramUsedGB / d.gpu.vramTotalGB) * 100));
+        document.getElementById('vramText').textContent = `${d.gpu.vramUsedGB} / ${d.gpu.vramTotalGB} GB`;
+        document.getElementById('vramPct').textContent = `${vPct}%`;
+        document.getElementById('vramBar').style.width = `${vPct}%`;
+      }
+      document.getElementById('gpuClock').textContent = d.gpu.clock !== null ? `${d.gpu.clock} MHz` : '--';
+      document.getElementById('gpuPower').textContent = d.gpu.power !== null ? `${d.gpu.power} W` : '--';
+      const gpuFanEl = document.getElementById('gpuFan');
+      if (gpuFanEl) {
+        if (d.gpu.fan !== null) {
+          gpuFanEl.textContent = d.gpu.fan === 0 ? 'FAN 0% (0dB)' : `FAN ${d.gpu.fan}%`;
+          gpuFanEl.classList.toggle('spinning', d.gpu.fan > 0);
+        } else {
+          gpuFanEl.textContent = 'FAN --';
+          gpuFanEl.classList.remove('spinning');
+        }
+      }
+      const totPwrEl = document.getElementById('totalPower');
+      if (totPwrEl) {
+        if (d.gpu.power !== null || d.cpu.power !== null) {
+          const totW = Math.round((d.gpu.power || 0) + (d.cpu.power || 0));
+          totPwrEl.textContent = `${totW} W`;
+        } else {
+          totPwrEl.textContent = '-- W';
+        }
+      }
+
+      // NETWORK SPEED (Download & Upload live)
+      const netObj = d.net || { downMbps: 0, upMbps: 0 };
+      renderNetRow('netDown', '↓', Number(netObj.downMbps) || 0, 100, false);
+      renderNetRow('netUp', '↑', Number(netObj.upMbps) || 0, 50, true);
+
+      // CPU
+      document.getElementById('cpuName').textContent = (d.cpu.name || 'CPU').replace(/\s+with Radeon.*/i, '').replace(/Processor/i, '').trim();
+      document.getElementById('cpuUsage').textContent = d.cpu.usage !== null ? `${d.cpu.usage}%` : '--%';
+      if (d.cpu.usage !== null) {
+        drawAreaChart('cpuLine', 'cpuArea', cpuHistory, 240, 100, 100);
+      }
+      setTemp(document.getElementById('cpuTemp'), d.cpu.temp, 75, 85);
+      document.getElementById('cpuClock').textContent = d.cpu.clock !== null ? `${d.cpu.clock} MHz` : '--';
+      document.getElementById('cpuPower').textContent = d.cpu.power !== null ? `${d.cpu.power} W` : '--';
+
+      // RAM
+      if (d.ram.usedGB !== null && d.ram.totalGB !== null) {
+        document.getElementById('ramText').textContent = `${d.ram.usedGB} / ${d.ram.totalGB} GB`;
+        document.getElementById('ramPct').textContent = `${d.ram.percent}%`;
+        document.getElementById('ramBar').style.width = `${d.ram.percent}%`;
+      }
+      const ramSpdEl = document.getElementById('ramSpeed');
+      if (d.ram.speedMHz !== null && d.ram.speedMHz > 0) {
+        ramSpdEl.textContent = `${d.ram.speedMHz} MHz`;
+        ramSpdEl.style.display = 'inline-block';
+      }
+
+      // DISKS (C: & E:)
+      if (Array.isArray(d.disks)) {
+        const mapDisk = {};
+        d.disks.forEach(dk => { mapDisk[dk.drive] = dk; });
+        renderDiskRow('diskC', mapDisk['C:'], 'C:');
+        renderDiskRow('diskE', mapDisk['E:'], 'E:');
+      }
+    }
+
+    function renderPage1Stats(d) {
+      if (!d) return;
+      if (d.apps) {
+        ['steam', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
+          const el = document.getElementById('btn-' + k);
+          if (el) el.classList.toggle('is-open', !!d.apps[k]);
+        });
+        Object.keys(d.apps).forEach(k => {
+          if (k === 'discord' || k === 'custom') return;
+          const el = document.getElementById('btn-' + k);
+          if (el) el.classList.toggle('is-open', !!d.apps[k]);
+        });
+        if (d.apps.custom && typeof d.apps.custom === 'object') {
+          document.querySelectorAll('.sd-btn.sd-custom').forEach(el => {
+            const idKey = el.id.replace(/^btn-/, '');
+            el.classList.toggle('is-open', !!d.apps.custom[idKey]);
+          });
+        }
+        if (typeof updateLauncherIndicators === 'function') updateLauncherIndicators(d.apps);
+      }
+      const dcBtn = document.getElementById('btn-discord');
+      if (dcBtn) {
+        const dcOpen = !!(d.apps && d.apps.discord);
+        const dcInVoice = !!(d.discord && d.discord.channelName);
+        const dcDeaf = !!(dcInVoice && d.discord && d.discord.deafened);
+        dcBtn.classList.toggle('is-voice-deaf', dcDeaf);
+        dcBtn.classList.toggle('is-voice', dcInVoice && !dcDeaf);
+        dcBtn.classList.toggle('is-open', !dcInVoice && dcOpen);
+      }
+      if (d.discord) {
+        const dm = document.getElementById('btn-discordmute');
+        const dd = document.getElementById('btn-discorddeafen');
+        if (dm) dm.classList.toggle('is-open', !!(d.discord.connected && (d.discord.muted || d.discord.deafened)));
+        if (dd) dd.classList.toggle('is-open', !!(d.discord.connected && d.discord.deafened));
+      }
+      if (typeof updateDiscordVoiceUI === 'function') updateDiscordVoiceUI(d.discord);
+      if (d.audio) {
+        if (!volDragging) {
+          document.getElementById('volSlider').value = d.audio.volume;
+          document.getElementById('volVal').textContent = d.audio.volume + '%';
+          updateVolSliderFill(d.audio.volume);
+        }
+        updateVolMuteUI(d.audio.muted);
+        updateMicUI(d.audio.micMuted);
+      }
+      if (d.media) {
+        const m = d.media;
+        isPlayingState = !!m.playing;
+        updatePlayIcon(isPlayingState);
+
+        if (m.active && m.title) {
+          document.getElementById('trackTitle').textContent = m.title;
+          document.getElementById('trackArtist').textContent = m.artist || 'YouTube Music';
+          document.getElementById('mediaSource').textContent = m.source || 'YOUTUBE MUSIC';
+          document.getElementById('mediaPos').textContent = fmtTime(m.position);
+          document.getElementById('mediaDur').textContent = fmtTime(m.duration);
+          const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
+          document.getElementById('mediaBar').style.width = pct.toFixed(1) + '%';
+
+          if (m.coverVersion !== lastCoverVersion) {
+            lastCoverVersion = m.coverVersion;
+            const img = document.getElementById('coverImg');
+            const fb = document.getElementById('coverFallback');
+            if (m.hasCover) {
+              img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
+              img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
+              img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
+            } else {
+              img.style.display = 'none';
+              fb.style.display = 'block';
+            }
+          }
+        } else {
+          document.getElementById('trackTitle').textContent = 'Sin reproducción';
+          document.getElementById('trackArtist').textContent = 'Abrí YouTube Music en tu PC';
+          document.getElementById('mediaSource').textContent = 'YOUTUBE MUSIC';
+          document.getElementById('mediaPos').textContent = '0:00';
+          document.getElementById('mediaDur').textContent = '0:00';
+          document.getElementById('mediaBar').style.width = '0%';
+          document.getElementById('coverImg').style.display = 'none';
+          document.getElementById('coverFallback').style.display = 'block';
+        }
+      }
+    }
+
+    async function poll() {
+      if (inFlight) return;
+      inFlight = true;
+      let statsTimer = null;
+      try {
+        const statsUrl = apiUrl('/api/stats?page=' + encodeURIComponent(currentPageIdx));
+        if (!statsUrl) throw new Error('PC URL empty');
+        let fetchOpts = { cache: 'no-store' };
+        if (IS_NATIVE_APK && typeof AbortController !== 'undefined') {
+          const ac = new AbortController();
+          const abortMs = pcOfflineMode ? 1200 : 2500;
+          statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
+          fetchOpts.signal = ac.signal;
+        }
+        const res = await fetch(statsUrl, fetchOpts);
+        if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const d = await res.json();
+
+        const wasOffline = pcOfflineMode;
+        pcConsecutiveFailures = 0;
+        pcSuccessOnce = true;
+        pcOfflineMode = false;
+        lastStatsData = d;
+        lastFpsActive = (d.fps !== null && d.fps > 0);
+
+        // Live theme & customization prefs sync from PCMonitor desktop window
+        if (d.theme) applyTheme(d.theme);
+        if (d.prefs && typeof applyServerPrefs === 'function') applyServerPrefs(d.prefs);
+        if (typeof updateDemoBadge === 'function') updateDemoBadge(!!d.demoMode);
+        if (typeof trackPostGameSession === 'function') trackPostGameSession(d);
+        if (typeof checkHardwareAlerts === 'function') checkHardwareAlerts(d);
+        if (typeof updateLauncherIndicators === 'function' && d.apps) updateLauncherIndicators(d.apps);
+        if (typeof updateDiscordVoiceUI === 'function' && currentPageIdx !== 1) updateDiscordVoiceUI(d.discord);
+        if (typeof syncPrefsBackupOnConnect === 'function') syncPrefsBackupOnConnect();
+
+        // Auto-reload when index.html changes on PC (only in browser mode; APK caches cleanly via MainActivity)
+        if (!IS_NATIVE_APK && d.uiVersion) {
+          if (initialUiVersion === null) {
+            initialUiVersion = d.uiVersion;
+          } else if (d.uiVersion !== initialUiVersion) {
+            try { sessionStorage.setItem('pcmon_page', String(currentPageIdx)); } catch (e) {}
+            location.reload();
+            return;
+          }
+        }
+
+        document.getElementById('connDot').className = 'status-dot';
+        document.getElementById('connDot2').className = 'status-dot';
+        document.getElementById('connText').textContent = d.afterburner ? 'AB + LIVE' : 'LIVE';
+        const connText2 = document.getElementById('connText2');
+        if (connText2) connText2.textContent = 'USB LIVE';
+
+        if (IS_NATIVE_APK && wasOffline) {
+          syncSwgohIconSrc(true);
+          if (typeof pollWidgets === 'function') pollWidgets();
+        }
+
+        // Track rolling telemetry histories even while on another screen
+        if (lastFpsActive) {
+          noGameTicks = 0;
+          const appKey = d.activeApp || 'GAME';
+          if (appKey !== sessionApp) {
+            sessionApp = appKey;
+            sessionFpsSamples = [];
+            fpsHistory.length = 0;
+          }
+          sessionFpsSamples.push(d.fps);
+          if (sessionFpsSamples.length > 480) sessionFpsSamples.shift();
+          fpsHistory.push(d.fps);
+          if (fpsHistory.length > MAX_PTS) fpsHistory.shift();
+        } else {
+          noGameTicks++;
+          if (noGameTicks > 12) {
+            sessionApp = '';
+            sessionFpsSamples = [];
+            fpsHistory.length = 0;
+          }
+        }
+        if (d.gpu && d.gpu.usage !== null) {
+          gpuHistory.push(d.gpu.usage);
+          if (gpuHistory.length > MAX_PTS) gpuHistory.shift();
+        }
+        if (d.cpu && d.cpu.usage !== null) {
+          cpuHistory.push(d.cpu.usage);
+          if (cpuHistory.length > MAX_PTS) cpuHistory.shift();
+        }
+
+        // Only mutate DOM of the visible page
+        if (currentPageIdx === 0) {
+          renderPage0Stats(d);
+        } else if (currentPageIdx === 1) {
+          renderPage1Stats(d);
+        } else if (currentPageIdx === 3 && typeof updatePipMediaUI === 'function') {
+          updatePipMediaUI(d.media, d.audio);
+        }
+
+        if (typeof syncPipAvailability === 'function') {
+          syncPipAvailability(!!d.pipActive);
+        }
+        if (d.remoteNav && typeof d.remoteNav.seq === 'number') {
+          if (lastRemoteNavSeq === null) {
+            // Initialize baseline on first poll without jumping screens
+            lastRemoteNavSeq = d.remoteNav.seq;
+            lastRemoteNavSteps = d.remoteNav.steps || 0;
+          } else if (d.remoteNav.seq !== lastRemoteNavSeq) {
+            const delta = (d.remoteNav.steps || 0) - lastRemoteNavSteps;
+            lastRemoteNavSeq = d.remoteNav.seq;
+            lastRemoteNavSteps = d.remoteNav.steps || 0;
+            if (delta !== 0) {
+              const pageCount = (typeof pipAvailable !== 'undefined' && pipAvailable) ? 4 : 3;
+              const nextIdx = ((currentPageIdx + delta) % pageCount + pageCount) % pageCount;
+              if (nextIdx !== currentPageIdx) {
+                goPage(nextIdx);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
+        if (IS_NATIVE_APK) {
+          pcConsecutiveFailures++;
+          const noUrl = !getNativeServerUrl();
+          if (pcConsecutiveFailures >= 2 || noUrl) {
+            const enteringOffline = !pcOfflineMode;
+            pcOfflineMode = true;
+            document.getElementById('connDot').className = 'status-dot offline';
+            document.getElementById('connDot2').className = 'status-dot offline';
+            document.getElementById('connText').textContent = 'PC APAGADA';
+            const connText2 = document.getElementById('connText2');
+            if (connText2) connText2.textContent = 'PC APAGADA';
+            if (!pcSuccessOnce && !pcOfflineInitialJumpDone && (currentPageIdx === 0 || currentPageIdx === 1 || currentPageIdx === 3)) {
+              pcOfflineInitialJumpDone = true;
+              goPage(2);
+            }
+            if (enteringOffline && !lastWidgetsData && typeof pollWidgets === 'function') {
+              pollWidgets();
+            }
+            if (noUrl && (Date.now() - lastDiscoverAttemptTs > 30000)) {
+              lastDiscoverAttemptTs = Date.now();
+              nativeDiscoverPcUrl(false).then(found => {
+                if (found) {
+                  pcConsecutiveFailures = 0;
+                  syncSwgohIconSrc(true);
+                  if (typeof schedulePoll === 'function') schedulePoll(true);
+                }
+              }).catch(() => {});
+            } else if (!noUrl && !appHidden && (Date.now() - lastDiscoverAttemptTs > 180000)) {
+              lastDiscoverAttemptTs = Date.now();
+              nativeDiscoverPcUrlFast().then(found => {
+                if (found) {
+                  pcConsecutiveFailures = 0;
+                  syncSwgohIconSrc(true);
+                  if (typeof schedulePoll === 'function') schedulePoll(true);
+                }
+              }).catch(() => {});
+            }
+          } else {
+            document.getElementById('connDot').className = 'status-dot err';
+            document.getElementById('connDot2').className = 'status-dot err';
+            document.getElementById('connText').textContent = 'RECONECTANDO';
+          }
+        } else {
+          document.getElementById('connDot').className = 'status-dot err';
+          document.getElementById('connDot2').className = 'status-dot err';
+          document.getElementById('connText').textContent = 'RECONECTANDO';
+        }
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    // Auto-extract dominant vibrant accent color from the live SWGoH.exe icon
+    (function syncSwgohAccentColor() {
+      const img = document.getElementById('swgohIconImg');
+      const btn = document.getElementById('btn-swgoh');
+      if (!img || !btn) return;
+      function applyColor() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 24; c.height = 24;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, 24, 24);
+          const data = ctx.getImageData(0, 0, 24, 24).data;
+          let bestR = 56, bestG = 189, bestB = 248, bestScore = -1;
+          let sumR = 0, sumG = 0, sumB = 0, weightSum = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const a = data[i + 3];
+            if (a < 180) continue;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            const sat = max === 0 ? 0 : (max - min) / max;
+            const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+            if (lum < 0.18 || lum > 0.92 || sat < 0.25) continue;
+            const w = sat * sat * (1 - Math.abs(lum - 0.55));
+            sumR += r * w; sumG += g * w; sumB += b * w; weightSum += w;
+            if (w > bestScore) { bestScore = w; bestR = r; bestG = g; bestB = b; }
+          }
+          let r = bestR, g = bestG, b = bestB;
+          if (weightSum > 0.5) {
+            r = Math.round(sumR / weightSum);
+            g = Math.round(sumG / weightSum);
+            b = Math.round(sumB / weightSum);
+          }
+          // Boost brightness slightly for dark OLED readability
+          const boost = Math.max(r, g, b) < 180 ? 1.35 : 1.1;
+          r = Math.min(255, Math.round(r * boost));
+          g = Math.min(255, Math.round(g * boost));
+          b = Math.min(255, Math.round(b * boost));
+          btn.style.setProperty('--swgoh-accent', `rgb(${r}, ${g}, ${b})`);
+          btn.style.setProperty('--swgoh-bg', `rgba(${r}, ${g}, ${b}, 0.24)`);
+          btn.style.setProperty('--swgoh-glow', `rgba(${r}, ${g}, ${b}, 0.48)`);
+        } catch (e) {}
+      }
+      if (img.complete && img.naturalWidth > 0) applyColor();
+      else img.addEventListener('load', applyColor);
+    })();
+

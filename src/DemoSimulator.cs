@@ -96,6 +96,8 @@ namespace PCMonitor
         private static int DiscordInputVol = 92;
         private static int DiscordOutputVol = 115;
         private static bool DiscordNoise = true;
+        private static string DemoActiveChannelId = "900001";
+        private static string DemoActiveChannelName = "Squad Noche";
         private static readonly List<DemoDiscordParticipant> DemoParticipants = new List<DemoDiscordParticipant>();
 
         private static readonly string[] BocaScorers = new string[] { "Edinson Cavani", "Miguel Merentiel", "Kevin Zenón", "Exequiel Zeballos" };
@@ -126,6 +128,8 @@ namespace PCMonitor
             DiscordInputVol = 92;
             DiscordOutputVol = 115;
             DiscordNoise = true;
+            DemoActiveChannelId = "900001";
+            DemoActiveChannelName = "Squad Noche";
             DemoParticipants.Clear();
             DemoParticipants.Add(new DemoDiscordParticipant("101", "Lucho", "https://cdn.discordapp.com/embed/avatars/0.png", false, false, 100, false));
             DemoParticipants.Add(new DemoDiscordParticipant("102", "Sofi", "https://cdn.discordapp.com/embed/avatars/1.png", false, false, 125, false));
@@ -162,9 +166,12 @@ namespace PCMonitor
             boca.AwayCorners = 4;
             boca.HomeYellow = 2;
             boca.AwayYellow = 3;
+            boca.AwayRed = 1;
             boca.Events.Add(MakeGoal("18'", "Edinson Cavani", "5", "Gol de cabeza de Cavani tras centro de Blanco."));
+            boca.Events.Add(MakeMissedPen("33'", "Miguel Borja", "16", "Penal atajado por Romero a Miguel Borja."));
             boca.Events.Add(MakeGoal("41'", "Miguel Borja", "16", "Empate de Borja definiendo cruzado."));
             boca.Events.Add(MakeYellow("52'", "Marcos Rojo", "5", "Tarjeta amarilla por falta táctica."));
+            boca.Events.Add(MakeRed("59'", "Paulo Díaz", "16", "Tarjeta roja directa para Paulo Díaz."));
             boca.Events.Add(MakeGoal("64'", "Miguel Merentiel", "5", "Golazo de Merentiel desde afuera del área."));
             boca.Events.Add(MakeSub("68'", "Kevin Zenón", "5", "Cambio en Boca Juniors."));
             Matches.Add(boca);
@@ -344,6 +351,18 @@ namespace PCMonitor
             return e;
         }
 
+        private static DemoMatchEvent MakeMissedPen(string min, string player, string teamId, string text)
+        {
+            DemoMatchEvent e = new DemoMatchEvent();
+            e.TypeText = "Missed Penalty";
+            e.Minute = min;
+            e.Player = player;
+            e.TeamId = teamId;
+            e.Penalty = true;
+            e.Text = text;
+            return e;
+        }
+
         public static void SetEnabled(bool on)
         {
             lock (StateLock)
@@ -477,13 +496,18 @@ namespace PCMonitor
                 sb.Append("\"connected\":true,");
                 sb.Append("\"muted\":").Append(DiscordMuted ? "true" : "false").Append(",");
                 sb.Append("\"deafened\":").Append(DiscordDeafened ? "true" : "false").Append(",");
-                sb.Append("\"channelId\":\"").Append(DiscordInVoice ? "900001" : "").Append("\",");
-                sb.Append("\"channelName\":\"").Append(DiscordInVoice ? "Squad Noche" : "").Append("\",");
+                sb.Append("\"channelId\":\"").Append(DiscordInVoice ? Program.Esc(DemoActiveChannelId) : "").Append("\",");
+                sb.Append("\"channelName\":\"").Append(DiscordInVoice ? Program.Esc(DemoActiveChannelName) : "").Append("\",");
                 sb.Append("\"guildId\":\"").Append(DiscordInVoice ? "800001" : "").Append("\",");
                 sb.Append("\"voiceMode\":\"VOICE_ACTIVITY\",");
                 sb.Append("\"inputVolume\":").Append(DiscordInputVol).Append(",");
                 sb.Append("\"outputVolume\":").Append(DiscordOutputVol).Append(",");
                 sb.Append("\"noiseSuppression\":").Append(DiscordNoise ? "true" : "false").Append(",");
+                sb.Append("\"frequentChannels\":[");
+                sb.Append("{\"id\":\"900001\",\"name\":\"Squad Noche\",\"guildId\":\"800001\"},");
+                sb.Append("{\"id\":\"900002\",\"name\":\"Ranked CS2\",\"guildId\":\"800001\"},");
+                sb.Append("{\"id\":\"900003\",\"name\":\"AFK / Chill\",\"guildId\":\"800001\"}");
+                sb.Append("],");
                 sb.Append("\"participants\":[");
                 if (DiscordInVoice)
                 {
@@ -510,10 +534,31 @@ namespace PCMonitor
 
         public static string HandleDiscordAction(string cmd, string levelStr, string uid, string volStr, string muteStr)
         {
+            return HandleDiscordAction(cmd, levelStr, uid, volStr, muteStr, "");
+        }
+
+        public static string HandleDiscordAction(string cmd, string levelStr, string uid, string volStr, string muteStr, string cid)
+        {
             string c = (cmd ?? "").Trim().ToLowerInvariant();
             lock (StateLock)
             {
                 if (DemoParticipants.Count == 0) ResetMatchesLocked();
+                if (c == "join")
+                {
+                    string targetCid = (cid ?? "").Trim();
+                    if (string.IsNullOrEmpty(targetCid)) targetCid = (uid ?? "").Trim();
+                    string chName = "Squad Noche";
+                    if (targetCid == "900002") chName = "Ranked CS2";
+                    else if (targetCid == "900003") chName = "AFK / Chill";
+                    else if (targetCid != "900001" && !string.IsNullOrEmpty(targetCid)) chName = "Canal " + targetCid;
+                    else targetCid = "900001";
+                    DemoActiveChannelId = targetCid;
+                    DemoActiveChannelName = chName;
+                    DiscordInVoice = true;
+                    DiscordOpen = true;
+                    Program.InvalidateStatsCache();
+                    return "{\"ok\":true,\"channelId\":\"" + Program.Esc(targetCid) + "\",\"channelName\":\"" + Program.Esc(chName) + "\",\"message\":\"Demo: Unido a " + Program.Esc(chName) + "\"}";
+                }
                 if (c == "mute")
                 {
                     DiscordMuted = !DiscordMuted;

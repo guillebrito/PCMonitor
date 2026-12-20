@@ -133,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
                     if ("/assets/index.html".equals(path)) {
                         WebResourceResponse cached = tryServeCachedIndex();
                         if (cached != null) return cached;
-                    } else if (path != null && path.startsWith("/trophies/") && !path.contains("..")) {
+                    } else if (path != null && (path.startsWith("/trophies/") || path.startsWith("/ui/")) && !path.contains("..")) {
                         Uri mapped = uri.buildUpon().path("/assets" + path).build();
                         return assetLoader.shouldInterceptRequest(mapped);
                     }
@@ -369,17 +369,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Nullable
     private WebResourceResponse tryServeCachedIndex() {
-        if (bridge == null) return null;
-        File cached = bridge.getCachedIndexFile();
-        if (!cached.exists() || cached.length() < 50000) {
-            return null;
-        }
-        try {
-            return new WebResourceResponse("text/html", "UTF-8", new FileInputStream(cached));
-        } catch (Exception e) {
-            cached.delete();
-            return null;
-        }
+        return null;
     }
 
     private void pushStickyBatteryState() {

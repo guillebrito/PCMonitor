@@ -8,10 +8,10 @@ Funciona con la **App Android (APK)** o desde Chrome (**PWA**) junto al servidor
 
 ## ¿Qué trae la app?
 
-1. **Hardware y resumen post-partida:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS; al cerrar un juego muestra una tarjeta resumen de la sesión (FPS promedio/máximo/1% Low y temperaturas pico, excluyendo SWGoH).
-2. **Control de la PC y Botonera:** accesos rápidos personalizables desde la PC (incluye 2 espacios **"Libre"** configurables, catálogo con abrir/cerrar en **Configuración**, apps de Windows y lanzadores, apps/URLs propias y botón **Captura**), hub de **Audio & Mezclador** compacto con scroll fluido, reproductor multimedia, confirmación por pulsación prolongada (*hold-to-confirm*) para **Suspender / Reiniciar / Apagar**, y **Lanzador de Juegos** con botones rápidos para **Steam, Xbox, Epic y EA** más orden **A–Z / Recientes** (`recent_games.json`, ignorado por Git).
-3. **Discord Hub:** tocar **Discord** abre un panel ampliado con botones grandes de **Silenciar Mic**, **Ensordecer** y **Salir de Voz**, control desplegable de **Audio IPC** (salida `0–200%`, mic `0–100%` y supresión de ruido) y lista horizontal de participantes con avatar y barra de volumen individual. El botón principal en pantalla se ilumina en **verde** al estar en una sala y en **rojo** al estar ensordecido en ella.
-4. **Reloj, Clima, Fútbol y Modo Estadio:** hora, pronóstico por hora, resultados, Torneos y **Modo Estadio** OLED en pantalla completa fijado a un partido en vivo.
+1. **Hardware, alertas e historial:** monitor en vivo de CPU, GPU, memoria, discos, red y FPS (con polling adaptativo según la pantalla activa); alertas configurables de temperatura CPU/GPU y espacio bajo en disco; tarjeta resumen al cerrar un juego (excluyendo SWGoH) e historial de sesiones (`game_sessions.json`, ignorado por Git).
+2. **Control de la PC y Botonera:** accesos rápidos personalizables desde la PC (incluye 2 espacios **"Libre"** configurables, color e ícono propios o extraídos automáticamente del `.exe`, estado activo en apps propias, botones **Macro / Atajo de teclado**, catálogo con abrir/cerrar en **Configuración**, apps de Windows y lanzadores, y botón **Captura**), hub de **Audio & Mezclador** compacto, reproductor multimedia, confirmación *hold-to-confirm* para **Suspender / Reiniciar / Apagar**, y **Lanzador de Juegos** con botones rápidos para **Steam, Xbox, Epic, EA y Ubisoft** más orden **A–Z / Recientes** (`recent_games.json`, ignorado por Git).
+3. **Discord Hub:** panel dedicado con botones de **Silenciar Mic**, **Ensordecer** y **Salir de Voz**, chips de **canales de voz frecuentes** para reconectar en un toque (`discord_channels.json`, ignorado por Git), control desplegable de **Audio IPC** (salida `0–200%`, mic `0–100%` y supresión de ruido) y lista horizontal de participantes con avatar y volumen individual. El botón principal en pantalla se ilumina en **verde** al estar en una sala y en **rojo** al estar ensordecido en ella.
+4. **Reloj, Clima, Fútbol y Modo Estadio:** hora, pronóstico por hora, resultados con fechas `DÍA DD/MM HH:MM`, equipos de alerta configurables, Torneos y **Modo Estadio** OLED (manual o activación automática con tus favoritos en vivo) con cajón deslizante de **Eventos** en vivo.
 5. **Simulador Demo, respaldo y USB:** **Modo Demo** para probar alertas y telemetría sin juegos abiertos, respaldo automático de preferencias del celular en `phone_prefs_backup.json` (ignorado por Git), y túnel ADB fijo (`http://127.0.0.1:8080`) con encendido/apagado automático de pantalla.
 
 ---
@@ -34,7 +34,7 @@ cd PCMonitor
 ```
 
 ### 2. Compilar e iniciar en la PC
-No necesitás Visual Studio. Desde PowerShell podés usar el script automático (valida JS, sincroniza `assets\index.html`, compila `src\*.cs` y ejecuta `PCMonitor.exe`):
+No necesitás Visual Studio. Desde PowerShell podés usar el script automático (valida `ui\*.js` e `index.html`, sincroniza `assets\` y `assets\ui\`, compila `src\**\*.cs` y ejecuta `PCMonitor.exe`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
 ```
@@ -42,11 +42,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
 
 Si preferís compilar solo el ejecutable manualmente con `csc.exe`:
 ```powershell
-& 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /out:'PCMonitor.exe' /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Runtime.dll /r:'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll' /r:'C:\Windows\System32\WinMetadata\Windows.Media.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Storage.winmd' 'src\*.cs'
+& 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:winexe /optimize+ /out:'PCMonitor.exe' /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Runtime.dll /r:'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll' /r:'C:\Windows\System32\WinMetadata\Windows.Media.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' /r:'C:\Windows\System32\WinMetadata\Windows.Storage.winmd' 'src\*.cs' 'src\ui\*.cs'
 ```
 Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Su ventana en la PC adapta el tema visual (**OLED**, **Amber** o **Crimson**) en vivo y organiza los ajustes en tres pestañas:
 - **Estado y Conexión:** URLs de acceso, estado USB/ADB, selector de tema, inicio con Windows y tiempo de apagado al desconectar USB.
-- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática o manual y equipos de *"Los más grandes"*) y **Botonera y Reglas** (reordenar, eliminar o reemplazar **cualquier botón** incluyendo los predeterminados, catálogo y accesos `.exe`/URLs desde cero, y reglas especiales de Stremio y SWGoH). Todo se guarda en `config.json` (ignorado por Git).
+- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática/manual, equipos de *"Los más grandes"*, auto-Estadio en vivo y equipos de alerta), **Botonera y Reglas** (reordenar, eliminar o reemplazar cualquier botón, color e ícono propios, **Macros/atajos**, catálogo incluyendo **Ubisoft Connect**, accesos `.exe`/URLs y reglas especiales de Stremio y SWGoH) y **Alertas HW** (umbrales de CPU, GPU y disco). Todo se guarda en `config.json` (ignorado por Git).
 - **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Iniciar/Fin Juego`, `Voz Discord`, `Ensordecer`, `Ver Estadio Demo` y `Reiniciar Demo`).
 
 ### 3. Instalar en el celular
@@ -87,9 +87,11 @@ Para que los botones **Silenciar** y **Ensordecer** se sincronicen en tiempo rea
 
 ```text
 PCMonitor/
-├── src/                 # Servidor modular C# 5.0 (HTTP, telemetría, audio, Discord IPC, juegos, demo, respaldo, Tray UI)
-├── build.ps1            # Script único: valida JS, sincroniza assets, compila PC y APK
-├── index.html           # Interfaz OLED (APK y PWA)
+├── src/                 # Servidor modular C# 5.0 (HTTP, telemetría, audio, Discord IPC, juegos, sesiones, demo, respaldo)
+│   └── ui/              # Interfaz WinForms dividida (StatusForm parcial, paleta oscura y diálogos)
+├── ui/                  # Módulos frontend (styles.css, core.js, futbol.js, modals.js)
+├── build.ps1            # Script único: valida JS, sincroniza assets/ui, compila PC y APK
+├── index.html           # Shell HTML OLED (APK y PWA)
 ├── trophies/            # Copas PNG para Torneos
 ├── android/             # Proyecto Android (Gradle + WebView nativo)
 ├── Iniciar PCMonitor.bat

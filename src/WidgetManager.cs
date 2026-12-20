@@ -230,11 +230,32 @@ namespace PCMonitor
         {
             string lastWeather = "null";
 
-            // 1) ARG + CONMEBOL
-            string[] argSlugs = new string[] { "arg.1", "arg.copa", "conmebol.libertadores", "conmebol.sudamericana", "conmebol.recopa" };
-            string[] argTags  = new string[] { "LPF", "COPA ARG.", "LIBERTADORES", "SUDAMERICANA", "RECOPA" };
-            string[] argData  = new string[] { "null", "null", "null", "null", "null" };
+            // 1) ARG + CONMEBOL + all Argentine domestic cups & friendlies involving Primera División clubs
+            string[] argSlugs = new string[] {
+                "arg.1", "arg.copa", "arg.trofeo_de_la_campeones", "arg.supercopa", "arg.supercopa.internacional",
+                "arg.copa_lpf", "conmebol.libertadores", "conmebol.sudamericana", "conmebol.recopa", "fifa.cwc"
+            };
+            string[] argTags  = new string[] {
+                "LPF", "COPA ARG.", "TROFEO CAMP.", "SUPERCOPA", "SUPERCOPA INT.",
+                "COPA LPF", "LIBERTADORES", "SUDAMERICANA", "RECOPA", "MUNDIAL CL."
+            };
+            string[] argData  = new string[argSlugs.Length];
+            for (int i = 0; i < argData.Length; i++) argData[i] = "null";
             List<string> argHistory = new List<string>();
+
+            // Dynamic ARG.* cup discovery & Primera División roster (refreshed every 6h)
+            List<string> arg1TeamIds = new List<string>();
+            List<string> dynamicArgSlugs = new List<string>();
+            List<string> dynamicArgTags = new List<string>();
+            List<string> dynamicArgData = new List<string>();
+            DateTime lastArgMetaUtc = DateTime.MinValue;
+
+            // Club friendlies + today/tomorrow all/scoreboard catch-all (filtered to Primera División clubs)
+            string clubFriendlyData = "null";
+            List<string> clubFriendlyHistory = new List<string>();
+            string allTodayData = "null";
+            string allTomorrowData = "null";
+            bool clubFriendlyLive = false;
 
             // 2) BOCA JUNIORS + SAN MARTÍN DE TUCUMÁN extra schedules (team 5 & team 17814)
             string bocaLpfSchedule = "null";
@@ -324,6 +345,82 @@ namespace PCMonitor
                             arg2Live = (arg2Board.IndexOf("\"17814\"", StringComparison.Ordinal) >= 0 && arg2Board.IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
                         }
 
+                        // Refresh Primera División team IDs & dynamic arg.* cup slugs every 6 hours
+                        if ((DateTime.UtcNow - lastArgMetaUtc).TotalSeconds >= 21600 || arg1TeamIds.Count == 0)
+                        {
+                            string tJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.1/teams?limit=50");
+                            if (!string.IsNullOrEmpty(tJson))
+                            {
+                                List<string> newTeamIds = new List<string>();
+                                MatchCollection tMatches = Regex.Matches(tJson, "\"team\"\\s*:\\s*\\{[^{}]*\"id\"\\s*:\\s*\"(\\d+)\"");
+                                for (int i = 0; i < tMatches.Count; i++)
+                                {
+                                    string tid = tMatches[i].Groups[1].Value;
+                                    if (!newTeamIds.Contains(tid)) newTeamIds.Add(tid);
+                                }
+                                if (newTeamIds.Count > 0) arg1TeamIds = newTeamIds;
+                            }
+
+                            string lJson = FetchUrl("https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=300");
+                            if (!string.IsNullOrEmpty(lJson))
+                            {
+                                HashSet<string> known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                for (int i = 0; i < argSlugs.Length; i++) known.Add(argSlugs[i]);
+                                known.Add("arg.2");
+                                known.Add("arg.3");
+                                known.Add("arg.4");
+                                known.Add("arg.5");
+                                known.Add("arg.copa_de_la_superliga");
+
+                                List<string> dynS = new List<string>();
+                                List<string> dynT = new List<string>();
+                                MatchCollection lMatches = Regex.Matches(lJson, "/leagues/(arg\\.[a-z0-9._-]+)");
+                                for (int i = 0; i < lMatches.Count; i++)
+                                {
+                                    string slug = lMatches[i].Groups[1].Value.ToLowerInvariant();
+                                    if (known.Contains(slug) || dynS.Contains(slug)) continue;
+                                    if (slug.StartsWith("arg.w.", StringComparison.OrdinalIgnoreCase)) continue;
+                                    string pretty = slug.Substring(4).Replace('.', ' ').Replace('_', ' ').ToUpperInvariant();
+                                    if (pretty.Length > 14) pretty = pretty.Substring(0, 14).Trim();
+                                    dynS.Add(slug);
+                                    dynT.Add(pretty);
+                                }
+                                dynamicArgSlugs = dynS;
+                                dynamicArgTags = dynT;
+                                dynamicArgData = new List<string>();
+                                for (int i = 0; i < dynS.Count; i++) dynamicArgData.Add("null");
+                            }
+                            lastArgMetaUtc = DateTime.UtcNow;
+                        }
+
+                        // Fetch dynamic arg.* cups discovered from ESPN core API
+                        if (!onlyLive && dynamicArgSlugs.Count > 0)
+                        {
+                            for (int i = 0; i < dynamicArgSlugs.Count; i++)
+                            {
+                                string dj = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + dynamicArgSlugs[i] + "/scoreboard");
+                                if (!string.IsNullOrEmpty(dj)) dynamicArgData[i] = dj;
+                            }
+                        }
+
+                        // Fetch club friendlies scoreboard (filtered client-side by arg1TeamIds)
+                        if (!onlyLive || clubFriendlyLive)
+                        {
+                            string cf = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/club.friendly/scoreboard");
+                            if (!string.IsNullOrEmpty(cf)) clubFriendlyData = cf;
+                            clubFriendlyLive = (clubFriendlyData.IndexOf("\"state\":\"in\"", StringComparison.OrdinalIgnoreCase) >= 0);
+                        }
+
+                        // Fetch today + tomorrow all/scoreboard catch-all on full sweeps
+                        if (doFullSweep)
+                        {
+                            DateTime todayDt = DateTime.Now;
+                            string a0 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=" + todayDt.ToString("yyyyMMdd"));
+                            if (!string.IsNullOrEmpty(a0)) allTodayData = a0;
+                            string a1 = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=" + todayDt.AddDays(1).ToString("yyyyMMdd"));
+                            if (!string.IsNullOrEmpty(a1)) allTomorrowData = a1;
+                        }
+
                         FetchScoreboardsParallel(selSlugs, selData, selLive, onlyLive);
                         FetchScoreboardsParallel(eurSlugs, eurData, eurLive, onlyLive);
                         FetchScoreboardsParallel(otrosSlugs, otrosData, otrosLive, onlyLive);
@@ -353,8 +450,8 @@ namespace PCMonitor
                         if (!string.IsNullOrEmpty(sFix)) smtAllFixtures = sFix;
 
                         List<string> newArgHist = new List<string>();
-                        int[] pastCounts   = new int[] { 6, 2, 2, 2, 1 };
-                        int[] futureCounts = new int[] { 4, 3, 2, 2, 3 };
+                        int[] pastCounts   = new int[] { 6, 2, 1, 1, 1, 1, 2, 2, 1, 1 };
+                        int[] futureCounts = new int[] { 4, 3, 2, 2, 2, 2, 2, 2, 3, 2 };
                         for (int c = 0; c < argSlugs.Length; c++)
                         {
                             if (argData[c] == "null") continue;
@@ -364,11 +461,27 @@ namespace PCMonitor
                                 string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + argSlugs[c] + "/scoreboard?dates=" + cDates[d]);
                                 if (!string.IsNullOrEmpty(hJson))
                                 {
-                                    newArgHist.Add("{\"tag\":\"" + argTags[c] + "\",\"data\":" + hJson + "}");
+                                    bool onlyArg1 = (argSlugs[c] == "fifa.cwc");
+                                    newArgHist.Add("{\"tag\":\"" + argTags[c] + "\"" + (onlyArg1 ? ",\"arg1Only\":true" : "") + ",\"data\":" + hJson + "}");
                                 }
                             }
                         }
                         if (newArgHist.Count > 0) argHistory = newArgHist;
+
+                        List<string> newCfHist = new List<string>();
+                        if (clubFriendlyData != "null")
+                        {
+                            List<string> cfDates = ExtractRecentCalendarDates(clubFriendlyData, 2, 4);
+                            for (int d = 0; d < cfDates.Count; d++)
+                            {
+                                string hJson = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/club.friendly/scoreboard?dates=" + cfDates[d]);
+                                if (!string.IsNullOrEmpty(hJson) && hJson.IndexOf("\"events\":[{", StringComparison.Ordinal) >= 0)
+                                {
+                                    newCfHist.Add("{\"tag\":\"AMISTOSO\",\"arg1Only\":true,\"data\":" + hJson + "}");
+                                }
+                            }
+                        }
+                        if (newCfHist.Count > 0) clubFriendlyHistory = newCfHist;
 
                         List<string> newSelHist = new List<string>();
                         if (selData[6] != "null") // fifa.friendly calendar backfill
@@ -449,6 +562,13 @@ namespace PCMonitor
                     sb.Append("\"updatedAt\":").Append(tsMs).Append(",");
                     sb.Append("\"hasLive\":").Append(hasLiveMatch ? "true" : "false").Append(",");
                     sb.Append("\"city\":\"").Append(Program.Esc(City)).Append("\",");
+                    sb.Append("\"arg1TeamIds\":[");
+                    for (int t = 0; t < arg1TeamIds.Count; t++)
+                    {
+                        if (t > 0) sb.Append(",");
+                        sb.Append("\"").Append(Program.Esc(arg1TeamIds[t])).Append("\"");
+                    }
+                    sb.Append("],");
                     sb.Append("\"weather\":").Append(lastWeather).Append(",");
 
                     // Grouped football lists
@@ -458,8 +578,17 @@ namespace PCMonitor
                     for (int c = 0; c < argSlugs.Length; c++)
                     {
                         if (c > 0) sb.Append(",");
-                        sb.Append("{\"tag\":\"").Append(argTags[c]).Append("\",\"data\":").Append(argData[c]).Append("}");
+                        bool onlyArg1 = (argSlugs[c] == "fifa.cwc");
+                        sb.Append("{\"tag\":\"").Append(argTags[c]).Append("\"").Append(onlyArg1 ? ",\"arg1Only\":true" : "").Append(",\"data\":").Append(argData[c]).Append("}");
                     }
+                    for (int d = 0; d < dynamicArgSlugs.Count && d < dynamicArgData.Count; d++)
+                    {
+                        sb.Append(",{\"tag\":\"").Append(Program.Esc(dynamicArgTags[d])).Append("\",\"data\":").Append(dynamicArgData[d]).Append("}");
+                    }
+                    sb.Append(",{\"tag\":\"AMISTOSO\",\"arg1Only\":true,\"data\":").Append(clubFriendlyData).Append("}");
+                    for (int ch = 0; ch < clubFriendlyHistory.Count; ch++) sb.Append(",").Append(clubFriendlyHistory[ch]);
+                    sb.Append(",{\"tag\":\"AUTO\",\"arg1Only\":true,\"data\":").Append(allTodayData).Append("}");
+                    sb.Append(",{\"tag\":\"AUTO\",\"arg1Only\":true,\"data\":").Append(allTomorrowData).Append("}");
                     for (int h = 0; h < argHistory.Count; h++) sb.Append(",").Append(argHistory[h]);
                     sb.Append("],");
 

@@ -67,6 +67,9 @@ namespace PCMonitor
         private static bool AppXbox = false;
         private static bool AppEpic = false;
         private static bool AppEa = false;
+        private static bool AppUbisoft = false;
+        private static HashSet<string> ActiveCustomAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static volatile bool HasActiveRtssGame = false;
 
         private static long ProcessSnapshotCount = 0;
 
@@ -417,9 +420,11 @@ namespace PCMonitor
                     {
                         lock (StatsLock) { MicMuted = micM; }
                     }
-                    // Single-snapshot app detection every ~2 seconds instead of 8x snapshots every 500ms
-                    if (tick % 2 == 0)
+                    // Adaptive refresh: every 2s on Page 1 (Deck), every 5s otherwise, or immediately on action
+                    int appInterval = (LastClientPage == 1) ? 2 : 5;
+                    if (ForceAppRefresh || (tick % appInterval == 0))
                     {
+                        ForceAppRefresh = false;
                         RefreshAppStates();
                     }
                     tick++;
@@ -510,7 +515,31 @@ namespace PCMonitor
             HashSet<uint> xboxPids = new HashSet<uint>();
             HashSet<uint> epicPids = new HashSet<uint>();
             HashSet<uint> eaPids = new HashSet<uint>();
+            HashSet<uint> ubiPids = new HashSet<uint>();
             HashSet<uint> settingsPids = new HashSet<uint>();
+            Dictionary<string, List<string>> customProcToIds = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<uint, List<string>> customPidToIds = new Dictionary<uint, List<string>>();
+            List<AppConfig.CustomButtonConfig> btnSnap = AppConfig.GetCustomButtonsSnapshot();
+            for (int b = 0; b < btnSnap.Count; b++)
+            {
+                AppConfig.CustomButtonConfig cb = btnSnap[b];
+                if (cb == null || !cb.Enabled) continue;
+                if (!string.Equals(cb.Kind, "app", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.IsNullOrEmpty(cb.Target) || string.IsNullOrEmpty(cb.Id)) continue;
+                try
+                {
+                    string pn = Path.GetFileNameWithoutExtension(cb.Target.Trim());
+                    if (string.IsNullOrEmpty(pn)) continue;
+                    List<string> ids;
+                    if (!customProcToIds.TryGetValue(pn, out ids))
+                    {
+                        ids = new List<string>();
+                        customProcToIds[pn] = ids;
+                    }
+                    ids.Add(cb.Id);
+                }
+                catch { }
+            }
             bool swgohOpen = false;
             bool stremioOpen = false;
             bool taskOpen = false;
@@ -525,35 +554,41 @@ namespace PCMonitor
                     try
                     {
                         string name = p.ProcessName;
+                        uint pid = (uint)p.Id;
                         if (string.Equals(name, "steam", StringComparison.OrdinalIgnoreCase) ||
                             string.Equals(name, "steamwebhelper", StringComparison.OrdinalIgnoreCase))
                         {
-                            steamPids.Add((uint)p.Id);
+                            steamPids.Add(pid);
                         }
                         else if (string.Equals(name, "Discord", StringComparison.OrdinalIgnoreCase))
                         {
-                            discordPids.Add((uint)p.Id);
+                            discordPids.Add(pid);
                         }
                         else if (string.Equals(name, "chrome", StringComparison.OrdinalIgnoreCase))
                         {
-                            chromePids.Add((uint)p.Id);
+                            chromePids.Add(pid);
                         }
                         else if (string.Equals(name, "XboxPcApp", StringComparison.OrdinalIgnoreCase) ||
                                  string.Equals(name, "XboxPcAppFT", StringComparison.OrdinalIgnoreCase))
                         {
-                            xboxPids.Add((uint)p.Id);
+                            xboxPids.Add(pid);
                         }
                         else if (string.Equals(name, "EpicGamesLauncher", StringComparison.OrdinalIgnoreCase))
                         {
-                            epicPids.Add((uint)p.Id);
+                            epicPids.Add(pid);
                         }
                         else if (string.Equals(name, "EADesktop", StringComparison.OrdinalIgnoreCase))
                         {
-                            eaPids.Add((uint)p.Id);
+                            eaPids.Add(pid);
+                        }
+                        else if (string.Equals(name, "upc", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(name, "UbisoftConnect", StringComparison.OrdinalIgnoreCase))
+                        {
+                            ubiPids.Add(pid);
                         }
                         else if (string.Equals(name, "SystemSettings", StringComparison.OrdinalIgnoreCase))
                         {
-                            settingsPids.Add((uint)p.Id);
+                            settingsPids.Add(pid);
                         }
                         else if (string.Equals(name, "SWGoH", StringComparison.OrdinalIgnoreCase))
                         {
@@ -567,6 +602,14 @@ namespace PCMonitor
                         else if (string.Equals(name, "Taskmgr", StringComparison.OrdinalIgnoreCase))
                         {
                             taskOpen = true;
+                        }
+                        if (customProcToIds.Count > 0)
+                        {
+                            List<string> cIds;
+                            if (customProcToIds.TryGetValue(name, out cIds))
+                            {
+                                customPidToIds[pid] = cIds;
+                            }
                         }
                     }
                     catch { }
@@ -585,12 +628,23 @@ namespace PCMonitor
             bool xboxOpen = false;
             bool epicOpen = false;
             bool eaOpen = false;
+            bool ubiOpen = false;
+            HashSet<string> activeCustom = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
                 if (!IsWindowVisible(hWnd)) return true;
                 uint pid;
                 GetWindowThreadProcessId(hWnd, out pid);
+
+                if (customPidToIds.Count > 0)
+                {
+                    List<string> cIds;
+                    if (customPidToIds.TryGetValue(pid, out cIds) && GetWindowTextLength(hWnd) > 0)
+                    {
+                        for (int ci = 0; ci < cIds.Count; ci++) activeCustom.Add(cIds[ci]);
+                    }
+                }
 
                 if (!steamOpen && steamPids.Contains(pid) && !IsIconic(hWnd))
                 {
@@ -634,6 +688,10 @@ namespace PCMonitor
                 else if (!eaOpen && eaPids.Contains(pid))
                 {
                     if (GetWindowTextLength(hWnd) > 0) eaOpen = true;
+                }
+                else if (!ubiOpen && ubiPids.Contains(pid))
+                {
+                    if (GetWindowTextLength(hWnd) > 0) ubiOpen = true;
                 }
                 else if (!settingsOpen && settingsPids.Contains(pid))
                 {
@@ -680,6 +738,8 @@ namespace PCMonitor
                 AppXbox = xboxOpen;
                 AppEpic = epicOpen;
                 AppEa = eaOpen;
+                AppUbisoft = ubiOpen;
+                ActiveCustomAppIds = activeCustom;
             }
 
             bool stremioClosed = false;
@@ -798,16 +858,33 @@ namespace PCMonitor
             }
         }
 
-        // On-demand nvidia-smi loop: only runs while a client is actively polling (0 process / 0 CPU when idle)
+        // On-demand nvidia-smi loop: only runs while a client is actively polling (0 process / 0 CPU when idle or on page >= 2 with no game)
         private static void NvidiaStreamLoop()
         {
+            DateTime page2IdleSinceUtc = DateTime.MinValue;
             while (Running)
             {
                 if (!IsClientActive())
                 {
+                    page2IdleSinceUtc = DateTime.MinValue;
                     StopNvidiaProcess();
                     WaitIdleOrWake(3000);
                     continue;
+                }
+
+                if (LastClientPage >= 2 && !HasActiveRtssGame)
+                {
+                    if (page2IdleSinceUtc == DateTime.MinValue) page2IdleSinceUtc = DateTime.UtcNow;
+                    if ((DateTime.UtcNow - page2IdleSinceUtc).TotalSeconds >= 6.0)
+                    {
+                        StopNvidiaProcess();
+                        Thread.Sleep(800);
+                        continue;
+                    }
+                }
+                else
+                {
+                    page2IdleSinceUtc = DateTime.MinValue;
                 }
 
                 Process p = null;
@@ -826,6 +903,16 @@ namespace PCMonitor
 
                     while (Running && IsClientActive() && !p.HasExited)
                     {
+                        if (LastClientPage >= 2 && !HasActiveRtssGame)
+                        {
+                            if (page2IdleSinceUtc == DateTime.MinValue) page2IdleSinceUtc = DateTime.UtcNow;
+                            if ((DateTime.UtcNow - page2IdleSinceUtc).TotalSeconds >= 6.0) break;
+                        }
+                        else
+                        {
+                            page2IdleSinceUtc = DateTime.MinValue;
+                        }
+
                         string line = p.StandardOutput.ReadLine();
                         if (line == null) break;
                         string[] parts = line.Split(',');
@@ -1080,10 +1167,12 @@ namespace PCMonitor
             string cpuName, gpuName;
             bool nvOk, mMuted, micM;
             bool aSteam, aDiscord, aSwgoh, aStremio, aYtMusic, aTaskMgr;
-            bool aSettings, aXbox, aEpic, aEa;
+            bool aSettings, aXbox, aEpic, aEa, aUbisoft;
+            List<string> aCustomIds;
             int mVol;
 
             LastActiveApp = activeApp ?? "";
+            HasActiveRtssGame = (rtssFps > 0);
 
             lock (StatsLock)
             {
@@ -1124,6 +1213,8 @@ namespace PCMonitor
                 aXbox = AppXbox;
                 aEpic = AppEpic;
                 aEa = AppEa;
+                aUbisoft = AppUbisoft;
+                aCustomIds = new List<string>(ActiveCustomAppIds);
             }
 
             double cpuTemp = GetAb(ab, "cpu temperature", "cpu package temperature");
@@ -1254,7 +1345,15 @@ namespace PCMonitor
             sb.Append("\"settings\":").Append(aSettings ? "true" : "false").Append(",");
             sb.Append("\"xbox\":").Append(aXbox ? "true" : "false").Append(",");
             sb.Append("\"epic\":").Append(aEpic ? "true" : "false").Append(",");
-            sb.Append("\"ea\":").Append(aEa ? "true" : "false");
+            sb.Append("\"ea\":").Append(aEa ? "true" : "false").Append(",");
+            sb.Append("\"ubisoft\":").Append(aUbisoft ? "true" : "false").Append(",");
+            sb.Append("\"custom\":{");
+            for (int ci = 0; ci < aCustomIds.Count; ci++)
+            {
+                if (ci > 0) sb.Append(",");
+                sb.Append("\"").Append(Esc(aCustomIds[ci])).Append("\":true");
+            }
+            sb.Append("}");
             sb.Append("},");
 
             sb.Append("\"discord\":").Append(DiscordRpcManager.BuildJson()).Append(",");

@@ -11,20 +11,35 @@ if ([string]::IsNullOrEmpty($Root)) { $Root = (Get-Location).Path }
 
 $IndexSrc = Join-Path $Root 'index.html'
 $IndexAsset = Join-Path $Root 'android\app\src\main\assets\index.html'
+$UiSrc = Join-Path $Root 'ui'
+$UiAsset = Join-Path $Root 'android\app\src\main\assets\ui'
 $SrcDir = Join-Path $Root 'src'
 $ExeOut = Join-Path $Root 'PCMonitor.exe'
 $Csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
-Write-Host '[1/4] Validando JavaScript en index.html...' -ForegroundColor Cyan
+Write-Host '[1/4] Validando JavaScript en ui\*.js e index.html...' -ForegroundColor Cyan
+if (Test-Path $UiSrc) {
+    $JsFiles = Get-ChildItem -Path $UiSrc -Filter '*.js' | Sort-Object Name
+    foreach ($jf in $JsFiles) {
+        node --check $jf.FullName
+        if ($LASTEXITCODE -ne 0) { throw "Error de sintaxis JS en $($jf.Name)" }
+    }
+}
 $TmpJs = Join-Path ([System.IO.Path]::GetTempPath()) 'pcmonitor_check_js.js'
-node -e "const fs=require('fs'),h=fs.readFileSync(process.argv[1],'utf8'),m=[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];fs.writeFileSync(process.argv[2],m.map(x=>x[1]).join('\n;\n'));" $IndexSrc $TmpJs
+node -e "const fs=require('fs'),h=fs.readFileSync(process.argv[1],'utf8'),m=[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].filter(x=>x[1].trim().length>0);fs.writeFileSync(process.argv[2],m.map(x=>x[1]).join('\n;\n'));" $IndexSrc $TmpJs
 if ($LASTEXITCODE -ne 0) { throw 'Error extrayendo script de index.html' }
-node --check $TmpJs
-if ($LASTEXITCODE -ne 0) { throw 'Error de sintaxis JS en index.html' }
+if ((Test-Path $TmpJs) -and ((Get-Item $TmpJs).Length -gt 0)) {
+    node --check $TmpJs
+    if ($LASTEXITCODE -ne 0) { throw 'Error de sintaxis JS en index.html' }
+}
 Remove-Item -Force -ErrorAction SilentlyContinue $TmpJs
 
-Write-Host '[2/4] Sincronizando index.html hacia Android assets...' -ForegroundColor Cyan
+Write-Host '[2/4] Sincronizando index.html y ui\* hacia Android assets...' -ForegroundColor Cyan
 Copy-Item -Force $IndexSrc $IndexAsset
+if (Test-Path $UiSrc) {
+    if (-not (Test-Path $UiAsset)) { New-Item -ItemType Directory -Force -Path $UiAsset | Out-Null }
+    Copy-Item -Force (Join-Path $UiSrc '*') $UiAsset -Recurse
+}
 
 Write-Host '[3/4] Compilando PCMonitor.exe desde src\*.cs...' -ForegroundColor Cyan
 $RunningProcs = Get-Process PCMonitor -ErrorAction SilentlyContinue
@@ -43,7 +58,7 @@ if ($NvOrphans) {
     Start-Sleep -Milliseconds 300
 }
 
-$CsFiles = Get-ChildItem -Path $SrcDir -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName }
+$CsFiles = Get-ChildItem -Path $SrcDir -Filter '*.cs' -Recurse | Sort-Object FullName | ForEach-Object { $_.FullName }
 if (-not $CsFiles -or $CsFiles.Count -eq 0) { throw "No se encontraron archivos .cs en $SrcDir" }
 
 & $Csc /nologo /target:winexe /optimize+ "/out:$ExeOut" `

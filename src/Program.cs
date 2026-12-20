@@ -34,9 +34,18 @@ namespace PCMonitor
         private static DateTime LastClientPollUtc = DateTime.MinValue;
         private static readonly ManualResetEvent ClientWakeEvent = new ManualResetEvent(false);
 
-        // Cached index.html mtime updated by FileSystemWatcher (zero disk I/O per /api/stats)
+        // Cached index.html + ui/* mtime updated by FileSystemWatcher (zero disk I/O per /api/stats)
         private static FileSystemWatcher IndexWatcher;
+        private static FileSystemWatcher UiWatcher;
         private static long CachedUiVersion = 0;
+
+        // Client active page & forced app refresh flag (#14)
+        public static volatile int LastClientPage = 0;
+        public static volatile bool ForceAppRefresh = false;
+
+        // Custom button .exe icon cache (#3)
+        private static readonly object CustomIconLock = new object();
+        private static readonly Dictionary<string, byte[]> CustomIconCache = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
         // 250ms /api/stats frame cache
         private static readonly object StatsCacheLock = new object();
@@ -204,11 +213,27 @@ namespace PCMonitor
         {
             try
             {
+                long maxTicks = 0;
                 string idxPath = Path.Combine(BaseDir, "index.html");
                 if (File.Exists(idxPath))
                 {
-                    Interlocked.Exchange(ref CachedUiVersion, File.GetLastWriteTimeUtc(idxPath).Ticks / 10000L);
+                    maxTicks = File.GetLastWriteTimeUtc(idxPath).Ticks / 10000L;
                 }
+                string uiDir = Path.Combine(BaseDir, "ui");
+                if (Directory.Exists(uiDir))
+                {
+                    string[] files = Directory.GetFiles(uiDir);
+                    for (int i = 0; i < files.Length; i++)
+                    {
+                        try
+                        {
+                            long t = File.GetLastWriteTimeUtc(files[i]).Ticks / 10000L;
+                            if (t > maxTicks) maxTicks = t;
+                        }
+                        catch { }
+                    }
+                }
+                if (maxTicks > 0) Interlocked.Exchange(ref CachedUiVersion, maxTicks);
             }
             catch { }
         }
@@ -228,6 +253,24 @@ namespace PCMonitor
             catch (Exception ex)
             {
                 AppLogger.LogError("StartIndexWatcher", ex);
+            }
+            try
+            {
+                string uiDir = Path.Combine(BaseDir, "ui");
+                if (Directory.Exists(uiDir))
+                {
+                    UiWatcher = new FileSystemWatcher(uiDir);
+                    UiWatcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName;
+                    UiWatcher.Changed += delegate { UpdateCachedUiVersion(); };
+                    UiWatcher.Created += delegate { UpdateCachedUiVersion(); };
+                    UiWatcher.Renamed += delegate { UpdateCachedUiVersion(); };
+                    UiWatcher.Deleted += delegate { UpdateCachedUiVersion(); };
+                    UiWatcher.EnableRaisingEvents = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("StartUiWatcher", ex);
             }
         }
 
@@ -349,6 +392,7 @@ namespace PCMonitor
             Running = false;
             try { ClientWakeEvent.Set(); } catch { }
             try { if (IndexWatcher != null) { IndexWatcher.EnableRaisingEvents = false; IndexWatcher.Dispose(); IndexWatcher = null; } } catch { }
+            try { if (UiWatcher != null) { UiWatcher.EnableRaisingEvents = false; UiWatcher.Dispose(); UiWatcher = null; } } catch { }
             try { PipManager.RestoreHiddenWindow(); } catch { }
             try { if (Listener != null) Listener.Stop(); } catch { }
             StopNvidiaProcess();
@@ -719,10 +763,129 @@ namespace PCMonitor
             }
         }
 
+        private static byte[] ExtractExeIconPng(string exePath)
+        {
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return null;
+            try
+            {
+                IntPtr[] hIcons = new IntPtr[1];
+                uint[] ids = new uint[1];
+                uint extracted = PrivateExtractIcons(exePath, 0, 128, 128, hIcons, ids, 1, 0);
+                Bitmap bmp = null;
+                if (extracted > 0 && hIcons[0] != IntPtr.Zero)
+                {
+                    try
+                    {
+                        using (Icon ico = Icon.FromHandle(hIcons[0]))
+                        {
+                            bmp = ico.ToBitmap();
+                        }
+                    }
+                    finally { DestroyIcon(hIcons[0]); }
+                }
+                if (bmp == null)
+                {
+                    using (Icon ico = Icon.ExtractAssociatedIcon(exePath))
+                    {
+                        if (ico != null) bmp = ico.ToBitmap();
+                    }
+                }
+                if (bmp != null)
+                {
+                    using (bmp)
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        bmp.Save(ms, ImageFormat.Png);
+                        return ms.ToArray();
+                    }
+                }
+            }
+            catch (Exception ex) { AppLogger.LogError("ExtractExeIconPng", ex); }
+            return null;
+        }
+
+        private static byte[] GetCustomButtonIconPng(string btnId)
+        {
+            if (string.IsNullOrEmpty(btnId)) return null;
+            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(btnId.Trim());
+            if (btn == null || !string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase)) return null;
+            string exePath = (btn.Target ?? "").Trim();
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return null;
+            DateTime mtime = File.GetLastWriteTimeUtc(exePath);
+            string cacheKey = exePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture);
+            lock (CustomIconLock)
+            {
+                byte[] cached;
+                if (CustomIconCache.TryGetValue(cacheKey, out cached)) return cached;
+            }
+            byte[] png = ExtractExeIconPng(exePath);
+            if (png != null && png.Length > 0)
+            {
+                lock (CustomIconLock)
+                {
+                    if (CustomIconCache.Count > 32) CustomIconCache.Clear();
+                    CustomIconCache[cacheKey] = png;
+                }
+            }
+            return png;
+        }
+
+        private static bool ExecuteMacroCombo(string combo)
+        {
+            if (string.IsNullOrEmpty(combo)) return false;
+            string[] tokens = combo.Split(new char[] { '+', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            List<byte> mods = new List<byte>();
+            List<byte> keys = new List<byte>();
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string t = tokens[i].Trim().ToUpperInvariant();
+                if (t == "CTRL" || t == "CONTROL") { if (!mods.Contains(VK_CONTROL)) mods.Add(VK_CONTROL); continue; }
+                if (t == "ALT") { if (!mods.Contains(VK_MENU)) mods.Add(VK_MENU); continue; }
+                if (t == "SHIFT") { if (!mods.Contains(VK_SHIFT)) mods.Add(VK_SHIFT); continue; }
+                if (t == "WIN" || t == "LWIN" || t == "META" || t == "SUPER") { if (!mods.Contains(VK_LWIN)) mods.Add(VK_LWIN); continue; }
+
+                byte vk = 0;
+                if (t.Length == 1 && t[0] >= 'A' && t[0] <= 'Z') vk = (byte)t[0];
+                else if (t.Length == 1 && t[0] >= '0' && t[0] <= '9') vk = (byte)t[0];
+                else if (t == "SPACE") vk = 0x20;
+                else if (t == "ENTER" || t == "RETURN") vk = 0x0D;
+                else if (t == "ESC" || t == "ESCAPE") vk = 0x1B;
+                else if (t == "TAB") vk = VK_TAB;
+                else if (t == "PRINTSCREEN" || t == "PRTSC" || t == "SNAPSHOT") vk = VK_SNAPSHOT;
+                else if (t == "DEL" || t == "DELETE") vk = 0x2E;
+                else if (t == "BACKSPACE" || t == "BKSP") vk = 0x08;
+                else if (t == "INS" || t == "INSERT") vk = 0x2D;
+                else if (t == "HOME") vk = 0x24;
+                else if (t == "END") vk = 0x23;
+                else if (t == "PGUP" || t == "PAGEUP") vk = 0x21;
+                else if (t == "PGDN" || t == "PAGEDOWN") vk = 0x22;
+                else if (t == "LEFT") vk = 0x25;
+                else if (t == "UP") vk = 0x26;
+                else if (t == "RIGHT") vk = 0x27;
+                else if (t == "DOWN") vk = 0x28;
+                else if (t == "PLUS" || t == "ADD") vk = 0x6B;
+                else if (t == "MINUS" || t == "SUBTRACT") vk = 0x6D;
+                else if (t.StartsWith("F") && t.Length <= 3)
+                {
+                    int fn;
+                    if (int.TryParse(t.Substring(1), out fn) && fn >= 1 && fn <= 12) vk = (byte)(0x6F + fn);
+                }
+                if (vk != 0) keys.Add(vk);
+            }
+            if (keys.Count == 0 && mods.Count == 0) return false;
+            for (int i = 0; i < mods.Count; i++) keybd_event(mods[i], 0, 0, UIntPtr.Zero);
+            for (int i = 0; i < keys.Count; i++) keybd_event(keys[i], 0, 0, UIntPtr.Zero);
+            Thread.Sleep(40);
+            for (int i = keys.Count - 1; i >= 0; i--) keybd_event(keys[i], 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            for (int i = mods.Count - 1; i >= 0; i--) keybd_event(mods[i], 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            return true;
+        }
+
         private static string HandleAction(string actionId)
         {
             string id = (actionId ?? "").Trim().ToLowerInvariant();
             InvalidateStatsCache();
+            ForceAppRefresh = true;
             try
             {
                 if (id == "steam")
@@ -1157,6 +1320,33 @@ namespace PCMonitor
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo EA App\"}";
                 }
+                if (id == "ubisoft")
+                {
+                    List<IntPtr> ubiWins = new List<IntPtr>();
+                    ubiWins.AddRange(FindVisibleWindowsForProcess("upc", null, false));
+                    ubiWins.AddRange(FindVisibleWindowsForProcess("UbisoftConnect", null, false));
+                    if (ubiWins.Count > 0)
+                    {
+                        CloseWindowHandles(ubiWins);
+                        lock (StatsLock) { AppUbisoft = false; }
+                        return "{\"ok\":true,\"message\":\"Cerrando Ubisoft Connect\"}";
+                    }
+                    string ubiExe = @"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe";
+                    if (File.Exists(ubiExe))
+                    {
+                        ProcessStartInfo ubiPsi = new ProcessStartInfo(ubiExe);
+                        ubiPsi.WorkingDirectory = Path.GetDirectoryName(ubiExe);
+                        ubiPsi.UseShellExecute = true;
+                        Process.Start(ubiPsi);
+                    }
+                    else
+                    {
+                        ProcessStartInfo ubiUri = new ProcessStartInfo("uplay://");
+                        ubiUri.UseShellExecute = true;
+                        Process.Start(ubiUri);
+                    }
+                    return "{\"ok\":true,\"message\":\"Abriendo Ubisoft Connect\"}";
+                }
                 if (id == "demo")
                 {
                     bool next = !DemoSimulator.Enabled;
@@ -1271,6 +1461,14 @@ namespace PCMonitor
                             WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess(capProc, null, false); }, useSec, true);
                         }
                         return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                    }
+                    if (kind == "macro")
+                    {
+                        if (ExecuteMacroCombo(target))
+                        {
+                            return "{\"ok\":true,\"message\":\"Macro: " + Esc(label) + "\"}";
+                        }
+                        return "{\"ok\":false,\"message\":\"Macro no válida: " + Esc(target) + "\"}";
                     }
                 }
                 return "{\"ok\":false,\"message\":\"Acción desconocida\"}";
@@ -1472,6 +1670,14 @@ namespace PCMonitor
 
                         if (path == "/api/stats")
                         {
+                            string pageStr = GetQueryParam(query, "page");
+                            int pg;
+                            if (!string.IsNullOrEmpty(pageStr) && int.TryParse(pageStr, out pg))
+                            {
+                                if (pg < 0) pg = 0;
+                                if (pg > 3) pg = 3;
+                                LastClientPage = pg;
+                            }
                             TouchClient();
                             string json = GetStatsJsonCached();
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
@@ -1547,6 +1753,19 @@ namespace PCMonitor
                                 SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
                             }
                         }
+                        else if (path == "/api/icon/custom")
+                        {
+                            string cid = GetQueryParam(query, "id");
+                            byte[] img = GetCustomButtonIconPng(cid);
+                            if (img != null && img.Length > 0)
+                            {
+                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                            }
+                        }
                         else if (path == "/api/audio/devices")
                         {
                             string json = AudioManager.GetPlaybackDevicesJson();
@@ -1591,6 +1810,11 @@ namespace PCMonitor
                             string json = PrefsBackupManager.GetBackupJson();
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
                         }
+                        else if (path == "/api/sessions" && method == "GET")
+                        {
+                            string json = GameSessionsManager.GetSessionsJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
                         else if (path == "/api/pip/hide" || path == "/api/pip/stop" ||
                                  path == "/api/media/playpause" || path == "/api/media/next" ||
                                  path == "/api/media/prev" || path == "/api/media/seek" ||
@@ -1599,7 +1823,8 @@ namespace PCMonitor
                                  path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
                                  path == "/api/action" || path == "/api/games/launch" ||
                                  path == "/api/discord/action" || path == "/api/demo/toggle" ||
-                                 path == "/api/demo/event" || (path == "/api/prefs/backup" && method == "POST"))
+                                 path == "/api/demo/event" || (path == "/api/prefs/backup" && method == "POST") ||
+                                 (path == "/api/sessions" && method == "POST") || path == "/api/sessions/clear")
                         {
                             if (!IsAuthorizedForWrite(lines, query))
                             {
@@ -1731,12 +1956,15 @@ namespace PCMonitor
                                 string resp;
                                 if (DemoSimulator.Enabled)
                                 {
+                                    string demoCid = GetQueryParam(query, "cid").Trim();
+                                    if (string.IsNullOrEmpty(demoCid)) demoCid = GetQueryParam(query, "uid").Trim();
                                     resp = DemoSimulator.HandleDiscordAction(
                                         cmd,
                                         GetQueryParam(query, "level"),
                                         GetQueryParam(query, "uid"),
                                         GetQueryParam(query, "volume"),
-                                        GetQueryParam(query, "mute"));
+                                        GetQueryParam(query, "mute"),
+                                        demoCid);
                                     InvalidateStatsCache();
                                     SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
                                     if (!keepAlive) break;
@@ -1836,6 +2064,37 @@ namespace PCMonitor
                                         resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"uid\":\"" + Esc(uid) + "\",\"volume\":" + uvol + ",\"localMute\":" + (umute ? "true" : "false") + "}";
                                     }
                                 }
+                                else if (cmd == "join")
+                                {
+                                    string cid = GetQueryParam(query, "cid").Trim();
+                                    if (string.IsNullOrEmpty(cid)) cid = GetQueryParam(query, "uid").Trim();
+                                    if (DemoSimulator.Enabled)
+                                    {
+                                        resp = DemoSimulator.HandleDiscordAction("join", "", "", "", "", cid);
+                                    }
+                                    else if (string.IsNullOrEmpty(cid))
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"ID de canal requerido\"}";
+                                    }
+                                    else
+                                    {
+                                        bool ok = DiscordRpcManager.JoinVoiceChannel(cid);
+                                        resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"cid\":\"" + Esc(cid) + "\",\"message\":\"" + (ok ? "Conectando al canal..." : "Discord no conectado") + "\"}";
+                                    }
+                                }
+                                else if (cmd == "rmchan")
+                                {
+                                    string cid = GetQueryParam(query, "cid").Trim();
+                                    if (string.IsNullOrEmpty(cid))
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"ID de canal requerido\"}";
+                                    }
+                                    else
+                                    {
+                                        bool ok = DiscordRpcManager.RemoveFrequentChannel(cid);
+                                        resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"cid\":\"" + Esc(cid) + "\"}";
+                                    }
+                                }
                                 else
                                 {
                                     resp = "{\"ok\":false,\"error\":\"Comando desconocido\"}";
@@ -1864,6 +2123,16 @@ namespace PCMonitor
                                 string resp = PrefsBackupManager.SaveBackupJson(reqBody);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
                             }
+                            else if (path == "/api/sessions" && method == "POST")
+                            {
+                                string resp = GameSessionsManager.AddSessionJson(reqBody);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/sessions/clear")
+                            {
+                                string resp = GameSessionsManager.ClearSessions();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
                         }
                         else if (path == "/" || path == "/index.html")
                         {
@@ -1876,6 +2145,22 @@ namespace PCMonitor
                         else if (path == "/icon.svg")
                         {
                             ServeFile(stream, Path.Combine(BaseDir, "icon.svg"), "image/svg+xml", acceptGzip, keepAlive, 86400);
+                        }
+                        else if (path.StartsWith("/ui/"))
+                        {
+                            string fname = path.Substring("/ui/".Length);
+                            if (Regex.IsMatch(fname, "^[a-zA-Z0-9._-]+\\.(css|js)$"))
+                            {
+                                string full = Path.Combine(Path.Combine(BaseDir, "ui"), fname);
+                                string ctype = fname.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
+                                    ? "text/css; charset=utf-8"
+                                    : "application/javascript; charset=utf-8";
+                                ServeFile(stream, full, ctype, acceptGzip, keepAlive, 0);
+                            }
+                            else
+                            {
+                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
+                            }
                         }
                         else if (path.StartsWith("/trophies/"))
                         {
