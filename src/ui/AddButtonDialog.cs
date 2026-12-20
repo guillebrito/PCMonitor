@@ -36,6 +36,7 @@ namespace PCMonitor
         public bool CreateMacro = false;
 
         private UiPalette Palette;
+        private TextBox FilterBox;
         private ListBox PresetList;
         private Button AddBtn;
         private string ActiveCategory = "Todos";
@@ -67,7 +68,7 @@ namespace PCMonitor
             ItemTagFont = new Font("Segoe UI", 7.6f, FontStyle.Bold);
 
             this.Text = "Agregar botón a la Botonera";
-            this.ClientSize = new Size(520, 512);
+            this.ClientSize = new Size(520, 540);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -101,6 +102,7 @@ namespace PCMonitor
                 cb.Tag = cat;
                 cb.FlatStyle = FlatStyle.Flat;
                 cb.FlatAppearance.BorderSize = 1;
+                cb.UseVisualStyleBackColor = false;
                 cb.Font = CatFont;
                 cb.Location = new Point(cx, 62);
                 int cw = 58;
@@ -121,8 +123,24 @@ namespace PCMonitor
                 cx += cb.Width + 6;
             }
 
+            Label filterLbl = new Label();
+            filterLbl.Text = "Buscar:";
+            filterLbl.ForeColor = palette.Muted;
+            filterLbl.Location = new Point(16, 97);
+            filterLbl.AutoSize = true;
+            this.Controls.Add(filterLbl);
+
+            FilterBox = new TextBox();
+            FilterBox.BorderStyle = BorderStyle.FixedSingle;
+            FilterBox.BackColor = palette.Input;
+            FilterBox.ForeColor = palette.Text;
+            FilterBox.Location = new Point(68, 94);
+            FilterBox.Size = new Size(436, 23);
+            FilterBox.TextChanged += delegate { RefilterList(); };
+            this.Controls.Add(FilterBox);
+
             Panel listFrame = new Panel();
-            listFrame.Location = new Point(16, 98);
+            listFrame.Location = new Point(16, 124);
             listFrame.Size = new Size(488, 266);
             listFrame.BackColor = palette.Border;
             listFrame.Padding = new Padding(1);
@@ -141,8 +159,9 @@ namespace PCMonitor
             {
                 AddBtn.Enabled = (PresetList.SelectedIndex >= 0 && PresetList.SelectedIndex < FilteredPresets.Count);
             };
-            PresetList.DoubleClick += delegate
+            PresetList.MouseDoubleClick += delegate(object sender, MouseEventArgs e)
             {
+                if (PresetList.IndexFromPoint(e.Location) < 0) return;
                 ConfirmSelected();
             };
             listFrame.Controls.Add(PresetList);
@@ -150,12 +169,14 @@ namespace PCMonitor
             Button macroBtn = new Button();
             macroBtn.Text = "+ Crear Macro / Atajo de teclado (ej. CTRL+ALT+F10, WIN+G)";
             macroBtn.FlatStyle = FlatStyle.Flat;
+            macroBtn.UseVisualStyleBackColor = false;
             macroBtn.BackColor = palette.Input;
             macroBtn.ForeColor = palette.Accent2;
             macroBtn.FlatAppearance.BorderColor = palette.Accent2;
             macroBtn.FlatAppearance.BorderSize = 1;
+            macroBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
             macroBtn.Font = ActionBoldFont;
-            macroBtn.Location = new Point(16, 376);
+            macroBtn.Location = new Point(16, 402);
             macroBtn.Size = new Size(488, 34);
             macroBtn.Cursor = Cursors.Hand;
             macroBtn.Click += delegate
@@ -171,12 +192,14 @@ namespace PCMonitor
             Button scratchBtn = new Button();
             scratchBtn.Text = "+ Crear acceso directo desde cero (.exe / URL)";
             scratchBtn.FlatStyle = FlatStyle.Flat;
+            scratchBtn.UseVisualStyleBackColor = false;
             scratchBtn.BackColor = palette.Input;
             scratchBtn.ForeColor = palette.Accent;
             scratchBtn.FlatAppearance.BorderColor = palette.Accent;
             scratchBtn.FlatAppearance.BorderSize = 1;
+            scratchBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
             scratchBtn.Font = ActionBoldFont;
-            scratchBtn.Location = new Point(16, 418);
+            scratchBtn.Location = new Point(16, 444);
             scratchBtn.Size = new Size(488, 34);
             scratchBtn.Cursor = Cursors.Hand;
             scratchBtn.Click += delegate
@@ -192,11 +215,13 @@ namespace PCMonitor
             AddBtn = new Button();
             AddBtn.Text = "Agregar seleccionado";
             AddBtn.FlatStyle = FlatStyle.Flat;
+            AddBtn.UseVisualStyleBackColor = false;
             AddBtn.BackColor = palette.Accent;
-            AddBtn.ForeColor = Color.FromArgb(8, 12, 18);
+            AddBtn.ForeColor = palette.AccentText;
             AddBtn.FlatAppearance.BorderSize = 0;
+            AddBtn.FlatAppearance.MouseOverBackColor = palette.Accent2;
             AddBtn.Font = AddBtnFont;
-            AddBtn.Location = new Point(256, 464);
+            AddBtn.Location = new Point(256, 490);
             AddBtn.Size = new Size(154, 34);
             AddBtn.Cursor = Cursors.Hand;
             AddBtn.Click += delegate { ConfirmSelected(); };
@@ -205,12 +230,14 @@ namespace PCMonitor
             Button cancelBtn = new Button();
             cancelBtn.Text = "Cancelar";
             cancelBtn.FlatStyle = FlatStyle.Flat;
+            cancelBtn.UseVisualStyleBackColor = false;
             cancelBtn.BackColor = palette.BtnBg;
             cancelBtn.ForeColor = palette.Text;
             cancelBtn.FlatAppearance.BorderColor = palette.Border;
             cancelBtn.FlatAppearance.BorderSize = 1;
+            cancelBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
             cancelBtn.Font = BaseFont;
-            cancelBtn.Location = new Point(418, 464);
+            cancelBtn.Location = new Point(418, 490);
             cancelBtn.Size = new Size(86, 34);
             cancelBtn.Cursor = Cursors.Hand;
             cancelBtn.Click += delegate
@@ -219,6 +246,9 @@ namespace PCMonitor
                 this.Close();
             };
             this.Controls.Add(cancelBtn);
+
+            this.AcceptButton = AddBtn;
+            this.CancelButton = cancelBtn;
 
             UpdateCategoryButtons();
             RefilterList();
@@ -242,13 +272,15 @@ namespace PCMonitor
                 Button cb = CatButtons[i];
                 bool active = string.Equals(cb.Tag as string, ActiveCategory, StringComparison.OrdinalIgnoreCase);
                 cb.BackColor = active ? Palette.Accent : Palette.Card;
-                cb.ForeColor = active ? Color.FromArgb(8, 12, 18) : Palette.Muted;
+                cb.ForeColor = active ? Palette.AccentText : Palette.Muted;
                 cb.FlatAppearance.BorderColor = active ? Palette.Accent : Palette.Border;
+                cb.FlatAppearance.MouseOverBackColor = active ? Palette.Accent2 : Palette.BtnHover;
             }
         }
 
         private void RefilterList()
         {
+            string query = (FilterBox != null) ? FilterBox.Text.Trim() : "";
             FilteredPresets.Clear();
             PresetList.BeginUpdate();
             try
@@ -257,11 +289,20 @@ namespace PCMonitor
                 for (int i = 0; i < AllPresets.Count; i++)
                 {
                     ButtonPreset p = AllPresets[i];
-                    if (ActiveCategory == "Todos" || string.Equals(p.Category, ActiveCategory, StringComparison.OrdinalIgnoreCase))
+                    if (ActiveCategory != "Todos" && !string.Equals(p.Category, ActiveCategory, StringComparison.OrdinalIgnoreCase))
                     {
-                        FilteredPresets.Add(p);
-                        PresetList.Items.Add(p.Label);
+                        continue;
                     }
+                    if (!string.IsNullOrEmpty(query))
+                    {
+                        bool match =
+                            (p.Label != null && p.Label.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                            (p.Category != null && p.Category.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                            (p.Description != null && p.Description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                        if (!match) continue;
+                    }
+                    FilteredPresets.Add(p);
+                    PresetList.Items.Add(p.Label);
                 }
                 if (FilteredPresets.Count > 0) PresetList.SelectedIndex = 0;
             }
@@ -335,6 +376,12 @@ namespace PCMonitor
             if (File.Exists(p1)) return p1;
             string p2 = @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe";
             if (File.Exists(p2)) return p2;
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrEmpty(localAppData))
+            {
+                string p3 = Path.Combine(localAppData, @"Google\Chrome\Application\chrome.exe");
+                if (File.Exists(p3)) return p3;
+            }
             return p1;
         }
 

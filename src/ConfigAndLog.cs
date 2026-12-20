@@ -26,7 +26,6 @@ namespace PCMonitor
         public static bool AutoUsbAdb = true;
         public static string AdbPath = @"C:\Android\Sdk\platform-tools\adb.exe";
         public static int DisconnectSleepSeconds = 20;
-        public static string SteamApiKey = "";
         public static bool DemoMode = false;
 
         // Explicit special rules (user-requested defaults, all configurable/removable)
@@ -294,9 +293,6 @@ namespace PCMonitor
                 int dSleep = ExtractJsonInt(json, "disconnectSleepSeconds", DisconnectSleepSeconds);
                 if (dSleep >= 5 && dSleep <= 300) DisconnectSleepSeconds = dSleep;
 
-                s = ExtractJsonString(json, "steamApiKey");
-                if (s != null) SteamApiKey = s.Trim();
-
                 DemoMode = ExtractJsonBool(json, "demoMode", DemoMode);
 
                 StremioAutoAudio = ExtractJsonBool(json, "stremioAutoAudio", StremioAutoAudio);
@@ -392,7 +388,6 @@ namespace PCMonitor
                     sb.AppendLine("  \"autoUsbAdb\": " + (AutoUsbAdb ? "true" : "false") + ",");
                     sb.AppendLine("  \"adbPath\": \"" + Program.Esc(AdbPath) + "\",");
                     sb.AppendLine("  \"disconnectSleepSeconds\": " + DisconnectSleepSeconds + ",");
-                    sb.AppendLine("  \"steamApiKey\": \"" + Program.Esc(SteamApiKey) + "\",");
                     sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
                     sb.AppendLine("  \"discordDeckMigrated\": " + (DiscordDeckMigrated ? "true" : "false") + ",");
                     sb.AppendLine("  \"autoStadiumFavorites\": " + (AutoStadiumFavorites ? "true" : "false") + ",");

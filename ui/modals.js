@@ -686,9 +686,8 @@
         return;
       }
       if (key === 'phone_usbtether') {
-        if (IS_NATIVE_APK && pcOfflineMode && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
-          try { window.PCMonitorNative.openTetheringSettings(); } catch (e) {}
-          showToast('Abriendo ajuste USB Internet');
+        if (pcOfflineMode) {
+          showToast('Conectá la PC por USB para cambiar USB Internet');
           return;
         }
         try {
@@ -697,25 +696,23 @@
           if (d && d.ok) {
             if (btnEl && typeof d.active === 'boolean') btnEl.classList.toggle('is-open', d.active);
             if (d.message) showToast(d.message);
-            setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 1800);
+            setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 2500);
+            setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 4500);
           } else {
-            if (IS_NATIVE_APK && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
-              try { window.PCMonitorNative.openTetheringSettings(); } catch (e) {}
-            }
             showToast((d && d.message) ? d.message : 'Sin conexión con PC/ADB');
           }
         } catch (e) {
-          if (IS_NATIVE_APK && typeof window.PCMonitorNative.openTetheringSettings === 'function') {
-            try { window.PCMonitorNative.openTetheringSettings(); } catch (e2) {}
-            showToast('Abriendo ajuste USB Internet');
-          } else {
-            showToast('Sin conexión con la PC');
-          }
+          showToast('Cambiando USB Internet...');
+          setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 2500);
+          setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 4500);
         }
         return;
       }
       if (key === 'phone_screenoff') {
         if (IS_NATIVE_APK && pcOfflineMode) {
+          if (typeof window.PCMonitorNative.enterStandbySleep === 'function') {
+            try { window.PCMonitorNative.enterStandbySleep(); } catch (e) {}
+          }
           window.__onStandbyBlackout(true);
           return;
         }
@@ -740,11 +737,20 @@
     }
 
     function buildCustomButtonIconHtml(btn) {
-      const iconKey = String(btn.icon || btn.id || '').trim().toLowerCase();
+      const rawIcon = String(btn.icon || '').trim().replace(/^["']+|["']+$/g, '');
+      const iconKey = String(rawIcon || btn.id || '').trim().toLowerCase();
       const kindLc = String(btn.kind || '').toLowerCase();
       if (PRESET_ICON_SVGS[iconKey]) return PRESET_ICON_SVGS[iconKey];
-      if (btn.icon && String(btn.icon).trim().length > 0 && String(btn.icon).trim().length <= 4) {
-        return `<span style="font-size:clamp(18px,5.2vh,24px); line-height:1; color:inherit;">${escMd(btn.icon)}</span>`;
+      if (rawIcon && (/^[a-z]:[\\/]/i.test(rawIcon) || /\.(exe|ico|png|dll|lnk)$/i.test(rawIcon))) {
+        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id)));
+        const fallbackExpr = (kindLc === 'macro') ? 'PRESET_ICON_SVGS.macro' : 'APP_FALLBACK_SVG';
+        if (src) {
+          return `<img class="sd-app-icon" src="${escMd(src)}" alt="" onerror="this.style.display='none'; this.insertAdjacentHTML('afterend', ${fallbackExpr});" />`;
+        }
+        return (kindLc === 'macro') ? PRESET_ICON_SVGS.macro : APP_FALLBACK_SVG;
+      }
+      if (rawIcon && rawIcon.length <= 4) {
+        return `<span style="font-size:clamp(18px,5.2vh,24px); line-height:1; color:inherit;">${escMd(rawIcon)}</span>`;
       }
       if (kindLc === 'macro') return PRESET_ICON_SVGS.macro;
       if (kindLc === 'app') {

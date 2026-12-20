@@ -16,6 +16,7 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -27,8 +28,6 @@ import android.webkit.WebView;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -53,7 +52,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -67,8 +65,7 @@ public class PCMonitorBridge {
     private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
     private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
-    private static final String CACHED_INDEX_FILENAME = "cached_index.html";
-    private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
     private static final long[] PATTERN_LOW20 = new long[]{0, 260, 120, 260, 120, 360};
     private static final long[] PATTERN_CRITICAL10 = new long[]{0, 400, 100, 400, 100, 500, 120, 500};
@@ -93,7 +90,6 @@ public class PCMonitorBridge {
     private final SharedPreferences prefs;
     private final ThreadPoolExecutor httpPool;
     private final ExecutorService discoverPool = Executors.newSingleThreadExecutor();
-    private final AtomicBoolean indexUpdateInFlight = new AtomicBoolean(false);
     private volatile boolean destroyed = false;
     private volatile boolean flashlightOn = false;
     private CameraManager cameraManager;
@@ -147,10 +143,6 @@ public class PCMonitorBridge {
         discoverPool.shutdownNow();
     }
 
-    public File getCachedIndexFile() {
-        return new File(appContext.getFilesDir(), CACHED_INDEX_FILENAME);
-    }
-
     @JavascriptInterface
     public String getBatteryJson() {
         try {
@@ -197,11 +189,20 @@ public class PCMonitorBridge {
 
             long[] pattern = selectVibrationPattern(level);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                VibrationEffect effect;
                 int[] amps = selectVibrationAmplitudes(level);
                 if (amps != null && amps.length == pattern.length && vibrator.hasAmplitudeControl()) {
-                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, amps, -1));
+                    effect = VibrationEffect.createWaveform(pattern, amps, -1);
                 } else {
-                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                    effect = VibrationEffect.createWaveform(pattern, -1);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    VibrationAttributes attrs = new VibrationAttributes.Builder()
+                            .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
+                            .build();
+                    vibrator.vibrate(effect, attrs);
+                } else {
+                    vibrator.vibrate(effect);
                 }
             } else {
                 vibrateLegacy(vibrator, pattern);
@@ -256,12 +257,15 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
+    public boolean hasSavedServerUrl() {
+        String saved = prefs.getString(KEY_SERVER_URL, null);
+        return saved != null && !saved.trim().isEmpty();
+    }
+
+    @JavascriptInterface
     public void setServerUrl(String url) {
         String normalized = normalizeServerUrl(url);
         prefs.edit().putString(KEY_SERVER_URL, normalized).apply();
-        if (!normalized.isEmpty()) {
-            maybeUpdateCachedIndexAsync(normalized);
-        }
     }
 
     public static String normalizeServerUrl(String raw) {
@@ -365,6 +369,20 @@ public class PCMonitorBridge {
             public void run() {
                 if (activity instanceof MainActivity) {
                     ((MainActivity) activity).cancelDisconnectSleep();
+                }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void enterStandbySleep() {
+        if (destroyed || activity == null || activity.isFinishing()) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || activity.isFinishing()) return;
+                if (activity instanceof MainActivity) {
+                    ((MainActivity) activity).enterStandbySleep();
                 }
             }
         });
@@ -567,56 +585,6 @@ public class PCMonitorBridge {
     public String httpGet(String url) {
         HttpResult res = executeHttpGet(url, 7000);
         return res.ok ? res.body : "";
-    }
-
-    public void maybeUpdateCachedIndexAsync(final String baseUrl) {
-        if (destroyed || baseUrl == null || baseUrl.isEmpty()) return;
-        if (!indexUpdateInFlight.compareAndSet(false, true)) return;
-        try {
-            httpPool.execute(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        HttpResult res = executeHttpGet(baseUrl + "/", 5000);
-                        if (res.ok && isValidCachedIndex(res.body)) {
-                            writeCachedIndexAtomically(res.body);
-                        }
-                    } catch (Exception ignored) {
-                    } finally {
-                        indexUpdateInFlight.set(false);
-                    }
-                }
-            });
-        } catch (RejectedExecutionException ignored) {
-            indexUpdateInFlight.set(false);
-        }
-    }
-
-    private boolean isValidCachedIndex(String html) {
-        if (html == null || html.length() < 50000) return false;
-        return html.contains("PCMonitor")
-                && html.contains("PCMonitorNative")
-                && html.contains("</html>");
-    }
-
-    private void writeCachedIndexAtomically(String html) throws IOException {
-        File target = getCachedIndexFile();
-        File tmp = new File(appContext.getFilesDir(), CACHED_INDEX_FILENAME + ".tmp");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(html.getBytes(StandardCharsets.UTF_8));
-            fos.flush();
-        }
-        if (target.exists() && !target.delete()) {
-            // Best effort before rename on Android filesystems
-        }
-        if (!tmp.renameTo(target)) {
-            // Fallback direct copy if rename fails
-            try (FileOutputStream fos = new FileOutputStream(target)) {
-                fos.write(html.getBytes(StandardCharsets.UTF_8));
-                fos.flush();
-            }
-            tmp.delete();
-        }
     }
 
     private static final class HttpResult {

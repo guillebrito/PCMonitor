@@ -2271,18 +2271,7 @@
       box-shadow: 0 0 18px rgba(255, 61, 87, 0.48), inset 0 0 14px rgba(255, 61, 87, 0.22);
     }
 
-    /* Tactile flash pulse & persistent Discord RPC active state (unified Discord Blurple) */
-    .sd-dmute.flash,
-    .sd-dmute.is-open,
-    .sd-ddeaf.flash,
-    .sd-ddeaf.is-open {
-      color: #6c77ff;
-      border-color: #6c77ff;
-      background: rgba(88, 101, 242, 0.24);
-      box-shadow: 0 0 18px rgba(88, 101, 242, 0.48), inset 0 0 14px rgba(88, 101, 242, 0.22);
-    }
-    .sd-mixer.flash,
-    .sd-audio.flash,
+    /* Tactile flash pulse */
     .sd-audio-hub.flash {
       color: #fbbf24;
       border-color: #fbbf24;
@@ -3206,14 +3195,6 @@
       text-overflow: ellipsis;
       max-width: 100%;
     }
-    .mixer-tag {
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.07em;
-      color: var(--muted);
-      text-align: center;
-    }
-    .mixer-row.is-game .mixer-tag { color: var(--fps); }
     .mixer-ctrl-row {
       display: flex;
       align-items: center;
@@ -3271,9 +3252,6 @@
       border-radius: 50%;
       box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
     }
-    #mixerModal .vol-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
-    #mixerModal .vol-slider::-webkit-slider-thumb { background: #fbbf24; box-shadow: 0 0 10px rgba(251, 191, 36, 0.78); }
-    #mixerModal .vol-slider::-moz-range-thumb { background: #fbbf24; border: none; box-shadow: 0 0 10px rgba(251, 191, 36, 0.78); }
 
     /* Match Detail Modal */
     .md-modal-head {
@@ -5314,7 +5292,6 @@
 .sessions-modal-box {
   width: 94vw;
   max-width: 640px;
-  height: 84dvh;
   height: 92dvh;
   max-height: 92dvh;
   border-color: rgba(0, 230, 118, 0.5);
@@ -5631,12 +5608,25 @@
 .th-tier-badge.idle { background: rgba(0, 230, 118, 0.15); color: #6ee7b7; }
 .th-tier-badge.medium { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
 .th-tier-badge.high { background: rgba(255, 92, 114, 0.18); color: #fda4af; }
-.th-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 10.5px;
-  color: var(--muted);
-  flex-shrink: 0;
+@media (max-height: 360px) {
+  .torneos-grid {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(58px, auto);
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+  }
+  .torneo-card {
+    padding: 4px 8px;
+    gap: 1px;
+  }
+  .torneo-name {
+    font-size: 11px;
+    line-height: 1.08;
+  }
+  .torneo-sub {
+    font-size: 8.5px;
+    line-height: 1.05;
+  }
 }

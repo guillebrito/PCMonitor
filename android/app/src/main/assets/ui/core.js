@@ -1026,7 +1026,9 @@
       }
     }
 
+    let usbConnectedState = false;
     window.__onUsbConnection = function(connected, countdownSec) {
+      usbConnectedState = !!connected;
       clearInterval(usbSleepCountdownTimer);
       usbSleepCountdownTimer = null;
       if (connected || !countdownSec || countdownSec <= 0) {
@@ -1364,7 +1366,7 @@
       }
       setTemp(document.getElementById('gpuTemp'), d.gpu.temp, 70, 80);
 
-      if (d.gpu.vramUsedGB !== null && d.gpu.vramTotalGB !== null) {
+      if (d.gpu.vramUsedGB !== null && d.gpu.vramTotalGB !== null && d.gpu.vramTotalGB > 0) {
         const vPct = Math.min(100, Math.round((d.gpu.vramUsedGB / d.gpu.vramTotalGB) * 100));
         document.getElementById('vramText').textContent = `${d.gpu.vramUsedGB} / ${d.gpu.vramTotalGB} GB`;
         document.getElementById('vramPct').textContent = `${vPct}%`;
@@ -1435,10 +1437,6 @@
         if (gamesBtn) {
           gamesBtn.classList.toggle('is-open', !!(d.apps.steam || d.apps.xbox || d.apps.epic || d.apps.ea || d.apps.ubisoft || d.apps.swgoh || d.activeApp));
         }
-        ['stremio', 'ytmusic', 'taskmgr'].forEach(k => {
-          const el = document.getElementById('btn-' + k);
-          if (el) el.classList.toggle('is-open', !!d.apps[k]);
-        });
         Object.keys(d.apps).forEach(k => {
           if (k === 'discord' || k === 'custom') return;
           const el = document.getElementById('btn-' + k);
@@ -1447,6 +1445,8 @@
         if (d.apps.custom && typeof d.apps.custom === 'object') {
           document.querySelectorAll('.sd-btn.sd-custom').forEach(el => {
             const idKey = el.id.replace(/^btn-/, '');
+            if (Object.prototype.hasOwnProperty.call(d.apps, idKey)) return;
+            if (idKey === 'phone_dim' || idKey === 'phone_eco' || idKey === 'phone_flashlight') return;
             el.classList.toggle('is-open', !!d.apps.custom[idKey]);
           });
         }
@@ -1556,7 +1556,7 @@
         if (typeof updateDiscordVoiceUI === 'function' && currentPageIdx !== 1) updateDiscordVoiceUI(d.discord);
         if (typeof syncPrefsBackupOnConnect === 'function') syncPrefsBackupOnConnect();
 
-        // Auto-reload when index.html changes on PC (only in browser mode; APK caches cleanly via MainActivity)
+        // Auto-reload when index.html changes on PC (only in browser mode; APK loads bundled assets)
         if (!IS_NATIVE_APK && d.uiVersion) {
           if (initialUiVersion === null) {
             initialUiVersion = d.uiVersion;
@@ -1643,6 +1643,10 @@
         if (IS_NATIVE_APK) {
           pcConsecutiveFailures++;
           const noUrl = !getNativeServerUrl();
+          const hasSavedUrl = (typeof window.PCMonitorNative.hasSavedServerUrl === 'function')
+            ? !!window.PCMonitorNative.hasSavedServerUrl()
+            : !noUrl;
+          const allowDeepScan = noUrl || (!hasSavedUrl && !usbConnectedState);
           if (pcConsecutiveFailures >= 2 || noUrl) {
             const enteringOffline = !pcOfflineMode;
             pcOfflineMode = true;
@@ -1659,7 +1663,7 @@
             if (enteringOffline && !lastWidgetsData && typeof pollWidgets === 'function') {
               pollWidgets();
             }
-            if (noUrl && (Date.now() - lastDiscoverAttemptTs > 30000)) {
+            if (allowDeepScan && (Date.now() - lastDiscoverAttemptTs > 30000)) {
               lastDiscoverAttemptTs = Date.now();
               nativeDiscoverPcUrl(false).then(found => {
                 if (found) {
@@ -1668,7 +1672,7 @@
                   if (typeof schedulePoll === 'function') schedulePoll(true);
                 }
               }).catch(() => {});
-            } else if (!noUrl && !appHidden && (Date.now() - lastDiscoverAttemptTs > 180000)) {
+            } else if (!allowDeepScan && !appHidden && (Date.now() - lastDiscoverAttemptTs > 180000)) {
               lastDiscoverAttemptTs = Date.now();
               nativeDiscoverPcUrlFast().then(found => {
                 if (found) {

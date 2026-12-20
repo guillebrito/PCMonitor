@@ -46,8 +46,8 @@ Si preferís compilar solo el ejecutable manualmente con `csc.exe`:
 ```
 Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Su ventana en la PC adapta el tema visual (**OLED**, **Amber** o **Crimson**) en vivo y organiza los ajustes en tres pestañas:
 - **Estado y Conexión:** URLs de acceso, estado USB/ADB, selector de tema, inicio con Windows y tiempo de apagado al desconectar USB.
-- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática/manual, equipos de *"Los más grandes"*, auto-Estadio en vivo y equipos de alerta), **Botonera y Reglas** (reordenar, eliminar o reemplazar cualquier botón, color e ícono propios, **Macros/atajos**, catálogo incluyendo **Ubisoft Connect**, accesos `.exe`/URLs y reglas especiales de Stremio y SWGoH) y **Alertas HW** (umbrales de CPU, GPU y disco). Todo se guarda en `config.json` (ignorado por Git).
-- **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Iniciar/Fin Juego`, `Voz Discord`, `Ensordecer`, `Ver Estadio Demo` y `Reiniciar Demo`).
+- **Personalización:** panel unificado con **Clima y Fútbol** (ciudad automática/manual, equipos de *"Los más grandes"*, auto-Estadio en vivo y equipos de alerta), **Botonera y Reglas** (reordenar, eliminar o reemplazar cualquier botón, filtro rápido de presets al agregar/cambiar botones, color e ícono propios, **Macros/atajos**, catálogo incluyendo **Ubisoft Connect**, accesos `.exe`/URLs y reglas especiales de Stremio y SWGoH) y **Alertas HW** (umbrales de CPU, GPU y disco). Todo se guarda en `config.json` (ignorado por Git).
+- **Simulador Demo:** activación rápida del Modo Demo y botones de prueba (`+ Gol`, `Amarilla`, `Roja`, `Final`, `Iniciar Juego`, `Fin Juego`, `Voz Discord`, `Ensordecer`, `Ver Estadio Demo` y `Reiniciar Demo`).
 
 ### 3. Instalar en el celular
 - **App Android (APK):**
@@ -95,5 +95,6 @@ PCMonitor/
 ├── trophies/            # Copas PNG para Torneos
 ├── android/             # Proyecto Android (Gradle + WebView nativo)
 ├── Iniciar PCMonitor.bat
+├── DEV_NOTES.md         # Referencia técnica interna (arquitectura, C# 5.0, CORS, z-index, reglas Git)
 └── README.md
 ```

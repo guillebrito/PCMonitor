@@ -77,48 +77,33 @@ namespace PCMonitor
             if (string.IsNullOrEmpty(query) || query.Trim().Length < 2) return list;
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
                 string url = "https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(query.Trim()) + "&count=6&language=es&format=json";
                 string json = FetchUrl(url);
                 if (!IsPlausibleJsonObject(json)) return list;
 
-                int rIdx = json.IndexOf("\"results\"", StringComparison.OrdinalIgnoreCase);
-                if (rIdx < 0) return list;
-                int arrStart = json.IndexOf('[', rIdx);
-                if (arrStart < 0) return list;
+                int arrStart = JsonMini.FindTopLevelKeyValueStart(json, "results");
+                if (arrStart < 0 || arrStart >= json.Length || json[arrStart] != '[') return list;
+                int arrEnd = JsonMini.FindBalancedEnd(json, arrStart, '[', ']');
+                if (arrEnd <= arrStart) return list;
 
                 int pos = arrStart + 1;
-                while (pos < json.Length && list.Count < 6)
+                while (pos < arrEnd && list.Count < 6)
                 {
-                    int objStart = json.IndexOf('{', pos);
-                    if (objStart < 0) break;
-                    int depth = 0;
-                    int objEnd = -1;
-                    bool inStr = false;
-                    bool esc = false;
-                    for (int i = objStart; i < json.Length; i++)
+                    while (pos < arrEnd && (char.IsWhiteSpace(json[pos]) || json[pos] == ',')) pos++;
+                    if (pos >= arrEnd || json[pos] == ']') break;
+                    if (json[pos] != '{')
                     {
-                        char ch = json[i];
-                        if (esc) { esc = false; continue; }
-                        if (ch == '\\') { esc = true; continue; }
-                        if (ch == '"') { inStr = !inStr; continue; }
-                        if (!inStr)
-                        {
-                            if (ch == '{') depth++;
-                            else if (ch == '}')
-                            {
-                                depth--;
-                                if (depth == 0) { objEnd = i; break; }
-                            }
-                        }
+                        pos++;
+                        continue;
                     }
-                    if (objEnd < 0) break;
-                    string obj = json.Substring(objStart, objEnd - objStart + 1);
+                    int objEnd = JsonMini.FindBalancedEnd(json, pos, '{', '}');
+                    if (objEnd < 0 || objEnd > arrEnd) break;
+                    string obj = json.Substring(pos, objEnd - pos + 1);
                     pos = objEnd + 1;
 
-                    string name = AppConfig.ExtractJsonString(obj, "name");
-                    string admin1 = AppConfig.ExtractJsonString(obj, "admin1");
-                    string country = AppConfig.ExtractJsonString(obj, "country");
+                    string name = JsonMini.ExtractString(obj, "name");
+                    string admin1 = JsonMini.ExtractString(obj, "admin1");
+                    string country = JsonMini.ExtractString(obj, "country");
                     Match mLat = Regex.Match(obj, "\"latitude\"\\s*:\\s*([-0-9.]+)");
                     Match mLon = Regex.Match(obj, "\"longitude\"\\s*:\\s*([-0-9.]+)");
                     if (!string.IsNullOrEmpty(name) && mLat.Success && mLon.Success)
@@ -307,12 +292,12 @@ namespace PCMonitor
             string geo = FetchUrl("http://ip-api.com/json/?fields=city,lat,lon");
             if (IsPlausibleJsonObject(geo))
             {
-                Match mc = Regex.Match(geo, "\"city\"\\s*:\\s*\"([^\"]+)\"");
+                string city = JsonMini.ExtractString(geo, "city");
                 Match mla = Regex.Match(geo, "\"lat\"\\s*:\\s*([-0-9.]+)");
                 Match mlo = Regex.Match(geo, "\"lon\"\\s*:\\s*([-0-9.]+)");
                 lock (GeoLock)
                 {
-                    if (mc.Success) City = mc.Groups[1].Value;
+                    if (!string.IsNullOrEmpty(city)) City = city;
                     if (mla.Success) Lat = mla.Groups[1].Value;
                     if (mlo.Success) Lon = mlo.Groups[1].Value;
                     GeoLoaded = true;
@@ -414,7 +399,6 @@ namespace PCMonitor
             string[] otrosData  = new string[] { "null", "null", "null", "null", "null", "null", "null" };
             List<string> otrosHistory = new List<string>();
 
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             ServicePointManager.DefaultConnectionLimit = 16;
 
             bool[] argLive = new bool[argSlugs.Length];

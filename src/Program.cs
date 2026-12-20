@@ -342,6 +342,7 @@ namespace PCMonitor
             bool skipMutex = false;
 
             BaseDir = AppDomain.CurrentDomain.BaseDirectory;
+            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
             AppLogger.Init(BaseDir);
             AppConfig.Load(BaseDir);
             if (AppConfig.DemoMode) DemoSimulator.SetEnabled(true);
@@ -874,17 +875,50 @@ namespace PCMonitor
         {
             if (string.IsNullOrEmpty(btnId)) return null;
             AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(btnId.Trim());
-            if (btn == null || !string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase)) return null;
-            string exePath = (btn.Target ?? "").Trim();
-            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return null;
-            DateTime mtime = File.GetLastWriteTimeUtc(exePath);
-            string cacheKey = exePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture);
+            if (btn == null) return null;
+
+            string sourcePath = "";
+            string iconPath = (btn.Icon ?? "").Trim().Trim('"', '\'');
+            if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+            {
+                sourcePath = iconPath;
+            }
+            else if (string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase))
+            {
+                string targetPath = (btn.Target ?? "").Trim().Trim('"', '\'');
+                if (!string.IsNullOrEmpty(targetPath) && File.Exists(targetPath))
+                {
+                    sourcePath = targetPath;
+                }
+            }
+            if (string.IsNullOrEmpty(sourcePath)) return null;
+
+            DateTime mtime = File.GetLastWriteTimeUtc(sourcePath);
+            string cacheKey = sourcePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture);
             lock (CustomIconLock)
             {
                 byte[] cached;
                 if (CustomIconCache.TryGetValue(cacheKey, out cached)) return cached;
             }
-            byte[] png = ExtractExeIconPng(exePath);
+
+            byte[] png = null;
+            if (sourcePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    FileInfo fi = new FileInfo(sourcePath);
+                    if (fi.Exists && fi.Length > 0 && fi.Length <= 524288)
+                    {
+                        png = File.ReadAllBytes(sourcePath);
+                    }
+                }
+                catch (Exception ex) { AppLogger.LogError("GetCustomButtonIconPng.Png", ex); }
+            }
+            else
+            {
+                png = ExtractExeIconPng(sourcePath);
+            }
+
             if (png != null && png.Length > 0)
             {
                 lock (CustomIconLock)

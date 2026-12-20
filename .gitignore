@@ -5,6 +5,8 @@ pcmonitor.log
 
 # Backups locales y estado temporal
 _backup/
+*.bak
+floorplan/
 theme.txt
 phone_prefs_backup.json
 recent_games.json
@@ -18,6 +20,12 @@ PCMonitor.exe
 # Android Gradle / builds / APKs locales
 android/.gradle/
 android/app/build/
+android/build/
+android/.idea/
 android/local.properties
+*.iml
 *.apk
+*.aab
+*.jks
+*.keystore
 

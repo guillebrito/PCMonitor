@@ -56,6 +56,7 @@ namespace PCMonitor
 
         private System.Windows.Forms.Timer RefreshTimer;
         private System.Windows.Forms.Timer SleepSaveTimer;
+        private System.Windows.Forms.Timer CopyFeedbackTimer;
         private int RefreshInFlight = 0;
         private string PrimaryUrl = "";
 
@@ -190,6 +191,12 @@ namespace PCMonitor
                     {
                         try { AppConfig.Save(Program.BaseDir); } catch { }
                     }
+                }
+                if (CopyFeedbackTimer != null)
+                {
+                    try { CopyFeedbackTimer.Stop(); } catch { }
+                    try { CopyFeedbackTimer.Dispose(); } catch { }
+                    CopyFeedbackTimer = null;
                 }
             }
             base.Dispose(disposing);
@@ -440,10 +447,17 @@ namespace PCMonitor
             cb.FlatStyle = FlatStyle.Flat;
             cb.DrawItem += delegate(object sender, DrawItemEventArgs e)
             {
-                if (e.Index < 0) return;
-                bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                if (e.Index < 0)
+                {
+                    using (SolidBrush emptyBr = new SolidBrush(Palette.Input))
+                    {
+                        e.Graphics.FillRectangle(emptyBr, e.Bounds);
+                    }
+                    return;
+                }
+                bool selected = cb.Enabled && ((e.State & DrawItemState.Selected) == DrawItemState.Selected);
                 Color bg = selected ? Palette.BtnHover : Palette.Input;
-                Color fg = selected ? Palette.Accent : Palette.Text;
+                Color fg = !cb.Enabled ? Palette.Muted : (selected ? Palette.Accent : Palette.Text);
                 using (SolidBrush br = new SolidBrush(bg))
                 {
                     e.Graphics.FillRectangle(br, e.Bounds);
@@ -524,6 +538,7 @@ namespace PCMonitor
             AutoUsbCheck.CheckedChanged += delegate
             {
                 AppConfig.AutoUsbAdb = AutoUsbCheck.Checked;
+                if (ReapplyUsbBtn != null) ReapplyUsbBtn.Enabled = AutoUsbCheck.Checked;
                 AppConfig.Save(Program.BaseDir);
                 if (AutoUsbCheck.Checked) UsbPhoneWatcher.ForceReapplyNow();
                 RefreshInfo();
@@ -557,6 +572,7 @@ namespace PCMonitor
             InputControls.Add(SleepSecInput);
 
             ReapplyUsbBtn = MakeButton(sysCard, "Forzar IP fija USB (ADB)", 14, 174, 210, 32, "secondary");
+            ReapplyUsbBtn.Enabled = AutoUsbCheck.Checked;
             ReapplyUsbBtn.Click += delegate
             {
                 UsbPhoneWatcher.ForceReapplyNow();
@@ -568,9 +584,29 @@ namespace PCMonitor
         private void BuildFooter()
         {
             CopyBtn = MakeButton(this, "Copiar URL USB", 14, 514, 162, 34, "primary");
+            CopyFeedbackTimer = new System.Windows.Forms.Timer();
+            CopyFeedbackTimer.Interval = 1500;
+            CopyFeedbackTimer.Tick += delegate
+            {
+                if (CopyFeedbackTimer != null) CopyFeedbackTimer.Stop();
+                if (CopyBtn != null && !CopyBtn.IsDisposed) CopyBtn.Text = "Copiar URL USB";
+            };
             CopyBtn.Click += delegate
             {
-                try { Clipboard.SetText(PrimaryUrl); } catch { }
+                try
+                {
+                    if (!string.IsNullOrEmpty(PrimaryUrl))
+                    {
+                        Clipboard.SetText(PrimaryUrl);
+                        CopyBtn.Text = "¡Copiada!";
+                        if (CopyFeedbackTimer != null)
+                        {
+                            CopyFeedbackTimer.Stop();
+                            CopyFeedbackTimer.Start();
+                        }
+                    }
+                }
+                catch { }
             };
 
             HideBtn = MakeButton(this, "Ocultar en bandeja", 188, 514, 168, 34, "secondary");
@@ -648,6 +684,7 @@ namespace PCMonitor
                 DangerButtons[i].BackColor = Palette.DangerBg;
                 DangerButtons[i].ForeColor = Palette.DangerText;
                 DangerButtons[i].FlatAppearance.BorderColor = Palette.DangerBorder;
+                DangerButtons[i].FlatAppearance.MouseOverBackColor = Palette.DangerBorder;
             }
             for (int i = 0; i < InputControls.Count; i++)
             {

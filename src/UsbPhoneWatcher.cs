@@ -21,6 +21,9 @@ namespace PCMonitor
         private static readonly object StateLock = new object();
         private static readonly HashSet<string> LastAuthorizedSerials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static DateTime LastServerStartAttemptUtc = DateTime.MinValue;
+        private static readonly object TetherToggleLock = new object();
+        private static DateTime LastTetherToggleUtc = DateTime.MinValue;
+        private static bool PendingTetherTarget = false;
 
         public static string GetStatusText()
         {
@@ -170,7 +173,12 @@ namespace PCMonitor
         private static bool ApplyReverse(string serial)
         {
             int port = Program.Port;
-            bool ok = RunAdbCommand("-s " + serial + " reverse tcp:" + port + " tcp:" + port, 8000);
+            bool ok = RunAdbCommand("-s " + serial + " reverse tcp:8080 tcp:" + port, 8000);
+            if (port != 8080)
+            {
+                bool okPort = RunAdbCommand("-s " + serial + " reverse tcp:" + port + " tcp:" + port, 8000);
+                ok = ok && okPort;
+            }
             ReverseActive = ok;
             return ok;
         }
@@ -280,30 +288,66 @@ namespace PCMonitor
 
             if (id == "phone_usbtether")
             {
-                string fn = RunAdbShellOutput(ser, "svc usb getFunctions", 5000).ToLowerInvariant();
+                lock (TetherToggleLock)
+                {
+                    if ((DateTime.UtcNow - LastTetherToggleUtc).TotalSeconds < 3.5)
+                    {
+                        return "{\"ok\":true,\"active\":" + (PendingTetherTarget ? "true" : "false")
+                            + ",\"message\":\"Cambiando USB Internet...\"}";
+                    }
+                }
+
+                string fn = RunAdbShellOutput(ser, "svc usb getFunctions", 3000).ToLowerInvariant();
                 bool currentlyOn = fn.Contains("rndis") || (string.IsNullOrEmpty(fn) && IsUsbTetheringActiveOnWindows());
                 bool nextOn = !currentlyOn;
                 string cmd = nextOn ? "shell svc usb setFunctions rndis" : "shell svc usb setFunctions";
-                bool ok = RunAdbCommand("-s " + ser + " " + cmd, 8000);
-                if (!ok)
+
+                lock (TetherToggleLock)
                 {
-                    return "{\"ok\":false,\"message\":\"No se pudo aplicar por ADB\"}";
+                    if ((DateTime.UtcNow - LastTetherToggleUtc).TotalSeconds < 3.5)
+                    {
+                        return "{\"ok\":true,\"active\":" + (PendingTetherTarget ? "true" : "false")
+                            + ",\"message\":\"Cambiando USB Internet...\"}";
+                    }
+                    LastTetherToggleUtc = DateTime.UtcNow;
+                    PendingTetherTarget = nextOn;
                 }
 
-                // Re-apply ADB reverse tunnel after USB gadget re-enumeration
+                // Wait briefly so HTTP 200 reaches the phone before Android resets the USB gadget
                 string capSer = ser;
+                string capCmd = cmd;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    int[] waits = new int[] { 2000, 2500, 3500 };
+                    try
+                    {
+                        Thread.Sleep(180);
+                        RunAdbCommand("-s " + capSer + " " + capCmd, 8000);
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.LogError("UsbPhoneWatcher.TetherToggle", ex);
+                    }
+
+                    int[] waits = new int[] { 1200, 1400, 1800, 2200 };
+                    bool invalidatedOnce = false;
                     for (int i = 0; i < waits.Length; i++)
                     {
                         Thread.Sleep(waits[i]);
-                        try { ApplyReverse(capSer); } catch { }
+                        try
+                        {
+                            if (ApplyReverse(capSer) && !invalidatedOnce)
+                            {
+                                invalidatedOnce = true;
+                                Program.InvalidateStatsCache();
+                            }
+                        }
+                        catch { }
                     }
+                    Program.InvalidateStatsCache();
                 });
 
                 return "{\"ok\":true,\"active\":" + (nextOn ? "true" : "false")
-                    + ",\"message\":\"" + (nextOn ? "USB Internet activado" : "USB Internet desactivado") + "\"}";
+                    + ",\"message\":\"" + (nextOn ? "Activando USB Internet..." : "Desactivando USB Internet...") + "\"}";
             }
             if (id == "phone_wifi")
             {

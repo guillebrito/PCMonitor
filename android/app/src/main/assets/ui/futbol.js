@@ -799,7 +799,7 @@
     function restoreHiddenMatches() {
       getHiddenSet(activeFutbolTab).clear();
       saveHiddenMatches();
-      const tabNames = { arg: 'ARG', boca: 'BOCA', selecciones: 'SELECCIONES', europa: 'EUROPA' };
+      const tabNames = { arg: 'ARG', boca: 'LOS MÁS GRANDES', selecciones: 'SELECCIONES', europa: 'EUROPA', otros: 'OTROS' };
       showToast('Partidos restaurados (' + (tabNames[activeFutbolTab] || activeFutbolTab) + ')');
       if (lastWidgetsData) renderFutbolSection(lastWidgetsData);
     }
@@ -1440,8 +1440,14 @@
       }
 
       const hr = w.weather.hourly;
-      const nowD = new Date();
-      const nowPrefix = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}T${String(nowD.getHours()).padStart(2, '0')}:00`;
+      const curTime = (w.weather.current && typeof w.weather.current.time === 'string') ? w.weather.current.time : '';
+      let nowPrefix = '';
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}/.test(curTime)) {
+        nowPrefix = curTime.slice(0, 13) + ':00';
+      } else {
+        const nowD = new Date();
+        nowPrefix = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}T${String(nowD.getHours()).padStart(2, '0')}:00`;
+      }
       let startIdx = hr.time.findIndex(t => (t || '') >= nowPrefix);
       if (startIdx < 0) startIdx = 0;
       const endIdx = Math.min(hr.time.length, startIdx + 12);
@@ -1532,10 +1538,13 @@
       if (hr && Array.isArray(hr.time)) {
         const nextDayStr = times[idx + 1] || '';
         const nextMidnight = nextDayStr ? (nextDayStr + 'T00:00') : '';
-        const nowLocal = new Date();
+        const curTime = (w && w.weather && w.weather.current && typeof w.weather.current.time === 'string') ? w.weather.current.time : '';
         const pad2 = n => (n < 10 ? '0' : '') + n;
+        const nowHourStr = /^\d{4}-\d{2}-\d{2}T\d{2}/.test(curTime)
+          ? curTime.slice(11, 13)
+          : pad2(new Date().getHours());
         const startTs = (idx === 0)
-          ? (dStr + 'T' + pad2(nowLocal.getHours()) + ':00')
+          ? (dStr + 'T' + nowHourStr + ':00')
           : (dStr + 'T00:00');
         const endTs = nextMidnight || (dStr + 'T23:00');
         const slots = [];
@@ -4244,10 +4253,10 @@
       weather: null,
       fullSweepTs: 0,
       historyTs: 0,
-      argSlugs: ['arg.1', 'arg.copa', 'arg.trofeo_de_la_campeones', 'arg.supercopa', 'arg.supercopa.internacional', 'conmebol.libertadores', 'conmebol.sudamericana', 'conmebol.recopa', 'club.friendly'],
-      argTags:  ['LPF', 'COPA ARG.', 'TROFEO CAMP.', 'SUPERCOPA', 'SUPERCOPA INT.', 'LIBERTADORES', 'SUDAMERICANA', 'RECOPA', 'AMISTOSO'],
-      argData:  [null, null, null, null, null, null, null, null, null],
-      argLive:  [false, false, false, false, false, false, false, false, false],
+      argSlugs: ['arg.1', 'arg.copa', 'arg.trofeo_de_la_campeones', 'arg.supercopa', 'arg.supercopa.internacional', 'arg.copa_lpf', 'conmebol.libertadores', 'conmebol.sudamericana', 'conmebol.recopa', 'fifa.cwc', 'club.friendly'],
+      argTags:  ['LPF', 'COPA ARG.', 'TROFEO CAMP.', 'SUPERCOPA', 'SUPERCOPA INT.', 'COPA LPF', 'LIBERTADORES', 'SUDAMERICANA', 'RECOPA', 'MUNDIAL CL.', 'AMISTOSO'],
+      argData:  [null, null, null, null, null, null, null, null, null, null, null],
+      argLive:  [false, false, false, false, false, false, false, false, false, false, false],
       arg1TeamIds: [],
       arg1TeamsTs: 0,
       argHistory: [],
@@ -4343,12 +4352,25 @@
         return cached;
       }
       try {
-        const g = await nativeHttpJson('http://ip-api.com/json/?fields=city,lat,lon');
-        if (g && g.lat !== undefined && g.lon !== undefined) {
+        const g = await nativeHttpJson('https://ipwho.is/');
+        if (g && g.success !== false && g.latitude !== undefined && g.longitude !== undefined) {
           const next = {
             city: g.city || defGeo.city,
-            lat: String(g.lat),
-            lon: String(g.lon),
+            lat: String(g.latitude),
+            lon: String(g.longitude),
+            ts: Date.now()
+          };
+          try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
+          return next;
+        }
+      } catch (e) {}
+      try {
+        const g2 = await nativeHttpJson('https://get.geojs.io/v1/ip/geo.json');
+        if (g2 && g2.latitude !== undefined && g2.longitude !== undefined) {
+          const next = {
+            city: g2.city || defGeo.city,
+            lat: String(g2.latitude),
+            lon: String(g2.longitude),
             ts: Date.now()
           };
           try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
@@ -4377,7 +4399,7 @@
         arg1TeamIds: s.arg1TeamIds || [],
         weather: s.weather,
         futbolLists: {
-          arg: s.argSlugs.map((slug, i) => ({ tag: s.argTags[i], arg1Only: slug === 'club.friendly', data: s.argData[i] })).concat(s.argHistory),
+          arg: s.argSlugs.map((slug, i) => ({ tag: s.argTags[i], arg1Only: slug === 'club.friendly' || slug === 'fifa.cwc', data: s.argData[i] })).concat(s.argHistory),
           boca: [
             { tag: 'BOCA', data: s.bocaAllFixtures },
             { tag: 'LPF', data: s.bocaLpfSchedule },
@@ -4406,12 +4428,12 @@
       if (sFix) s.smtAllFixtures = sFix;
 
       const histTasks = [];
-      const pastCounts = [6, 2, 1, 1, 1, 2, 2, 1, 2];
-      const futureCounts = [4, 3, 2, 2, 2, 2, 2, 3, 4];
+      const pastCounts =   [6, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2];
+      const futureCounts = [4, 3, 2, 2, 2, 3, 2, 2, 3, 2, 4];
       s.argSlugs.forEach((slug, c) => {
         if (!s.argData[c]) return;
         extractCalendarDatesFromBoard(s.argData[c], pastCounts[c], futureCounts[c]).forEach(ymd => {
-          histTasks.push({ list: 'arg', tag: s.argTags[c], arg1Only: slug === 'club.friendly', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}` });
+          histTasks.push({ list: 'arg', tag: s.argTags[c], arg1Only: slug === 'club.friendly' || slug === 'fifa.cwc', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}` });
         });
       });
       if (s.selData[6]) {

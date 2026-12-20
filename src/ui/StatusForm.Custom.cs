@@ -38,6 +38,7 @@ namespace PCMonitor
         private string SelectedCityName = "";
         private string SelectedCityLat = "";
         private string SelectedCityLon = "";
+        private string LastCitySearchQuery = "";
         private bool SuppressAutoStadiumEvent = false;
         private int CitySearchSeq = 0;
         private bool SuppressCitySelectEvent = false;
@@ -217,6 +218,7 @@ namespace PCMonitor
             CitySearchBox.Location = new Point(14, 51);
             CitySearchBox.Size = new Size(346, 23);
             CitySearchBox.Text = AppConfig.WeatherCity;
+            LastCitySearchQuery = AppConfig.WeatherCity ?? "";
             weatherCard.Controls.Add(CitySearchBox);
             InputControls.Add(CitySearchBox);
 
@@ -298,6 +300,7 @@ namespace PCMonitor
                                     SelectedCityName = first.Name;
                                     SelectedCityLat = first.Lat;
                                     SelectedCityLon = first.Lon;
+                                    LastCitySearchQuery = q;
                                     WeatherFeedbackLbl.Text = results.Count + " resultados. Elegí uno y tocá Guardar.";
                                 }
                             }
@@ -313,10 +316,31 @@ namespace PCMonitor
 
             SaveWeatherBtn.Click += delegate
             {
-                AppConfig.WeatherAuto = WeatherAutoCheck.Checked;
-                if (!AppConfig.WeatherAuto)
+                if (!WeatherAutoCheck.Checked)
                 {
                     WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
+                    string typed = CitySearchBox.Text.Trim();
+                    bool matchesSelection =
+                        !string.IsNullOrEmpty(typed) && (
+                            string.Equals(typed, SelectedCityName, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(typed, LastCitySearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                            (opt != null && (
+                                string.Equals(typed, opt.Name, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(typed, opt.Display, StringComparison.OrdinalIgnoreCase)
+                            ))
+                        );
+                    if (!matchesSelection)
+                    {
+                        WeatherFeedbackLbl.Text = "Tocá 'Buscar' para elegir una ciudad antes de guardar.";
+                        MessageBox.Show(
+                            this,
+                            "Escribiste una ciudad diferente o vacía. Tocá 'Buscar' primero y seleccioná un resultado de la lista antes de guardar.",
+                            "Ciudad sin buscar",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning
+                        );
+                        return;
+                    }
                     if (opt != null)
                     {
                         SelectedCityName = opt.Name;
@@ -328,8 +352,10 @@ namespace PCMonitor
                         AppConfig.WeatherCity = SelectedCityName;
                         AppConfig.WeatherLat = SelectedCityLat;
                         AppConfig.WeatherLon = SelectedCityLon;
+                        LastCitySearchQuery = SelectedCityName;
                     }
                 }
+                AppConfig.WeatherAuto = WeatherAutoCheck.Checked;
                 AppConfig.Save(Program.BaseDir);
                 WidgetManager.ForceWeatherRefresh();
                 Program.InvalidateStatsCache();
@@ -386,6 +412,7 @@ namespace PCMonitor
                 AppConfig.FavoriteTeams = string.Join(",", selected.ToArray());
                 AppConfig.Save(Program.BaseDir);
                 Program.InvalidateStatsCache();
+                LoadTeamsUi();
                 TeamsFeedbackLbl.Text = "Equipos guardados (" + selected.Count + ").";
             };
 
@@ -400,18 +427,12 @@ namespace PCMonitor
             SaveAlertTeamsBtn = MakeButton(footballCard, "Guardar alertas", 420, 156, 134, 25, "secondary");
             SaveAlertTeamsBtn.Click += delegate
             {
-                string raw = AlertTeamsBox.Text ?? "";
-                string[] parts = raw.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                List<string> cleaned = new List<string>();
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    string t = parts[i].Trim();
-                    if (t.Length > 0) cleaned.Add(t);
-                }
-                AppConfig.AlertTeams = string.Join(",", cleaned.ToArray());
+                string[] cleaned = AppConfig.SplitTeamsList(AlertTeamsBox.Text ?? "");
+                AppConfig.AlertTeams = string.Join(",", cleaned);
                 AppConfig.Save(Program.BaseDir);
                 Program.InvalidateStatsCache();
-                TeamsFeedbackLbl.Text = "Alertas por defecto guardadas (" + cleaned.Count + " equipos).";
+                LoadTeamsUi();
+                TeamsFeedbackLbl.Text = "Alertas por defecto guardadas (" + cleaned.Length + " equipos).";
             };
 
             AutoStadiumCheck = MakeCheck(footballCard, "Auto-activar Modo Estadio al iniciar partido de Los más grandes", 14, 187, 540);
@@ -603,12 +624,13 @@ namespace PCMonitor
             RulesFeedbackLbl = MakeMutedLabel(rulesCard, "", 354, 8, 200, 14);
             RulesFeedbackLbl.TextAlign = ContentAlignment.TopRight;
 
-            RuleStremioAudioCheck = MakeCheck(rulesCard, "Stremio: cambiar audio a Altavoces 2.1 al abrir y restaurar al cerrar", 14, 26, 434);
+            string audioDev = GetStremioAudioDeviceLabel();
+            RuleStremioAudioCheck = MakeCheck(rulesCard, "Stremio: cambiar audio a " + audioDev + " al abrir y restaurar al cerrar", 14, 26, 434);
             RuleStremioAudioCheck.CheckedChanged += delegate
             {
                 if (SuppressRuleEvents) return;
                 AppConfig.StremioAutoAudio = RuleStremioAudioCheck.Checked;
-                SaveRules("Audio 2.1 Stremio: " + (AppConfig.StremioAutoAudio ? "activa" : "desactivada"));
+                SaveRules("Audio (" + GetStremioAudioDeviceLabel() + ") Stremio: " + (AppConfig.StremioAutoAudio ? "activa" : "desactivada"));
             };
             RuleStremioAudioRemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 25, 98, 22, "danger");
             RuleStremioAudioRemoveBtn.Click += delegate
@@ -752,6 +774,7 @@ namespace PCMonitor
 
         private void ButtonsListBox_MouseDown(object sender, MouseEventArgs e)
         {
+            if (e.Button != MouseButtons.Left) return;
             int idx = ButtonsListBox.IndexFromPoint(e.Location);
             if (idx < 0 || idx >= WorkingButtons.Count) return;
             if (e.X <= 26)
@@ -963,7 +986,7 @@ namespace PCMonitor
                 {
                     SuppressBtnEdit = false;
                 }
-                DeckFeedbackLbl.Text = "Usá 'Reemplazar' para elegir un botón integrado";
+                DeckFeedbackLbl.Text = "Usá 'Cambiar...' para elegir un botón integrado";
                 return;
             }
 
@@ -1043,84 +1066,7 @@ namespace PCMonitor
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
-
-            using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
-            {
-                dlg.Text = "Cambiar botón por...";
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-
-                if (dlg.CreateMacro)
-                {
-                    string id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(id, "Macro", "macro", "CTRL+ALT+F10", true, "macro", "auto", "");
-                    RefreshButtonsList(idx);
-                    DeckFeedbackLbl.Text = "Macro lista (ajustá atajo y guardá)";
-                    BtnTargetBox.Focus();
-                    BtnTargetBox.SelectAll();
-                    return;
-                }
-
-                if (dlg.CreateFromScratch)
-                {
-                    string id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(id, "Nuevo acceso", "app", "", true, "", "auto", "");
-                    RefreshButtonsList(idx);
-                    DeckFeedbackLbl.Text = "Espacio listo (completá ruta/URL y guardá)";
-                    BtnLabelBox.Focus();
-                    BtnLabelBox.SelectAll();
-                    return;
-                }
-
-                ButtonPreset preset = dlg.SelectedPreset;
-                if (preset == null) return;
-
-                if (string.Equals(preset.Kind, "free", StringComparison.OrdinalIgnoreCase))
-                {
-                    string freeId = WorkingButtons[idx].Id;
-                    if (!freeId.StartsWith("free", StringComparison.OrdinalIgnoreCase))
-                    {
-                        freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
-                    }
-                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(freeId, "Libre", "free", "", true, "free", "auto", "");
-                    RefreshButtonsList(idx);
-                    DeckFeedbackLbl.Text = "Espacio dejado libre (sin guardar)";
-                    return;
-                }
-
-                if (string.Equals(preset.Kind, "builtin", StringComparison.OrdinalIgnoreCase))
-                {
-                    for (int i = 0; i < WorkingButtons.Count; i++)
-                    {
-                        if (i != idx && string.Equals(WorkingButtons[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
-                        {
-                            WorkingButtons[i].Enabled = true;
-                            RefreshButtonsList(i);
-                            DeckFeedbackLbl.Text = "'" + preset.Label + "' ya estaba en la lista (habilitado)";
-                            return;
-                        }
-                    }
-                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(
-                        preset.Id, preset.Label, "builtin", "", true, preset.Icon, "auto", "");
-                    RefreshButtonsList(idx);
-                    DeckFeedbackLbl.Text = "Espacio reemplazado por '" + preset.Label + "' (sin guardar)";
-                }
-                else
-                {
-                    string newId = preset.Id;
-                    for (int i = 0; i < WorkingButtons.Count; i++)
-                    {
-                        if (i != idx && string.Equals(WorkingButtons[i].Id, newId, StringComparison.OrdinalIgnoreCase))
-                        {
-                            newId = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                            break;
-                        }
-                    }
-                    WorkingButtons[idx] = new AppConfig.CustomButtonConfig(
-                        newId, preset.Label, preset.Kind, preset.Target, true, preset.Icon, "auto", "");
-                    RefreshButtonsList(idx);
-                    DeckFeedbackLbl.Text = "Espacio reemplazado por '" + preset.Label + "' (sin guardar)";
-                }
-            }
+            ApplyPresetDialogResult(idx);
         }
 
         private void MoveSelectedButton(int delta)
@@ -1138,17 +1084,34 @@ namespace PCMonitor
 
         private void AddCustomButton()
         {
+            ApplyPresetDialogResult(-1);
+        }
+
+        private void ApplyPresetDialogResult(int replaceIdx)
+        {
+            bool isReplace = (replaceIdx >= 0 && replaceIdx < WorkingButtons.Count);
             using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
             {
+                dlg.Text = isReplace ? "Cambiar botón por..." : "Agregar botón a la Botonera";
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 if (dlg.CreateMacro)
                 {
                     string id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Macro", "macro", "CTRL+ALT+F10", true, "macro", "auto", "");
-                    WorkingButtons.Add(b);
-                    RefreshButtonsList(WorkingButtons.Count - 1);
-                    DeckFeedbackLbl.Text = "Macro creada (ajustá atajo y guardá)";
+                    int targetIdx;
+                    if (isReplace)
+                    {
+                        WorkingButtons[replaceIdx] = b;
+                        targetIdx = replaceIdx;
+                    }
+                    else
+                    {
+                        WorkingButtons.Add(b);
+                        targetIdx = WorkingButtons.Count - 1;
+                    }
+                    RefreshButtonsList(targetIdx);
+                    DeckFeedbackLbl.Text = isReplace ? "Macro lista (ajustá atajo y guardá)" : "Macro creada (ajustá atajo y guardá)";
                     BtnTargetBox.Focus();
                     BtnTargetBox.SelectAll();
                     return;
@@ -1158,9 +1121,19 @@ namespace PCMonitor
                 {
                     string id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Nuevo acceso", "app", "", true, "", "auto", "");
-                    WorkingButtons.Add(b);
-                    RefreshButtonsList(WorkingButtons.Count - 1);
-                    DeckFeedbackLbl.Text = "Acceso creado (completá ruta o URL y guardá)";
+                    int targetIdx;
+                    if (isReplace)
+                    {
+                        WorkingButtons[replaceIdx] = b;
+                        targetIdx = replaceIdx;
+                    }
+                    else
+                    {
+                        WorkingButtons.Add(b);
+                        targetIdx = WorkingButtons.Count - 1;
+                    }
+                    RefreshButtonsList(targetIdx);
+                    DeckFeedbackLbl.Text = isReplace ? "Espacio listo (completá ruta/URL y guardá)" : "Acceso creado (completá ruta o URL y guardá)";
                     BtnLabelBox.Focus();
                     BtnLabelBox.SelectAll();
                     return;
@@ -1169,11 +1142,39 @@ namespace PCMonitor
                 ButtonPreset preset = dlg.SelectedPreset;
                 if (preset == null) return;
 
+                if (string.Equals(preset.Kind, "free", StringComparison.OrdinalIgnoreCase))
+                {
+                    string freeId;
+                    if (isReplace && WorkingButtons[replaceIdx].Id != null && WorkingButtons[replaceIdx].Id.StartsWith("free", StringComparison.OrdinalIgnoreCase))
+                    {
+                        freeId = WorkingButtons[replaceIdx].Id;
+                    }
+                    else
+                    {
+                        freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
+                    AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(freeId, "Libre", "free", "", true, "free", "auto", "");
+                    int targetIdx;
+                    if (isReplace)
+                    {
+                        WorkingButtons[replaceIdx] = b;
+                        targetIdx = replaceIdx;
+                    }
+                    else
+                    {
+                        WorkingButtons.Add(b);
+                        targetIdx = WorkingButtons.Count - 1;
+                    }
+                    RefreshButtonsList(targetIdx);
+                    DeckFeedbackLbl.Text = isReplace ? "Espacio dejado libre (sin guardar)" : "Espacio libre agregado (sin guardar)";
+                    return;
+                }
+
                 if (string.Equals(preset.Kind, "builtin", StringComparison.OrdinalIgnoreCase))
                 {
                     for (int i = 0; i < WorkingButtons.Count; i++)
                     {
-                        if (string.Equals(WorkingButtons[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
+                        if ((!isReplace || i != replaceIdx) && string.Equals(WorkingButtons[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
                         {
                             WorkingButtons[i].Enabled = true;
                             RefreshButtonsList(i);
@@ -1183,18 +1184,21 @@ namespace PCMonitor
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         preset.Id, preset.Label, "builtin", "", true, preset.Icon, "auto", "");
-                    WorkingButtons.Add(b);
-                    RefreshButtonsList(WorkingButtons.Count - 1);
-                    DeckFeedbackLbl.Text = "'" + preset.Label + "' agregado (sin guardar)";
-                }
-                else if (string.Equals(preset.Kind, "free", StringComparison.OrdinalIgnoreCase))
-                {
-                    string freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
-                    AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
-                        freeId, "Libre", "free", "", true, "free", "auto", "");
-                    WorkingButtons.Add(b);
-                    RefreshButtonsList(WorkingButtons.Count - 1);
-                    DeckFeedbackLbl.Text = "Espacio libre agregado (sin guardar)";
+                    int targetIdx;
+                    if (isReplace)
+                    {
+                        WorkingButtons[replaceIdx] = b;
+                        targetIdx = replaceIdx;
+                    }
+                    else
+                    {
+                        WorkingButtons.Add(b);
+                        targetIdx = WorkingButtons.Count - 1;
+                    }
+                    RefreshButtonsList(targetIdx);
+                    DeckFeedbackLbl.Text = isReplace
+                        ? ("Espacio reemplazado por '" + preset.Label + "' (sin guardar)")
+                        : ("'" + preset.Label + "' agregado (sin guardar)");
                 }
                 else
                 {
@@ -1202,7 +1206,11 @@ namespace PCMonitor
                     bool exists = false;
                     for (int i = 0; i < WorkingButtons.Count; i++)
                     {
-                        if (string.Equals(WorkingButtons[i].Id, newId, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                        if ((!isReplace || i != replaceIdx) && string.Equals(WorkingButtons[i].Id, newId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
                     }
                     if (exists)
                     {
@@ -1210,9 +1218,21 @@ namespace PCMonitor
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         newId, preset.Label, preset.Kind, preset.Target, true, preset.Icon, "auto", "");
-                    WorkingButtons.Add(b);
-                    RefreshButtonsList(WorkingButtons.Count - 1);
-                    DeckFeedbackLbl.Text = "'" + preset.Label + "' agregado (sin guardar)";
+                    int targetIdx;
+                    if (isReplace)
+                    {
+                        WorkingButtons[replaceIdx] = b;
+                        targetIdx = replaceIdx;
+                    }
+                    else
+                    {
+                        WorkingButtons.Add(b);
+                        targetIdx = WorkingButtons.Count - 1;
+                    }
+                    RefreshButtonsList(targetIdx);
+                    DeckFeedbackLbl.Text = isReplace
+                        ? ("Espacio reemplazado por '" + preset.Label + "' (sin guardar)")
+                        : ("'" + preset.Label + "' agregado (sin guardar)");
                 }
             }
         }
@@ -1221,6 +1241,15 @@ namespace PCMonitor
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
+            string name = string.IsNullOrEmpty(WorkingButtons[idx].Label) ? WorkingButtons[idx].Id : WorkingButtons[idx].Label;
+            DialogResult res = MessageBox.Show(
+                this,
+                "¿Eliminar el botón '" + name + "' de la botonera?",
+                "Eliminar botón",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question
+            );
+            if (res != DialogResult.Yes) return;
             WorkingButtons.RemoveAt(idx);
             RefreshButtonsList(Math.Max(0, idx - 1));
             DeckFeedbackLbl.Text = "Botón eliminado (sin guardar)";
@@ -1289,12 +1318,56 @@ namespace PCMonitor
             DeckFeedbackLbl.Text = "Predeterminados restaurados y guardados";
         }
 
+        private static bool HasSupportedUrlScheme(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return false;
+            if (target.IndexOf("://", StringComparison.Ordinal) >= 0) return true;
+            if (target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) return true;
+            if (target.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase)) return true;
+            if (target.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         private void SaveButtonsToConfig()
         {
             if (WorkingButtons.Count == 0)
             {
                 DeckFeedbackLbl.Text = "Debe haber al menos 1 botón en la botonera";
                 return;
+            }
+            for (int i = 0; i < WorkingButtons.Count; i++)
+            {
+                AppConfig.CustomButtonConfig b = WorkingButtons[i];
+                string kind = (b.Kind ?? "builtin").Trim().ToLowerInvariant();
+                string label = string.IsNullOrEmpty(b.Label) ? b.Id : b.Label;
+                string target = (b.Target ?? "").Trim();
+                if (kind == "app" || kind == "url" || kind == "macro")
+                {
+                    if (string.IsNullOrEmpty(target))
+                    {
+                        ButtonsListBox.SelectedIndex = i;
+                        DeckFeedbackLbl.Text = "Falta destino en '" + label + "'";
+                        MessageBox.Show(
+                            this,
+                            "El botón '" + label + "' (tipo " + kind + ") no tiene destino/atajo configurado. Completalo antes de guardar.",
+                            "Destino vacío",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning
+                        );
+                        BtnTargetBox.Focus();
+                        return;
+                    }
+                    if (kind == "url" && !HasSupportedUrlScheme(target))
+                    {
+                        target = "https://" + target;
+                    }
+                    b.Target = target;
+                }
+            }
+            int selIdx = ButtonsListBox.SelectedIndex;
+            if (selIdx >= 0 && selIdx < WorkingButtons.Count)
+            {
+                LoadSelectedButtonIntoEditor();
             }
             List<AppConfig.CustomButtonConfig> toSave = new List<AppConfig.CustomButtonConfig>(WorkingButtons.Count);
             for (int i = 0; i < WorkingButtons.Count; i++)
@@ -1308,6 +1381,7 @@ namespace PCMonitor
             {
                 Program.InvalidateStatsCache();
                 DeckFeedbackLbl.Text = "Botonera guardada (" + toSave.Count + " botones)";
+                ButtonsListBox.Invalidate();
             }
             else
             {
@@ -1315,11 +1389,17 @@ namespace PCMonitor
             }
         }
 
+        private static string GetStremioAudioDeviceLabel()
+        {
+            return string.IsNullOrEmpty(AppConfig.StremioAudioDevice) ? "Altavoces 2.1" : AppConfig.StremioAudioDevice;
+        }
+
         private void LoadRulesFromConfig()
         {
             SuppressRuleEvents = true;
             try
             {
+                RuleStremioAudioCheck.Text = "Stremio: cambiar audio a " + GetStremioAudioDeviceLabel() + " al abrir y restaurar al cerrar";
                 RuleStremioAudioCheck.Checked = AppConfig.StremioAutoAudio;
                 RuleStremioMon2Check.Checked = AppConfig.StremioMonitor2Fullscreen;
                 RuleSwgohEaCheck.Checked = AppConfig.SwgohHideEaApp;
@@ -1353,11 +1433,12 @@ namespace PCMonitor
 
             HwAlertsEnabledCheck = MakeCheck(hwCard, "Activar alertas de hardware en el celular", 14, 66, 360);
             HwAlertsEnabledCheck.Font = NavBoldFont;
+            HwAlertsEnabledCheck.CheckedChanged += delegate { SyncHwAlertsEnabledState(); };
 
             MakeBodyLabel(hwCard, "CPU Temperatura máxima (°C):", 14, 104);
             CpuTempInput = new NumericUpDown();
             CpuTempInput.Minimum = 50;
-            CpuTempInput.Maximum = 105;
+            CpuTempInput.Maximum = 110;
             CpuTempInput.BorderStyle = BorderStyle.FixedSingle;
             CpuTempInput.Location = new Point(226, 101);
             CpuTempInput.Size = new Size(80, 24);
@@ -1367,7 +1448,7 @@ namespace PCMonitor
             MakeBodyLabel(hwCard, "GPU Temperatura máxima (°C):", 14, 136);
             GpuTempInput = new NumericUpDown();
             GpuTempInput.Minimum = 50;
-            GpuTempInput.Maximum = 105;
+            GpuTempInput.Maximum = 110;
             GpuTempInput.BorderStyle = BorderStyle.FixedSingle;
             GpuTempInput.Location = new Point(226, 133);
             GpuTempInput.Size = new Size(80, 24);
@@ -1410,13 +1491,22 @@ namespace PCMonitor
             );
         }
 
+        private void SyncHwAlertsEnabledState()
+        {
+            bool enabled = (HwAlertsEnabledCheck != null && HwAlertsEnabledCheck.Checked);
+            if (CpuTempInput != null) CpuTempInput.Enabled = enabled;
+            if (GpuTempInput != null) GpuTempInput.Enabled = enabled;
+            if (DiskLowInput != null) DiskLowInput.Enabled = enabled;
+        }
+
         private void LoadHwAlertsUi()
         {
             if (HwAlertsEnabledCheck == null) return;
             HwAlertsEnabledCheck.Checked = AppConfig.HwAlertsEnabled;
-            CpuTempInput.Value = Math.Max(50, Math.Min(105, AppConfig.CpuTempAlertC));
-            GpuTempInput.Value = Math.Max(50, Math.Min(105, AppConfig.GpuTempAlertC));
+            CpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.CpuTempAlertC));
+            GpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.GpuTempAlertC));
             DiskLowInput.Value = Math.Max(1, Math.Min(500, AppConfig.DiskLowAlertGB));
+            SyncHwAlertsEnabledState();
             HwAlertsFeedbackLbl.Text = AppConfig.HwAlertsEnabled
                 ? ("Activas: CPU " + AppConfig.CpuTempAlertC + "°C · GPU " + AppConfig.GpuTempAlertC + "°C · Disco " + AppConfig.DiskLowAlertGB + " GB")
                 : "Alertas de hardware desactivadas.";

@@ -35,8 +35,8 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
-import java.io.File;
-import java.io.FileInputStream;
+import java.io.ByteArrayInputStream;
+import java.util.Collections;
 
 /**
  * Fullscreen OLED WebView host for PCMonitor.
@@ -145,14 +145,13 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request.getUrl();
                 if (uri != null && ASSET_ORIGIN.equalsIgnoreCase(uri.getHost())) {
                     String path = uri.getPath();
-                    if ("/assets/index.html".equals(path)) {
-                        WebResourceResponse cached = tryServeCachedIndex();
-                        if (cached != null) return cached;
-                    } else if (path != null && (path.startsWith("/trophies/") || path.startsWith("/ui/")) && !path.contains("..")) {
+                    if (path != null && (path.startsWith("/trophies/") || path.startsWith("/ui/")) && !path.contains("..")) {
                         Uri mapped = uri.buildUpon().path("/assets" + path).build();
-                        return assetLoader.shouldInterceptRequest(mapped);
+                        WebResourceResponse resp = assetLoader.shouldInterceptRequest(mapped);
+                        return resp != null ? resp : emptyNotFoundResponse();
                     }
-                    return assetLoader.shouldInterceptRequest(uri);
+                    WebResourceResponse resp = assetLoader.shouldInterceptRequest(uri);
+                    return resp != null ? resp : emptyNotFoundResponse();
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -170,12 +169,6 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 pushStickyBatteryState();
-                if (bridge != null) {
-                    String serverUrl = bridge.getServerUrl();
-                    if (serverUrl != null && !serverUrl.isEmpty()) {
-                        bridge.maybeUpdateCachedIndexAsync(serverUrl);
-                    }
-                }
             }
         });
 
@@ -303,7 +296,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void enterStandbySleep() {
+    void enterStandbySleep() {
         if (!isResumed) return;
         inStandbyBlackout = true;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -395,9 +388,14 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(false);
     }
 
-    @Nullable
-    private WebResourceResponse tryServeCachedIndex() {
-        return null;
+    private static WebResourceResponse emptyNotFoundResponse() {
+        return new WebResourceResponse(
+                "text/plain",
+                "UTF-8",
+                404,
+                "Not Found",
+                Collections.<String, String>emptyMap(),
+                new ByteArrayInputStream(new byte[0]));
     }
 
     private void pushStickyBatteryState() {
