@@ -226,7 +226,7 @@
   <div class="modal-bg" id="gamesModal" onclick="if(event.target===this) closeGamesModal()">
     <div class="audio-modal-box games-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head" style="flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
           <span class="tag" style="color:#38bdf8; font-size:14px;">Juegos</span>
           <button class="games-sort-btn" id="gamesSortBtn" onclick="toggleGamesSort()" title="Cambiar orden">↕ A–Z</button>
         </div>
@@ -236,17 +236,17 @@
           <button class="gl-btn gl-epic" data-app="epic" onclick="runAction('epic')">Epic</button>
           <button class="gl-btn gl-ea" data-app="ea" onclick="runAction('ea')">EA</button>
           <button class="gl-btn gl-ubisoft" data-app="ubisoft" onclick="runAction('ubisoft')">Ubisoft</button>
-          <button class="m-btn cancel" style="flex:0; padding:5px 13px; font-size:12px;" onclick="closeGamesModal()">Cerrar</button>
         </div>
       </div>
       <div class="games-toolbar" id="gamesToolbar">
-        <input class="games-search" id="gamesSearchInput" type="search" placeholder="Buscar juego..." oninput="renderGamesView()" />
         <div class="games-pills" id="gamesPlatPills">
           <button class="games-pill active" data-plat="all" onclick="setGamesPlatform('all')">Todos</button>
+          <button class="games-pill fav-pill" data-plat="fav" onclick="setGamesPlatform('fav')">★ Favoritos</button>
           <button class="games-pill" data-plat="steam" onclick="setGamesPlatform('steam')">Steam</button>
           <button class="games-pill" data-plat="xbox" onclick="setGamesPlatform('xbox')">Xbox</button>
           <button class="games-pill" data-plat="epic" onclick="setGamesPlatform('epic')">Epic</button>
           <button class="games-pill" data-plat="ea" onclick="setGamesPlatform('ea')">EA</button>
+          <button class="games-pill" data-plat="ubisoft" onclick="setGamesPlatform('ubisoft')">Ubisoft</button>
         </div>
       </div>
       <div class="games-scroll" id="gamesScroll" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">

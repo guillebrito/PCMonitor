@@ -70,6 +70,7 @@ namespace PCMonitor
         private static bool AppUbisoft = false;
         private static bool AppPhoneUsbTether = false;
         private static HashSet<string> ActiveCustomAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static List<GameLauncherManager.RunningGameInfo> ActiveRunningGames = new List<GameLauncherManager.RunningGameInfo>();
         private static volatile bool HasActiveRtssGame = false;
 
         private static readonly HashSet<string> RtssIgnoredApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -529,6 +530,7 @@ namespace PCMonitor
             HashSet<uint> settingsPids = new HashSet<uint>();
             Dictionary<string, List<string>> customProcToIds = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             Dictionary<uint, List<string>> customPidToIds = new Dictionary<uint, List<string>>();
+            Dictionary<uint, string> gameCandidateProcs = new Dictionary<uint, string>();
             List<AppConfig.CustomButtonConfig> btnSnap = AppConfig.GetCustomButtonsSnapshot();
             for (int b = 0; b < btnSnap.Count; b++)
             {
@@ -613,6 +615,7 @@ namespace PCMonitor
                         {
                             taskOpen = true;
                         }
+                        if (pid > 4) gameCandidateProcs[pid] = name;
                         if (customProcToIds.Count > 0)
                         {
                             List<string> cIds;
@@ -737,6 +740,7 @@ namespace PCMonitor
             }, IntPtr.Zero);
 
             bool phoneUsbTetherOn = UsbPhoneWatcher.IsUsbTetheringActiveOnWindows();
+            List<GameLauncherManager.RunningGameInfo> runningGames = GameLauncherManager.DetectRunningGames(gameCandidateProcs);
             lock (StatsLock)
             {
                 AppSteam = steamOpen;
@@ -752,6 +756,7 @@ namespace PCMonitor
                 AppUbisoft = ubiOpen;
                 AppPhoneUsbTether = phoneUsbTetherOn;
                 ActiveCustomAppIds = activeCustom;
+                ActiveRunningGames = runningGames;
             }
 
             bool stremioClosed = false;
@@ -1320,6 +1325,7 @@ namespace PCMonitor
             bool aSteam, aDiscord, aSwgoh, aStremio, aYtMusic, aTaskMgr;
             bool aSettings, aXbox, aEpic, aEa, aUbisoft, aPhoneUsbTether;
             List<string> aCustomIds;
+            List<GameLauncherManager.RunningGameInfo> aRunningGames;
             int mVol;
 
             LastActiveApp = activeApp ?? "";
@@ -1367,6 +1373,7 @@ namespace PCMonitor
                 aUbisoft = AppUbisoft;
                 aPhoneUsbTether = AppPhoneUsbTether;
                 aCustomIds = new List<string>(ActiveCustomAppIds);
+                aRunningGames = new List<GameLauncherManager.RunningGameInfo>(ActiveRunningGames);
             }
 
             double cpuTemp = GetAb(ab, "cpu temperature", "cpu package temperature");
@@ -1508,6 +1515,15 @@ namespace PCMonitor
             }
             sb.Append("}");
             sb.Append("},");
+
+            sb.Append("\"runningGames\":[");
+            for (int ri = 0; ri < aRunningGames.Count; ri++)
+            {
+                if (ri > 0) sb.Append(",");
+                sb.Append("{\"id\":\"").Append(Esc(aRunningGames[ri].Id))
+                  .Append("\",\"platform\":\"").Append(Esc(aRunningGames[ri].Platform)).Append("\"}");
+            }
+            sb.Append("],");
 
             sb.Append("\"discord\":").Append(DiscordRpcManager.BuildJson()).Append(",");
 

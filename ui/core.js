@@ -1435,7 +1435,14 @@
       if (d.apps) {
         const gamesBtn = document.getElementById('btn-games');
         if (gamesBtn) {
-          gamesBtn.classList.toggle('is-open', !!(d.apps.steam || d.apps.xbox || d.apps.epic || d.apps.ea || d.apps.ubisoft || d.apps.swgoh || d.activeApp));
+          const rGames = Array.isArray(d.runningGames) ? d.runningGames : [];
+          const hasRunningGame = rGames.length > 0;
+          gamesBtn.classList.toggle('is-open', !!(hasRunningGame || d.apps.steam || d.apps.xbox || d.apps.epic || d.apps.ea || d.apps.ubisoft || d.apps.swgoh || d.activeApp));
+          if (hasRunningGame && rGames[0] && rGames[0].platform) {
+            gamesBtn.setAttribute('data-running-plat', String(rGames[0].platform).toLowerCase());
+          } else {
+            gamesBtn.removeAttribute('data-running-plat');
+          }
         }
         Object.keys(d.apps).forEach(k => {
           if (k === 'discord' || k === 'custom') return;
@@ -1451,6 +1458,7 @@
           });
         }
         if (typeof updateLauncherIndicators === 'function') updateLauncherIndicators(d.apps);
+        if (typeof updateRunningGameIndicators === 'function') updateRunningGameIndicators(d.runningGames);
       }
       const dcBtn = document.getElementById('btn-discord');
       if (dcBtn) {
@@ -1553,6 +1561,7 @@
         if (typeof trackPostGameSession === 'function') trackPostGameSession(d);
         if (typeof checkHardwareAlerts === 'function') checkHardwareAlerts(d);
         if (typeof updateLauncherIndicators === 'function' && d.apps) updateLauncherIndicators(d.apps);
+        if (typeof updateRunningGameIndicators === 'function') updateRunningGameIndicators(d.runningGames);
         if (typeof updateDiscordVoiceUI === 'function' && currentPageIdx !== 1) updateDiscordVoiceUI(d.discord);
         if (typeof syncPrefsBackupOnConnect === 'function') syncPrefsBackupOnConnect();
 

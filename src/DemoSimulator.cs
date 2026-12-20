@@ -740,6 +740,7 @@ namespace PCMonitor
             sb.Append("\"ytmusic\":true,");
             sb.Append("\"taskmgr\":false");
             sb.Append("},");
+            sb.Append("\"runningGames\":[],");
 
             sb.Append("\"discord\":").Append(BuildDiscordJson()).Append(",");
 

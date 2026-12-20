@@ -8,7 +8,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Xml;
+using Microsoft.Win32;
 
 namespace PCMonitor
 {
@@ -30,10 +32,50 @@ namespace PCMonitor
             public long LastPlayed = 0;      // Unix seconds (Steam LastPlayed or recent_games.json)
         }
 
+        public class RunningGameInfo
+        {
+            public string Id = "";
+            public string Platform = "";
+        }
+
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private static readonly HashSet<string> IgnoredRunningProcNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Idle", "System", "Registry", "smss", "csrss", "wininit", "services", "lsass",
+            "svchost", "fontdrvhost", "winlogon", "dwm", "sihost", "taskhostw", "explorer",
+            "SearchHost", "SearchIndexer", "StartMenuExperienceHost", "ShellExperienceHost",
+            "TextInputHost", "LockApp", "RuntimeBroker", "ApplicationFrameHost", "ctfmon",
+            "conhost", "dllhost", "spoolsv", "WmiPrvSE", "audiodg", "SecurityHealthService",
+            "SecurityHealthSystray", "MsMpEng", "NisSrv", "TabTip", "msedgewebview2",
+            "chrome", "msedge", "firefox", "brave", "opera", "Discord", "stremio",
+            "stremio-shell", "stremio-runtime", "steam", "steamwebhelper", "SteamService",
+            "EADesktop", "EABackgroundService", "EALaunchHelper", "EALocalHostSvc",
+            "EACefSubProcess", "EpicGamesLauncher", "XboxPcApp", "XboxPcAppFT",
+            "XboxPcTray", "XboxService", "upc", "UbisoftConnect", "UplayWebCore",
+            "PCMonitor", "RTSS", "RTSSHooksLoader64", "EncoderServer", "MSIAfterburner",
+            "NVIDIA Overlay", "nvcontainer", "NVDisplay.Container", "EarTrumpet",
+            "Antigravity", "flux", "Taskmgr", "SystemSettings", "PowerToys.QuickAccess",
+            "powershell", "pwsh", "cmd", "adb", "nvidia-smi"
+        };
+
         private static readonly object LibraryLock = new object();
         private static readonly object RefreshLock = new object();
+        private static readonly object RunningLock = new object();
+        private static int AsyncInitialScanStarted = 0;
         private static List<GameEntry> CachedGames = new List<GameEntry>();
         private static Dictionary<string, GameEntry> GamesById = new Dictionary<string, GameEntry>(StringComparer.OrdinalIgnoreCase);
+        private static List<RunningGameInfo> RunningGamesSnapshot = new List<RunningGameInfo>();
+        private static HashSet<string> RunningGameIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static DateTime LastLibraryScanUtc = DateTime.MinValue;
         private const int LibraryCacheSeconds = 60;
 
@@ -632,6 +674,54 @@ namespace PCMonitor
             }
         }
 
+        private static void ScanUbisoftGames(List<GameEntry> target)
+        {
+            HashSet<string> seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (RegistryKey installsKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs"))
+                {
+                    if (installsKey == null) return;
+                    string[] subNames = installsKey.GetSubKeyNames();
+                    for (int i = 0; i < subNames.Length; i++)
+                    {
+                        string uplayId = subNames[i];
+                        if (string.IsNullOrEmpty(uplayId)) continue;
+                        string installDir = "";
+                        try
+                        {
+                            using (RegistryKey gameKey = installsKey.OpenSubKey(uplayId))
+                            {
+                                if (gameKey == null) continue;
+                                object val = gameKey.GetValue("InstallDir");
+                                if (val != null) installDir = val.ToString().Trim().TrimEnd('\\', '/');
+                            }
+                        }
+                        catch { continue; }
+                        if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) continue;
+
+                        string folderName = Path.GetFileName(installDir);
+                        if (string.IsNullOrEmpty(folderName)) folderName = "Ubisoft " + uplayId;
+                        string id = MakeSafeId("ubisoft", uplayId);
+                        if (seenIds.Contains(id)) continue;
+                        seenIds.Add(id);
+
+                        string exe = FindFirstGameExe(installDir, folderName);
+                        GameEntry g = new GameEntry();
+                        g.Id = id;
+                        g.Title = folderName;
+                        g.Platform = "ubisoft";
+                        g.InstallDir = installDir;
+                        g.LaunchUri = "uplay://launch/" + uplayId + "/0";
+                        g.ExePath = exe ?? "";
+                        g.IconExePath = exe ?? "";
+                        target.Add(g);
+                    }
+                }
+            }
+            catch { }
+        }
+
         private static void EnsureLibraryFresh()
         {
             lock (LibraryLock)
@@ -671,6 +761,7 @@ namespace PCMonitor
             ScanXboxGames(list);
             ScanEpicGames(list);
             ScanEaGames(list);
+            ScanUbisoftGames(list);
 
             list.Sort(delegate(GameEntry a, GameEntry b)
             {
@@ -729,6 +820,151 @@ namespace PCMonitor
             }
         }
 
+        private static string TryGetProcessImagePath(uint pid)
+        {
+            IntPtr hProc = IntPtr.Zero;
+            try
+            {
+                hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+                if (hProc == IntPtr.Zero) return "";
+                StringBuilder sb = new StringBuilder(1024);
+                int cap = sb.Capacity;
+                if (QueryFullProcessImageName(hProc, 0, sb, ref cap) && cap > 0)
+                {
+                    return sb.ToString(0, cap);
+                }
+            }
+            catch { }
+            finally
+            {
+                if (hProc != IntPtr.Zero)
+                {
+                    try { CloseHandle(hProc); } catch { }
+                }
+            }
+            return "";
+        }
+
+        public static List<RunningGameInfo> DetectRunningGames(Dictionary<uint, string> candidateProcs)
+        {
+            List<GameEntry> games;
+            lock (LibraryLock)
+            {
+                if (LastLibraryScanUtc == DateTime.MinValue)
+                {
+                    if (Interlocked.CompareExchange(ref AsyncInitialScanStarted, 1, 0) == 0)
+                    {
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            try { EnsureLibraryFresh(); } catch { }
+                        });
+                    }
+                    return new List<RunningGameInfo>();
+                }
+                games = new List<GameEntry>(CachedGames);
+            }
+
+            List<RunningGameInfo> found = new List<RunningGameInfo>();
+            HashSet<string> foundIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (candidateProcs != null && candidateProcs.Count > 0 && games.Count > 0)
+            {
+                // Precompute normalized InstallDir prefixes and exact exe names
+                string[] dirPrefixes = new string[games.Count];
+                string[] exeNames = new string[games.Count];
+                for (int g = 0; g < games.Count; g++)
+                {
+                    string d = games[g].InstallDir;
+                    if (!string.IsNullOrEmpty(d))
+                    {
+                        string norm = d.Replace('/', '\\').TrimEnd('\\');
+                        if (norm.Length > 3) dirPrefixes[g] = norm + "\\";
+                    }
+                    string ex = games[g].ExePath;
+                    if (!string.IsNullOrEmpty(ex))
+                    {
+                        try
+                        {
+                            string fn = Path.GetFileName(ex);
+                            if (!string.IsNullOrEmpty(fn) && !IsJunkExeName(fn))
+                            {
+                                exeNames[g] = Path.GetFileNameWithoutExtension(ex);
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                foreach (KeyValuePair<uint, string> kv in candidateProcs)
+                {
+                    string procName = kv.Value;
+                    if (string.IsNullOrEmpty(procName) || IgnoredRunningProcNames.Contains(procName)) continue;
+                    if (IsJunkExeName(procName + ".exe")) continue;
+
+                    string imgPath = TryGetProcessImagePath(kv.Key);
+                    string matchedId = null;
+                    string matchedPlat = null;
+
+                    if (!string.IsNullOrEmpty(imgPath))
+                    {
+                        string imgFile = "";
+                        try { imgFile = Path.GetFileName(imgPath); } catch { }
+                        if (!string.IsNullOrEmpty(imgFile) && IsJunkExeName(imgFile)) continue;
+
+                        for (int g = 0; g < games.Count; g++)
+                        {
+                            string pfx = dirPrefixes[g];
+                            if (!string.IsNullOrEmpty(pfx) && imgPath.StartsWith(pfx, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchedId = games[g].Id;
+                                matchedPlat = games[g].Platform;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (matchedId == null)
+                    {
+                        for (int g = 0; g < games.Count; g++)
+                        {
+                            string exName = exeNames[g];
+                            if (!string.IsNullOrEmpty(exName) && string.Equals(exName, procName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchedId = games[g].Id;
+                                matchedPlat = games[g].Platform;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (matchedId != null && !foundIds.Contains(matchedId))
+                    {
+                        foundIds.Add(matchedId);
+                        RunningGameInfo info = new RunningGameInfo();
+                        info.Id = matchedId;
+                        info.Platform = matchedPlat ?? "";
+                        found.Add(info);
+                    }
+                }
+            }
+
+            lock (RunningLock)
+            {
+                RunningGamesSnapshot = found;
+                RunningGameIds = foundIds;
+            }
+            return found;
+        }
+
+        public static bool IsGameRunning(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            lock (RunningLock)
+            {
+                return RunningGameIds.Contains(id);
+            }
+        }
+
         public static string GetLibraryJson()
         {
             EnsureLibraryFresh();
@@ -752,11 +988,13 @@ namespace PCMonitor
                 bool hasLocalCover = !string.IsNullOrEmpty(g.CoverPath) || !string.IsNullOrEmpty(g.IconExePath);
                 long recentTs = GetRecentLaunchTs(g.Id);
                 long lastPlayed = Math.Max(g.LastPlayed, recentTs);
+                bool isRun = IsGameRunning(g.Id);
                 sb.Append("{\"id\":\"").Append(Program.Esc(g.Id))
                   .Append("\",\"title\":\"").Append(Program.Esc(g.Title))
                   .Append("\",\"platform\":\"").Append(Program.Esc(g.Platform))
                   .Append("\",\"appId\":\"").Append(Program.Esc(g.AppId))
                   .Append("\",\"hasLocalCover\":").Append(hasLocalCover ? "true" : "false")
+                  .Append(",\"running\":").Append(isRun ? "true" : "false")
                   .Append(",\"coverUrl\":\"").Append(Program.Esc(g.RemoteCover))
                   .Append("\",\"sizeMB\":").Append((g.SizeBytes / (1024L * 1024L)).ToString())
                   .Append(",\"lastPlayed\":").Append(lastPlayed.ToString(CultureInfo.InvariantCulture))

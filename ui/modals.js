@@ -1302,20 +1302,66 @@
 
     // ==================== FEATURE #8: STEAM + NON-STEAM GAME LAUNCHER ====================
     const GAMES_SORT_KEY = 'pcmonitor_games_sort_v1';
+    const GAMES_FAV_KEY = 'pcmonitor_games_favs_v1';
     let gamesLibraryData = null;
     let activeGamesPlatform = 'all';
+    let runningGameIdSet = new Set();
+    let gamesLpTimer = null;
+    let gamesLpFired = false;
+    let gamesLpStartX = 0;
+    let gamesLpStartY = 0;
     let gamesSortMode = (function () {
       try {
         const s = localStorage.getItem(GAMES_SORT_KEY);
         return (s === 'recent' || s === 'alpha') ? s : 'alpha';
       } catch (e) { return 'alpha'; }
     })();
+    function loadFavoriteGameIds() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(GAMES_FAV_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        const out = [];
+        raw.forEach(x => {
+          const s = String(x || '');
+          if (s && out.indexOf(s) === -1) out.push(s);
+        });
+        return out;
+      } catch (e) { return []; }
+    }
+    let favoriteGameIds = loadFavoriteGameIds();
+
+    function saveFavoriteGameIds() {
+      try { localStorage.setItem(GAMES_FAV_KEY, JSON.stringify(favoriteGameIds)); } catch (e) {}
+      if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
+    }
+
+    function toggleFavoriteGame(id) {
+      const sid = String(id || '');
+      if (!sid) return;
+      let title = 'Juego';
+      if (gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
+        const found = gamesLibraryData.games.find(x => String(x.id) === sid);
+        if (found && found.title) title = String(found.title);
+      }
+      const idx = favoriteGameIds.indexOf(sid);
+      if (idx >= 0) {
+        favoriteGameIds.splice(idx, 1);
+        showToast(title + ' quitado de favoritos');
+      } else {
+        favoriteGameIds.push(sid);
+        showToast('★ ' + title + ' agregado a favoritos');
+      }
+      saveFavoriteGameIds();
+      nativeVibrate('special_kickoff', [35]);
+      renderGamesView();
+    }
 
     function updateGamesSortBtn() {
       const btn = document.getElementById('gamesSortBtn');
       if (!btn) return;
       const isRecent = (gamesSortMode === 'recent');
-      btn.textContent = isRecent ? '🕒 Recientes' : '↕ A–Z';
+      btn.textContent = isRecent ? '🕒' : '↕ A–Z';
+      btn.title = isRecent ? 'Orden: Recientes (tocá para A–Z)' : 'Orden: A–Z (tocá para Recientes)';
       btn.classList.toggle('is-recent', isRecent);
     }
 
@@ -1356,6 +1402,11 @@
         const res = await apiFetch('/api/games', { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         gamesLibraryData = await res.json();
+        if (gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
+          const nextRun = new Set();
+          gamesLibraryData.games.forEach(g => { if (g && g.running) nextRun.add(String(g.id)); });
+          runningGameIdSet = nextRun;
+        }
         renderGamesView();
       } catch (e) {
         if (scroll) {
@@ -1364,7 +1415,15 @@
       }
     }
 
+    function clearGamesLpTimer() {
+      if (gamesLpTimer) {
+        clearTimeout(gamesLpTimer);
+        gamesLpTimer = null;
+      }
+    }
+
     function renderGamesView() {
+      clearGamesLpTimer();
       const scroll = document.getElementById('gamesScroll');
       if (!scroll) return;
       if (!gamesLibraryData || !gamesLibraryData.ok) {
@@ -1372,20 +1431,29 @@
         return;
       }
 
-      const q = String((document.getElementById('gamesSearchInput') || {}).value || '').trim().toLowerCase();
       const all = Array.isArray(gamesLibraryData.games) ? gamesLibraryData.games : [];
       const filtered = all.filter(g => {
+        const sid = String(g.id || '');
+        if (activeGamesPlatform === 'fav') return favoriteGameIds.indexOf(sid) !== -1;
         const plat = String(g.platform || '').toLowerCase();
         if (activeGamesPlatform !== 'all' && plat !== activeGamesPlatform) return false;
-        if (q && String(g.title || '').toLowerCase().indexOf(q) === -1) return false;
         return true;
       });
       if (!filtered.length) {
-        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:26px;">No hay juegos que coincidan con el filtro.</div>';
+        const emptyMsg = (activeGamesPlatform === 'fav')
+          ? 'Mantené apretada la carátula de un juego para agregarlo a favoritos.'
+          : 'No hay juegos que coincidan con el filtro.';
+        scroll.innerHTML = `<div style="font-size:13px; color:var(--muted); text-align:center; padding:26px;">${emptyMsg}</div>`;
         return;
       }
 
       filtered.sort((a, b) => {
+        const fa = favoriteGameIds.indexOf(String(a.id || ''));
+        const fb = favoriteGameIds.indexOf(String(b.id || ''));
+        const aFav = (fa !== -1);
+        const bFav = (fb !== -1);
+        if (aFav && bFav) return fa - fb;
+        if (aFav !== bFav) return aFav ? -1 : 1;
         if (gamesSortMode === 'recent') {
           const diff = (Number(b.lastPlayed) || 0) - (Number(a.lastPlayed) || 0);
           if (diff !== 0) return diff;
@@ -1400,18 +1468,72 @@
         const safeCover = escMd(coverSrc);
         const safeTitle = escMd(g.title || 'Juego');
         const safeId = escMd(g.id);
-        return `<div class="game-card" data-game-id="${safeId}">
+        const isFav = (favoriteGameIds.indexOf(String(g.id || '')) !== -1);
+        const isRun = runningGameIdSet.has(String(g.id || ''));
+        return `<div class="game-card plat-${safePlat}${isFav ? ' is-fav' : ''}${isRun ? ' is-running' : ''}" data-game-id="${safeId}">
           <div class="game-cover-wrap">
-            ${safeCover ? `<img src="${safeCover}" alt="${safeTitle}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />` : ''}
+            ${safeCover ? `<img src="${safeCover}" alt="${safeTitle}" loading="lazy" draggable="false" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />` : ''}
             <div class="game-cover-fallback" style="display:${safeCover ? 'none' : 'block'};">${safeTitle}</div>
             <span class="game-plat-badge ${safePlat}">${escMd(plat)}</span>
+            ${isFav ? '<span class="game-fav-badge">★</span>' : ''}
+            <span class="game-running-pill">ABIERTO</span>
           </div>
           <div class="game-title">${safeTitle}</div>
         </div>`;
       }).join('')}</div>`;
       if (!scroll._gamesClickBound) {
         scroll._gamesClickBound = true;
+        const startPress = (target, x, y) => {
+          clearGamesLpTimer();
+          gamesLpFired = false;
+          const card = target && target.closest ? target.closest('.game-card[data-game-id]') : null;
+          if (!card || !scroll.contains(card)) return;
+          const gid = card.getAttribute('data-game-id');
+          if (!gid) return;
+          gamesLpStartX = x;
+          gamesLpStartY = y;
+          gamesLpTimer = setTimeout(() => {
+            gamesLpTimer = null;
+            gamesLpFired = true;
+            toggleFavoriteGame(gid);
+          }, 480);
+        };
+        const movePress = (x, y) => {
+          if (!gamesLpTimer) return;
+          if (Math.abs(x - gamesLpStartX) > 10 || Math.abs(y - gamesLpStartY) > 10) {
+            clearGamesLpTimer();
+          }
+        };
+        scroll.addEventListener('touchstart', (e) => {
+          const t = e.touches && e.touches[0];
+          if (t) startPress(e.target, t.clientX, t.clientY);
+        }, { passive: true });
+        scroll.addEventListener('touchmove', (e) => {
+          const t = e.touches && e.touches[0];
+          if (t) movePress(t.clientX, t.clientY);
+        }, { passive: true });
+        scroll.addEventListener('touchend', clearGamesLpTimer, { passive: true });
+        scroll.addEventListener('touchcancel', clearGamesLpTimer, { passive: true });
+        scroll.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          startPress(e.target, e.clientX, e.clientY);
+        });
+        scroll.addEventListener('mousemove', (e) => {
+          movePress(e.clientX, e.clientY);
+        });
+        scroll.addEventListener('mouseup', clearGamesLpTimer);
+        scroll.addEventListener('mouseleave', clearGamesLpTimer);
+        scroll.addEventListener('contextmenu', (e) => {
+          const card = e.target && e.target.closest ? e.target.closest('.game-card[data-game-id]') : null;
+          if (card && scroll.contains(card)) e.preventDefault();
+        });
         scroll.addEventListener('click', (e) => {
+          if (gamesLpFired) {
+            gamesLpFired = false;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           const card = e.target && e.target.closest ? e.target.closest('.game-card[data-game-id]') : null;
           if (!card || !scroll.contains(card)) return;
           const gid = card.getAttribute('data-game-id');
@@ -1990,6 +2112,20 @@
       });
     }
 
+    function updateRunningGameIndicators(runningGames) {
+      const next = new Set();
+      if (Array.isArray(runningGames)) {
+        runningGames.forEach(item => {
+          if (item && item.id) next.add(String(item.id));
+        });
+      }
+      runningGameIdSet = next;
+      document.querySelectorAll('#gamesScroll .game-card[data-game-id]').forEach(card => {
+        const gid = card.getAttribute('data-game-id');
+        card.classList.toggle('is-running', !!(gid && runningGameIdSet.has(gid)));
+      });
+    }
+
     // ==================== FEATURE #11: AUTOMATIC PHONE PREFS BACKUP ====================
     const PREFS_BACKUP_KEYS = [
       FAV_TEAMS_KEY,
@@ -1999,7 +2135,8 @@
       WATCHED_MATCHES_KEY,
       UNWATCHED_AUTO_KEY,
       MD_SUBS_KEY,
-      GEO_CACHE_KEY
+      GEO_CACHE_KEY,
+      GAMES_FAV_KEY
     ];
     const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
     let prefsBackupLoadedOnce = false;
@@ -2096,6 +2233,11 @@
                 const rawSub = localStorage.getItem(MD_SUBS_KEY);
                 mdShowSubs = (rawSub === null ? true : rawSub === '1');
               } catch (e) {}
+              favoriteGameIds = loadFavoriteGameIds();
+              if (typeof renderGamesView === 'function') {
+                const gm = document.getElementById('gamesModal');
+                if (gm && gm.classList.contains('open')) renderGamesView();
+              }
               if (typeof syncMdWatchBtnUI === 'function') syncMdWatchBtnUI();
               if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
                 renderFutbolSection(lastWidgetsData);
