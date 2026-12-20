@@ -219,6 +219,7 @@
       const u = apiUrl('/api/icon/swgoh');
       if (!u) return;
       if (forceReload || !img.complete || img.naturalWidth === 0) {
+        img.crossOrigin = 'anonymous';
         img.onload = function () {
           img.style.display = 'block';
           if (fb) fb.style.display = 'none';
@@ -380,6 +381,7 @@
     let isPlayingState = false;
     let volDragging = false;
     let volDebounce = null;
+    let volDragClearTimer = null;
     let toastTimer = null;
 
     let wakeLock = null;
@@ -409,7 +411,6 @@
         clearTimeout(goalAutoScrollTimer);
         goalAutoScrollTimer = setTimeout(() => { isGoalAutoScroll = false; }, 700);
         goPage(2);
-        isGoalTempJump = false;
       }
       if (goalReturnPage !== null) {
         clearTimeout(goalReturnTimer);
@@ -430,8 +431,31 @@
 
     const pager = document.getElementById('pager');
     let lastPageIdxEntered = 0;
+    let targetPageIdx = null;
+    let scrollSettleTimer = null;
     let lastRemoteNavSeq = null;
     let lastRemoteNavSteps = 0;
+
+    function updatePageDots(idx) {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('dot' + i);
+        if (dot) dot.className = (i === idx) ? 'dot active' : (i === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable) ? 'dot pip-unavailable' : 'dot');
+      }
+    }
+
+    function settlePageScroll(forcedIdx) {
+      clearTimeout(scrollSettleTimer);
+      scrollSettleTimer = null;
+      const idx = (typeof forcedIdx === 'number')
+        ? forcedIdx
+        : Math.round(pager.scrollLeft / Math.max(1, window.innerWidth));
+      targetPageIdx = null;
+      currentPageIdx = idx;
+      document.body.dataset.page = String(idx);
+      updatePageDots(idx);
+      handlePageChange(idx);
+      isGoalTempJump = false;
+    }
 
     function handlePageChange(idx) {
       document.body.dataset.page = String(idx);
@@ -469,23 +493,43 @@
       if (!isGoalAutoScroll && goalReturnPage !== null) {
         cancelGoalReturn();
       }
+      targetPageIdx = idx;
       currentPageIdx = idx;
       document.body.dataset.page = String(idx);
-      handlePageChange(idx);
-      pager.scrollTo({ left: idx * window.innerWidth, behavior: 'smooth' });
+      updatePageDots(idx);
+      const desiredLeft = idx * window.innerWidth;
+      clearTimeout(scrollSettleTimer);
+      if (Math.abs(pager.scrollLeft - desiredLeft) < 2) {
+        settlePageScroll(idx);
+        return;
+      }
+      pager.scrollTo({ left: desiredLeft, behavior: 'smooth' });
+      scrollSettleTimer = setTimeout(() => {
+        settlePageScroll();
+      }, 350);
     }
     pager.addEventListener('scroll', () => {
       const idx = Math.round(pager.scrollLeft / Math.max(1, window.innerWidth));
+      if (targetPageIdx !== null) {
+        clearTimeout(scrollSettleTimer);
+        if (idx === targetPageIdx && Math.abs(pager.scrollLeft - targetPageIdx * window.innerWidth) < 2) {
+          settlePageScroll(idx);
+          return;
+        }
+        scrollSettleTimer = setTimeout(() => settlePageScroll(), 180);
+        return;
+      }
       currentPageIdx = idx;
       document.body.dataset.page = String(idx);
       if (!isGoalAutoScroll && goalReturnPage !== null && idx !== 2) {
         cancelGoalReturn();
       }
-      for (let i = 0; i < 4; i++) {
-        const dot = document.getElementById('dot' + i);
-        if (dot) dot.className = (i === idx) ? 'dot active' : (i === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable) ? 'dot pip-unavailable' : 'dot');
-      }
-      handlePageChange(idx);
+      updatePageDots(idx);
+      clearTimeout(scrollSettleTimer);
+      scrollSettleTimer = setTimeout(() => settlePageScroll(idx), 180);
+    }, { passive: true });
+    pager.addEventListener('scrollend', () => {
+      settlePageScroll();
     }, { passive: true });
 
     // Restore screen after auto-reload (Screen 4 activates automatically if PiP is open)
@@ -554,7 +598,8 @@
           updateVolSliderFill(d.volume);
         }
       } catch (e) {}
-      setTimeout(() => { volDragging = false; }, 350);
+      clearTimeout(volDragClearTimer);
+      volDragClearTimer = setTimeout(() => { volDragging = false; }, 350);
     }
 
     // ==================== BATTERY INDICATOR & 4-TIER ALERTS ====================
@@ -712,7 +757,7 @@
           const raw = window.PCMonitorNative.getBatteryJson();
           if (raw) {
             const b = JSON.parse(raw);
-            if (b && typeof b.pct === 'number') {
+            if (b && typeof b.pct === 'number' && b.pct >= 0) {
               window.__onNativeBattery(b.pct, !!b.charging);
             }
           }
@@ -1074,8 +1119,10 @@
     }
 
     function onVolCommit(val) {
+      clearTimeout(volDebounce);
       apiFetch('/api/volume?level=' + encodeURIComponent(val), { method: 'POST' }).catch(() => {});
-      setTimeout(() => { volDragging = false; }, 350);
+      clearTimeout(volDragClearTimer);
+      volDragClearTimer = setTimeout(() => { volDragging = false; }, 350);
     }
 
     async function toggleVolMute() {
@@ -1379,7 +1426,11 @@
     function renderPage1Stats(d) {
       if (!d) return;
       if (d.apps) {
-        ['steam', 'swgoh', 'stremio', 'ytmusic', 'taskmgr'].forEach(k => {
+        const gamesBtn = document.getElementById('btn-games');
+        if (gamesBtn) {
+          gamesBtn.classList.toggle('is-open', !!(d.apps.steam || d.apps.xbox || d.apps.epic || d.apps.ea || d.apps.ubisoft || d.apps.swgoh || d.activeApp));
+        }
+        ['stremio', 'ytmusic', 'taskmgr'].forEach(k => {
           const el = document.getElementById('btn-' + k);
           if (el) el.classList.toggle('is-open', !!d.apps[k]);
         });
@@ -1435,20 +1486,23 @@
           const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
           document.getElementById('mediaBar').style.width = pct.toFixed(1) + '%';
 
-          if (m.coverVersion !== lastCoverVersion) {
+          const img = document.getElementById('coverImg');
+          const fb = document.getElementById('coverFallback');
+          if (!m.hasCover) {
+            lastCoverVersion = -1;
+            img.style.display = 'none';
+            fb.style.display = 'block';
+          } else if (m.coverVersion !== lastCoverVersion) {
             lastCoverVersion = m.coverVersion;
-            const img = document.getElementById('coverImg');
-            const fb = document.getElementById('coverFallback');
-            if (m.hasCover) {
-              img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
-              img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
-              img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
-            } else {
-              img.style.display = 'none';
-              fb.style.display = 'block';
-            }
+            img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
+            img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
+            img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
+          } else if (img.complete && img.naturalWidth > 0 && img.style.display !== 'block') {
+            img.style.display = 'block';
+            fb.style.display = 'none';
           }
         } else {
+          lastCoverVersion = -1;
           document.getElementById('trackTitle').textContent = 'Sin reproducción';
           document.getElementById('trackArtist').textContent = 'Abrí YouTube Music en tu PC';
           document.getElementById('mediaSource').textContent = 'YOUTUBE MUSIC';

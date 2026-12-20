@@ -43,6 +43,7 @@ namespace PCMonitor
         private Label StatusLabel;
         private ComboBox ThemeCombo;
         private CheckBox StartupCheck;
+        private bool SuppressStartupEvent = false;
         private CheckBox AutoUsbCheck;
         private NumericUpDown SleepSecInput;
         private Button ReapplyUsbBtn;
@@ -132,7 +133,7 @@ namespace PCMonitor
             HeaderSubLbl = new Label();
             HeaderSubLbl.Text = "Panel de Control";
             HeaderSubLbl.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
-            HeaderSubLbl.Location = new Point(132, 18);
+            HeaderSubLbl.Location = new Point(Math.Max(144, HeaderTitleLbl.Right + 8), 18);
             HeaderSubLbl.AutoSize = true;
             this.Controls.Add(HeaderSubLbl);
 
@@ -379,6 +380,7 @@ namespace PCMonitor
             UrlBox = new TextBox();
             UrlBox.Multiline = true;
             UrlBox.ReadOnly = true;
+            UrlBox.ScrollBars = ScrollBars.Vertical;
             UrlBox.BorderStyle = BorderStyle.None;
             UrlBox.Font = new Font("Consolas", 9.8f, FontStyle.Bold);
             UrlBox.Dock = DockStyle.Fill;
@@ -414,6 +416,7 @@ namespace PCMonitor
             StartupCheck.Checked = Program.IsStartupEnabled();
             StartupCheck.CheckedChanged += delegate
             {
+                if (SuppressStartupEvent) return;
                 Program.SetStartupEnabled(StartupCheck.Checked);
                 Ctx.SyncStartupMenu();
             };
@@ -572,23 +575,37 @@ namespace PCMonitor
 
         public void SyncStartupCheckbox()
         {
-            StartupCheck.Checked = Program.IsStartupEnabled();
+            SuppressStartupEvent = true;
+            try
+            {
+                StartupCheck.Checked = Program.IsStartupEnabled();
+            }
+            finally
+            {
+                SuppressStartupEvent = false;
+            }
         }
 
         public void SyncDemoUi()
         {
             bool on = DemoSimulator.Enabled;
+            bool changed = false;
             SuppressDemoEvent = true;
             try
             {
                 if (DemoModeCheck != null && DemoModeCheck.Checked != on)
                 {
                     DemoModeCheck.Checked = on;
+                    changed = true;
                 }
             }
             finally
             {
                 SuppressDemoEvent = false;
+            }
+            if (changed && DemoFeedbackLbl != null)
+            {
+                DemoFeedbackLbl.Text = on ? "Modo Demo ACTIVADO. El celular muestra datos simulados." : "Modo Demo desactivado. Volvió a telemetría real.";
             }
             if (DemoBadgeLbl != null) DemoBadgeLbl.Visible = on;
             if (Ctx != null) Ctx.SyncDemoMenu();

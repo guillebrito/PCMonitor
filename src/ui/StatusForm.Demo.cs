@@ -58,14 +58,14 @@ namespace PCMonitor
 
             DemoFeedbackLbl = MakeMutedLabel(demoCard, "Estado: " + (DemoSimulator.Enabled ? "Activo" : "Inactivo"), 14, 170, 540, 20);
 
-            CardPanel infoCard = MakeCard(tab, 12, 220, 568, 126, "QUÉ INCLUYE LA SIMULACIÓN", false);
+            CardPanel infoCard = MakeCard(tab, 12, 220, 568, 152, "QUÉ INCLUYE LA SIMULACIÓN", false);
             MakeMutedLabel(
                 infoCard,
                 "• Telemetría animada: CPU/GPU/RAM/VRAM y FPS 95–145 en Cyberpunk 2077 (\"Fin de Juego\" abre el resumen post-sesión).\n" +
                 "• Discord voz: canales frecuentes (\"Squad Noche\", \"Ranked CS2\", \"AFK / Chill\") y 3 integrantes turnándose para hablar.\n" +
                 "• Fútbol en vivo: Boca vs River (con goles, tarjetas, cambios y penal errado), San Martín (T) vs Belgrano, Argentina vs Brasil y más.\n" +
                 "• Clima Tucumán con pronóstico por hora y canción activa en el reproductor.",
-                14, 30, 540, 86
+                14, 30, 540, 112
             );
         }
 

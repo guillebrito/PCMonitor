@@ -236,10 +236,13 @@ namespace PCMonitor
                 if (end > 0 && target > end) target = end;
                 long ticks = (long)(target * 10000000.0);
                 bool ok = AwaitOp(session.TryChangePlaybackPositionAsync(ticks));
-                lock (LockObj)
+                if (ok)
                 {
-                    PositionSec = target;
-                    LastTimelineUtc = DateTime.UtcNow;
+                    lock (LockObj)
+                    {
+                        PositionSec = target;
+                        LastTimelineUtc = DateTime.UtcNow;
+                    }
                 }
                 return ok;
             }
@@ -264,10 +267,13 @@ namespace PCMonitor
                 if (end > 0 && target > end) target = end;
                 long ticks = (long)(target * 10000000.0);
                 bool ok = AwaitOp(session.TryChangePlaybackPositionAsync(ticks));
-                lock (LockObj)
+                if (ok)
                 {
-                    PositionSec = target;
-                    LastTimelineUtc = DateTime.UtcNow;
+                    lock (LockObj)
+                    {
+                        PositionSec = target;
+                        LastTimelineUtc = DateTime.UtcNow;
+                    }
                 }
                 return ok;
             }

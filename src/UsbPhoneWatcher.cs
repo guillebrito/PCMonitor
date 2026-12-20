@@ -275,7 +275,11 @@ namespace PCMonitor
                 bool currentlyOn = fn.Contains("rndis") || (string.IsNullOrEmpty(fn) && IsUsbTetheringActiveOnWindows());
                 bool nextOn = !currentlyOn;
                 string cmd = nextOn ? "shell svc usb setFunctions rndis" : "shell svc usb setFunctions";
-                RunAdbCommand("-s " + ser + " " + cmd, 8000);
+                bool ok = RunAdbCommand("-s " + ser + " " + cmd, 8000);
+                if (!ok)
+                {
+                    return "{\"ok\":false,\"message\":\"No se pudo aplicar por ADB\"}";
+                }
 
                 // Re-apply ADB reverse tunnel after USB gadget re-enumeration
                 string capSer = ser;
@@ -296,7 +300,11 @@ namespace PCMonitor
             {
                 string cur = RunAdbShellOutput(ser, "settings get global wifi_on", 4000);
                 bool isOn = (cur == "1" || cur == "2");
-                RunAdbCommand("-s " + ser + (isOn ? " shell svc wifi disable" : " shell svc wifi enable"), 6000);
+                bool ok = RunAdbCommand("-s " + ser + (isOn ? " shell svc wifi disable" : " shell svc wifi enable"), 6000);
+                if (!ok)
+                {
+                    return "{\"ok\":false,\"message\":\"No se pudo aplicar por ADB\"}";
+                }
                 return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
                     + ",\"message\":\"" + (!isOn ? "Wi-Fi celular activado" : "Wi-Fi celular desactivado") + "\"}";
             }
@@ -304,7 +312,11 @@ namespace PCMonitor
             {
                 string cur = RunAdbShellOutput(ser, "settings get global mobile_data", 4000);
                 bool isOn = (cur == "1");
-                RunAdbCommand("-s " + ser + (isOn ? " shell svc data disable" : " shell svc data enable"), 6000);
+                bool ok = RunAdbCommand("-s " + ser + (isOn ? " shell svc data disable" : " shell svc data enable"), 6000);
+                if (!ok)
+                {
+                    return "{\"ok\":false,\"message\":\"No se pudo aplicar por ADB\"}";
+                }
                 return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
                     + ",\"message\":\"" + (!isOn ? "Datos móviles activados" : "Datos móviles desactivados") + "\"}";
             }
@@ -312,7 +324,11 @@ namespace PCMonitor
             {
                 string cur = RunAdbShellOutput(ser, "settings get global bluetooth_on", 4000);
                 bool isOn = (cur == "1" || cur == "2");
-                RunAdbCommand("-s " + ser + (isOn ? " shell svc bluetooth disable" : " shell svc bluetooth enable"), 6000);
+                bool ok = RunAdbCommand("-s " + ser + (isOn ? " shell svc bluetooth disable" : " shell svc bluetooth enable"), 6000);
+                if (!ok)
+                {
+                    return "{\"ok\":false,\"message\":\"No se pudo aplicar por ADB\"}";
+                }
                 return "{\"ok\":true,\"active\":" + (!isOn ? "true" : "false")
                     + ",\"message\":\"" + (!isOn ? "Bluetooth activado" : "Bluetooth desactivado") + "\"}";
             }

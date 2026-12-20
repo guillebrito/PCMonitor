@@ -39,6 +39,8 @@ namespace PCMonitor
         private string SelectedCityLat = "";
         private string SelectedCityLon = "";
         private bool SuppressAutoStadiumEvent = false;
+        private int CitySearchSeq = 0;
+        private bool SuppressCitySelectEvent = false;
 
         // Sub-tab 2: Botonera y Reglas
         private List<AppConfig.CustomButtonConfig> WorkingButtons = new List<AppConfig.CustomButtonConfig>();
@@ -228,6 +230,7 @@ namespace PCMonitor
             AttachDarkCombo(CityResultsCombo);
             CityResultsCombo.SelectedIndexChanged += delegate
             {
+                if (SuppressCitySelectEvent) return;
                 WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
                 if (opt != null)
                 {
@@ -258,23 +261,45 @@ namespace PCMonitor
                     WeatherFeedbackLbl.Text = "Escribí al menos 2 letras para buscar.";
                     return;
                 }
+                int seq = ++CitySearchSeq;
                 CitySearchBtn.Enabled = false;
                 WeatherFeedbackLbl.Text = "Buscando '" + q + "'...";
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     List<WidgetManager.CityOption> results = WidgetManager.SearchCities(q);
-                    if (this.IsDisposed) return;
+                    if (this.IsDisposed || this.Disposing) return;
                     try
                     {
                         this.BeginInvoke(new MethodInvoker(delegate
                         {
+                            if (this.IsDisposed || this.Disposing || seq != CitySearchSeq) return;
                             CitySearchBtn.Enabled = !WeatherAutoCheck.Checked;
                             CityResultsCombo.Items.Clear();
                             for (int i = 0; i < results.Count; i++) CityResultsCombo.Items.Add(results[i]);
                             if (results.Count > 0)
                             {
-                                CityResultsCombo.SelectedIndex = 0;
-                                WeatherFeedbackLbl.Text = results.Count + " resultados. Elegí uno y tocá Guardar.";
+                                bool keepAuto = WeatherAutoCheck.Checked;
+                                SuppressCitySelectEvent = true;
+                                try
+                                {
+                                    CityResultsCombo.SelectedIndex = 0;
+                                }
+                                finally
+                                {
+                                    SuppressCitySelectEvent = false;
+                                }
+                                if (keepAuto)
+                                {
+                                    WeatherFeedbackLbl.Text = results.Count + " resultados. Desactivá la detección automática para elegir.";
+                                }
+                                else
+                                {
+                                    WidgetManager.CityOption first = results[0];
+                                    SelectedCityName = first.Name;
+                                    SelectedCityLat = first.Lat;
+                                    SelectedCityLon = first.Lon;
+                                    WeatherFeedbackLbl.Text = results.Count + " resultados. Elegí uno y tocá Guardar.";
+                                }
                             }
                             else
                             {
@@ -451,7 +476,7 @@ namespace PCMonitor
         private void BuildSubDeckAndRules(Panel panel)
         {
             CardPanel deckCard = MakeCard(panel, 12, 2, 568, 240, "BOTONES DE PANTALLA 2", false);
-            DeckFeedbackLbl = MakeMutedLabel(deckCard, "Marcá la casilla para activar/desactivar", 250, 9, 304, 16);
+            DeckFeedbackLbl = MakeMutedLabel(deckCard, "Marcá la casilla para activar/desactivar", 250, 7, 304, 15);
             DeckFeedbackLbl.TextAlign = ContentAlignment.TopRight;
 
             Panel listFrame = new Panel();
@@ -485,10 +510,10 @@ namespace PCMonitor
             BtnDelete.Click += delegate { DeleteSelectedButton(); };
 
             // Right-side editor
-            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 24, 140);
+            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 26, 140);
             BtnEnabledCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
 
-            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 22, 92, 23, "secondary");
+            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 25, 92, 23, "secondary");
             BtnReplace.Click += delegate { ReplaceSelectedButton(); };
 
             MakeMutedLabel(deckCard, "Etiqueta:", 316, 48, 120, 14);
@@ -593,7 +618,7 @@ namespace PCMonitor
                 SaveRules("Regla quitada");
             };
 
-            RuleStremioMon2Check = MakeCheck(rulesCard, "Stremio: abrir en monitor secundario y presionar F (pantalla completa)", 14, 52, 434);
+            RuleStremioMon2Check = MakeCheck(rulesCard, "Stremio: abrir en su monitor configurado y presionar F (pantalla completa)", 14, 52, 434);
             RuleStremioMon2Check.CheckedChanged += delegate
             {
                 if (SuppressRuleEvents) return;
@@ -924,27 +949,50 @@ namespace PCMonitor
             if (idx < 0 || idx >= WorkingButtons.Count) return;
 
             AppConfig.CustomButtonConfig b = WorkingButtons[idx];
+            int kIdx = BtnKindCombo.SelectedIndex;
+            bool wasBuiltin = string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase);
+            bool wasFree = string.Equals(b.Kind, "free", StringComparison.OrdinalIgnoreCase) || (b.Id != null && b.Id.StartsWith("free_", StringComparison.OrdinalIgnoreCase));
+
+            if (kIdx == 0 && !wasBuiltin)
+            {
+                int prevIdx = 1;
+                if (string.Equals(b.Kind, "macro", StringComparison.OrdinalIgnoreCase)) prevIdx = 4;
+                else if (string.Equals(b.Kind, "free", StringComparison.OrdinalIgnoreCase)) prevIdx = 3;
+                else if (string.Equals(b.Kind, "url", StringComparison.OrdinalIgnoreCase)) prevIdx = 2;
+                else if (string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase)) prevIdx = 1;
+                SuppressBtnEdit = true;
+                try
+                {
+                    BtnKindCombo.SelectedIndex = prevIdx;
+                }
+                finally
+                {
+                    SuppressBtnEdit = false;
+                }
+                DeckFeedbackLbl.Text = "Usá 'Reemplazar' para elegir un botón integrado";
+                return;
+            }
+
             b.Enabled = BtnEnabledCheck.Checked;
             b.Label = BtnLabelBox.Text.Trim();
             b.Icon = BtnIconBox.Text.Trim();
 
-            int kIdx = BtnKindCombo.SelectedIndex;
-            bool wasBuiltin = string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase);
+            bool iconMutated = false;
+            bool targetMutated = false;
             if (kIdx == 0)
             {
-                if (!wasBuiltin)
-                {
-                    b.Kind = "builtin";
-                    b.Target = "";
-                }
                 UpdateSlotEditorMode(true, false, false);
             }
             else if (kIdx == 4)
             {
-                if (wasBuiltin) b.Id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                if (wasBuiltin || wasFree) b.Id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 b.Kind = "macro";
                 b.Target = BtnTargetBox.Text.Trim().ToUpperInvariant();
-                if (wasBuiltin || string.IsNullOrEmpty(b.Icon) || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase)) b.Icon = "macro";
+                if (wasBuiltin || wasFree || string.IsNullOrEmpty(b.Icon) || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase))
+                {
+                    b.Icon = "macro";
+                    iconMutated = true;
+                }
                 UpdateSlotEditorMode(false, false, true);
             }
             else if (kIdx == 3)
@@ -953,19 +1001,44 @@ namespace PCMonitor
                 b.Kind = "free";
                 b.Icon = "free";
                 b.Target = "";
+                iconMutated = true;
+                targetMutated = true;
                 UpdateSlotEditorMode(false, true, false);
             }
             else
             {
-                if (wasBuiltin) b.Id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                if (wasBuiltin || wasFree) b.Id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 b.Kind = (kIdx == 2) ? "url" : "app";
                 b.Target = BtnTargetBox.Text.Trim();
-                if (wasBuiltin || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "macro", StringComparison.OrdinalIgnoreCase))
+                if (wasBuiltin || wasFree || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "macro", StringComparison.OrdinalIgnoreCase))
                 {
-                    b.Icon = (b.Kind == "url") ? "web" : "";
+                    b.Icon = "";
+                    iconMutated = true;
                 }
                 UpdateSlotEditorMode(false, false, false);
             }
+
+            if ((iconMutated && !string.Equals(BtnIconBox.Text, b.Icon ?? "", StringComparison.Ordinal))
+                || (targetMutated && !string.Equals(BtnTargetBox.Text, b.Target ?? "", StringComparison.Ordinal)))
+            {
+                SuppressBtnEdit = true;
+                try
+                {
+                    if (iconMutated && !string.Equals(BtnIconBox.Text, b.Icon ?? "", StringComparison.Ordinal))
+                    {
+                        BtnIconBox.Text = b.Icon ?? "";
+                    }
+                    if (targetMutated && !string.Equals(BtnTargetBox.Text, b.Target ?? "", StringComparison.Ordinal))
+                    {
+                        BtnTargetBox.Text = b.Target ?? "";
+                    }
+                }
+                finally
+                {
+                    SuppressBtnEdit = false;
+                }
+            }
+
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
             ButtonsListBox.Invalidate();
@@ -1163,7 +1236,8 @@ namespace PCMonitor
         {
             int idx = ButtonsListBox.SelectedIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
-            if (string.Equals(WorkingButtons[idx].Kind, "builtin", StringComparison.OrdinalIgnoreCase)) return;
+            AppConfig.CustomButtonConfig b = WorkingButtons[idx];
+            if (string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase)) return;
 
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
@@ -1172,17 +1246,32 @@ namespace PCMonitor
                 if (ofd.ShowDialog(this) == DialogResult.OK)
                 {
                     SuppressBtnEdit = true;
-                    BtnKindCombo.SelectedIndex = 1;
-                    WorkingButtons[idx].Kind = "app";
-                    BtnTargetBox.Text = ofd.FileName;
-                    WorkingButtons[idx].Target = ofd.FileName;
-                    if (WorkingButtons[idx].Label == "Nuevo acceso" || WorkingButtons[idx].Label == "Nuevo botón" || string.IsNullOrEmpty(WorkingButtons[idx].Label))
+                    try
                     {
-                        string name = Path.GetFileNameWithoutExtension(ofd.FileName);
-                        BtnLabelBox.Text = name;
-                        WorkingButtons[idx].Label = name;
+                        if (string.Equals(b.Kind, "free", StringComparison.OrdinalIgnoreCase) || (b.Id != null && b.Id.StartsWith("free_", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            b.Id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                        }
+                        BtnKindCombo.SelectedIndex = 1;
+                        b.Kind = "app";
+                        BtnTargetBox.Text = ofd.FileName;
+                        b.Target = ofd.FileName;
+                        if (string.Equals(b.Icon, "web", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "free", StringComparison.OrdinalIgnoreCase) || string.Equals(b.Icon, "macro", StringComparison.OrdinalIgnoreCase))
+                        {
+                            b.Icon = "";
+                            BtnIconBox.Text = "";
+                        }
+                        if (b.Label == "Nuevo acceso" || b.Label == "Nuevo botón" || string.IsNullOrEmpty(b.Label))
+                        {
+                            string name = Path.GetFileNameWithoutExtension(ofd.FileName);
+                            BtnLabelBox.Text = name;
+                            b.Label = name;
+                        }
                     }
-                    SuppressBtnEdit = false;
+                    finally
+                    {
+                        SuppressBtnEdit = false;
+                    }
                     ButtonsListBox.Invalidate();
                     DeckFeedbackLbl.Text = "Ejecutable asignado (sin guardar)";
                 }
@@ -1208,6 +1297,11 @@ namespace PCMonitor
 
         private void SaveButtonsToConfig()
         {
+            if (WorkingButtons.Count == 0)
+            {
+                DeckFeedbackLbl.Text = "Debe haber al menos 1 botón en la botonera";
+                return;
+            }
             List<AppConfig.CustomButtonConfig> toSave = new List<AppConfig.CustomButtonConfig>(WorkingButtons.Count);
             for (int i = 0; i < WorkingButtons.Count; i++)
             {
@@ -1215,10 +1309,16 @@ namespace PCMonitor
                 if (string.IsNullOrEmpty(b.Label)) b.Label = b.Id;
                 toSave.Add(b.Clone());
             }
-            AppConfig.CustomButtons = toSave;
-            AppConfig.Save(Program.BaseDir);
-            Program.InvalidateStatsCache();
-            DeckFeedbackLbl.Text = "Botonera guardada (" + toSave.Count + " botones)";
+            AppConfig.SetCustomButtons(toSave);
+            if (AppConfig.Save(Program.BaseDir))
+            {
+                Program.InvalidateStatsCache();
+                DeckFeedbackLbl.Text = "Botonera guardada (" + toSave.Count + " botones)";
+            }
+            else
+            {
+                DeckFeedbackLbl.Text = "Error al guardar la botonera en disco";
+            }
         }
 
         private void LoadRulesFromConfig()

@@ -11,9 +11,9 @@ namespace PCMonitor
 {
     static class TempHistoryManager
     {
-        private const int SampleIntervalSeconds = 1800; // 30 minutes
-        private const int MinStartupSkipMinutes = 25;
-        private const int MaxRecentSamples = 48;        // ~24 hours
+        private const int SampleIntervalSeconds = 300; // 5 minutes
+        private const int MinStartupSkipMinutes = 4;
+        private const int MaxRecentSamples = 288;       // ~24 hours
         private const int MaxActiveDays = 400;
         private const int DailyViewCount = 30;
         private const int WeeklyViewCount = 16;
@@ -219,19 +219,21 @@ namespace PCMonitor
                 return;
             }
 
-            // Initial sample only if last sample was older than 25 min
+            // Initial sample only if last sample was older than 4 min
             bool needInitial = true;
             lock (DataLock)
             {
                 if (LastSampleTsMs > 0)
                 {
                     long nowMs = ToUnixMs(DateTime.UtcNow);
-                    if ((nowMs - LastSampleTsMs) < (long)MinStartupSkipMinutes * 60L * 1000L)
+                    long maxWaitMs = (long)SampleIntervalSeconds * 1000L;
+                    if (nowMs >= LastSampleTsMs && (nowMs - LastSampleTsMs) < (long)MinStartupSkipMinutes * 60L * 1000L)
                     {
                         needInitial = false;
-                        long targetMs = LastSampleTsMs + (long)SampleIntervalSeconds * 1000L;
+                        long targetMs = LastSampleTsMs + maxWaitMs;
                         long waitMs = targetMs - nowMs;
                         if (waitMs < 5000) waitMs = 5000;
+                        if (waitMs > maxWaitMs) waitMs = maxWaitMs;
                         NextSampleUtc = DateTime.UtcNow.AddMilliseconds(waitMs);
                     }
                 }
@@ -585,8 +587,8 @@ namespace PCMonitor
                     if (!DateTime.TryParseExact(dayKeys[i], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt)) continue;
                     DateTime mon = StartOfIsoWeek(dt);
                     DateTime sun = mon.AddDays(6);
-                    int isoWeek = cal.GetWeekOfYear(dt, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
                     DateTime thu = mon.AddDays(3);
+                    int isoWeek = cal.GetWeekOfYear(thu, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
                     string wKey = thu.Year.ToString("0000", CultureInfo.InvariantCulture) + "-W" + isoWeek.ToString("00", CultureInfo.InvariantCulture);
 
                     MonthArchiveRecord wRec;
@@ -680,7 +682,7 @@ namespace PCMonitor
 
                 StringBuilder sb = new StringBuilder();
                 sb.Append("{\"ok\":true,");
-                sb.Append("\"sampleIntervalMin\":30,");
+                sb.Append("\"sampleIntervalMin\":5,");
                 sb.Append("\"lastSampleTs\":").Append(LastSampleTsMs.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append("\"nextSampleInSec\":").Append(nextSec.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append("\"current\":").Append(LastLiveSample != null ? FormatSampleJson(LastLiveSample) : "null").Append(",");

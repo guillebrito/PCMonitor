@@ -1558,7 +1558,7 @@
             ${weatherSvg(meta.icon, 36)}
             <div>
               <div class="df-hero-date">${dayLabel}</div>
-              <div class="df-hero-desc">${meta.desc}</div>
+              <div class="df-hero-desc">${escMd(meta.label)}</div>
             </div>
           </div>
           <div class="df-hero-right">
@@ -2471,7 +2471,8 @@
         const curPhase = getMatchLivePhase(item.ev);
         const hasPrevPhase = knownWatchedPhases.has(item.id);
         const prevPhase = knownWatchedPhases.get(item.id);
-        const watched = isMatchWatched(item.id, item.ev);
+        const wasAutoWatched = (prevState === 'in' && curState === 'post' && !unwatchedAutoMatchIds.has(String(item.id)) && !finalShownIds.has(item.id) && isDefaultWatchedMatch(item.ev));
+        const watched = isMatchWatched(item.id, item.ev) || wasAutoWatched;
 
         if (watched) {
           const comp = item.ev.competitions && item.ev.competitions[0];
@@ -2560,9 +2561,12 @@
           }
 
           if (scoresBootstrapped && prevState === 'in' && curState === 'post' && !finalShownIds.has(item.id)) {
+            const isTitleFinal = isTitleFinalEvent(item.ev, item.tag);
             finalShownIds.add(item.id);
-            celebratedChampIds.add(item.id);
-            enqueueMatchFinalOverlay(item);
+            if (!isTitleFinal) {
+              celebratedChampIds.add(item.id);
+              enqueueMatchFinalOverlay(item);
+            }
             watchedMatchIds.delete(String(item.id));
             knownWatchedCardKeys.delete(item.id);
             knownWatchedPhases.delete(item.id);
@@ -2798,11 +2802,15 @@
         try {
           const raw = localStorage.getItem(GEO_CACHE_KEY);
           const cur = raw ? JSON.parse(raw) : null;
-          if (!cur || cur.city !== prefs.weatherCity) {
+          const manualLat = (prefs.weatherLat !== undefined && prefs.weatherLat !== null && String(prefs.weatherLat).trim() !== '') ? String(prefs.weatherLat).trim() : '';
+          const manualLon = (prefs.weatherLon !== undefined && prefs.weatherLon !== null && String(prefs.weatherLon).trim() !== '') ? String(prefs.weatherLon).trim() : '';
+          const nextLat = manualLat || (cur && cur.lat) || '-26.816';
+          const nextLon = manualLon || (cur && cur.lon) || '-65.2154';
+          if (!cur || cur.city !== prefs.weatherCity || (manualLat && String(cur.lat) !== manualLat) || (manualLon && String(cur.lon) !== manualLon)) {
             localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({
               city: prefs.weatherCity,
-              lat: (cur && cur.lat) || '-26.816',
-              lon: (cur && cur.lon) || '-65.2154',
+              lat: nextLat,
+              lon: nextLon,
               ts: Date.now()
             }));
           }
@@ -3039,44 +3047,74 @@
       return annual ? [annual, ...renamed] : renamed;
     }
 
+    const LEAGUE_CACHE_LIVE_TTL_MS = 2 * 60 * 1000;
+    const LEAGUE_CACHE_IDLE_TTL_MS = 10 * 60 * 1000;
+    const LEAGUE_CACHE_FAIL_TTL_MS = 10 * 1000;
+
+    function leagueHasLiveMatch(data) {
+      const boards = data && Array.isArray(data.scoreboards) ? data.scoreboards : [];
+      for (let i = 0; i < boards.length; i++) {
+        const evs = boards[i] && Array.isArray(boards[i].events) ? boards[i].events : [];
+        if (evs.some(ev => ev && getEventStatus(ev).state === 'in')) return true;
+      }
+      return false;
+    }
+
+    function isLeagueCacheFresh(entry) {
+      if (!entry || !entry.data || typeof entry.ts !== 'number') return false;
+      const age = Date.now() - entry.ts;
+      if (!entry.data.ok) return age < LEAGUE_CACHE_FAIL_TTL_MS;
+      const ttl = leagueHasLiveMatch(entry.data) ? LEAGUE_CACHE_LIVE_TTL_MS : LEAGUE_CACHE_IDLE_TTL_MS;
+      return age < ttl;
+    }
+
     async function openTorneo(slug) {
       selectedLeagueSlug = slug;
       selectedLeagueGroupIdx = 0;
       selectedLeagueSub = 'standings';
       selectedFixtureView = 'bracket';
+
+      const cached = leagueDataCache[slug];
+      if (cached && cached.data && !cached.data.ok && !isLeagueCacheFresh(cached)) {
+        delete leagueDataCache[slug];
+      }
+      const activeCached = leagueDataCache[slug];
+      if (activeCached && activeCached.data && activeCached.data.ok) {
+        const groups = getEffectiveStandingsGroups(activeCached.data);
+        if (!groups.length) selectedLeagueSub = 'fixture';
+      }
       renderLeagueDetail();
 
-      if (!leagueDataCache[slug]) {
-        try {
-          let data = null;
-          if (IS_NATIVE_APK && pcOfflineMode) {
-            data = await fetchStandaloneLeague(slug);
-          } else {
-            try {
-              const res = await apiFetch('/api/league?slug=' + encodeURIComponent(slug), { cache: 'no-store' });
-              data = await res.json();
-            } catch (err) {
-              if (IS_NATIVE_APK) data = await fetchStandaloneLeague(slug);
-              else throw err;
-            }
+      if (isLeagueCacheFresh(activeCached)) return;
+
+      try {
+        let data = null;
+        if (IS_NATIVE_APK && pcOfflineMode) {
+          data = await fetchStandaloneLeague(slug);
+        } else {
+          try {
+            const res = await apiFetch('/api/league?slug=' + encodeURIComponent(slug), { cache: 'no-store' });
+            data = await res.json();
+          } catch (err) {
+            if (IS_NATIVE_APK) data = await fetchStandaloneLeague(slug);
+            else throw err;
           }
-          if (data && data.ok) {
-            leagueDataCache[slug] = data;
+        }
+        if (data && data.ok) {
+          leagueDataCache[slug] = { ts: Date.now(), data: data };
+          if (selectedLeagueSlug === slug) {
             const groups = getEffectiveStandingsGroups(data);
             if (!groups.length) selectedLeagueSub = 'fixture';
-          } else {
-            leagueDataCache[slug] = { ok: false };
           }
-        } catch (e) {
-          leagueDataCache[slug] = { ok: false };
+        } else if (!activeCached || !activeCached.data || !activeCached.data.ok) {
+          leagueDataCache[slug] = { ts: Date.now(), data: { ok: false } };
         }
-        if (selectedLeagueSlug === slug && activeFutbolTab === 'torneos') {
-          renderLeagueDetail();
+      } catch (e) {
+        if (!activeCached || !activeCached.data || !activeCached.data.ok) {
+          leagueDataCache[slug] = { ts: Date.now(), data: { ok: false } };
         }
-      } else {
-        const d = leagueDataCache[slug];
-        const groups = getEffectiveStandingsGroups(d);
-        if (!groups.length) selectedLeagueSub = 'fixture';
+      }
+      if (selectedLeagueSlug === slug && activeFutbolTab === 'torneos') {
         renderLeagueDetail();
       }
     }
@@ -3736,7 +3774,8 @@
       const tv = document.getElementById('torneosView');
       if (!tv || !selectedLeagueSlug) return;
       const meta = TORNEOS_CATALOG.find(t => t.slug === selectedLeagueSlug) || { slug: selectedLeagueSlug, tag: 'TORNEO', cls: 'lpf', name: selectedLeagueSlug };
-      const data = leagueDataCache[selectedLeagueSlug];
+      const cachedLeague = leagueDataCache[selectedLeagueSlug];
+      const data = cachedLeague && cachedLeague.data ? cachedLeague.data : null;
 
       const subTabsHtml = `
         <div class="ld-subtabs">
@@ -4343,12 +4382,12 @@
 
       const fetched = await mapLimit(histTasks, 6, async (t) => {
         const d = await safeNativeJson(t.url);
-        return (d && Array.isArray(d.events) && d.events.length) ? { list: t.list, tag: t.tag, data: d } : null;
+        return (d && Array.isArray(d.events) && d.events.length) ? { list: t.list, tag: t.tag, arg1Only: !!t.arg1Only, data: d } : null;
       });
       const newArg = [], newSel = [], newEur = [], newOtros = [];
       fetched.forEach(item => {
         if (!item) return;
-        if (item.list === 'arg') newArg.push({ tag: item.tag, data: item.data });
+        if (item.list === 'arg') newArg.push({ tag: item.tag, arg1Only: !!item.arg1Only, data: item.data });
         else if (item.list === 'sel') newSel.push({ tag: item.tag, data: item.data });
         else if (item.list === 'eur') newEur.push({ tag: item.tag, data: item.data });
         else if (item.list === 'otros') newOtros.push({ tag: item.tag, data: item.data });

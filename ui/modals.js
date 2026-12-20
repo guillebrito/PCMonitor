@@ -335,13 +335,16 @@
         sl.addEventListener('touchend', finishSlide, { passive: true });
       }
       if (stage) {
+        let pipSwiped = false;
         stage.addEventListener('touchstart', (e) => {
+          pipSwiped = false;
           if (e.touches && e.touches[0]) {
             sx = e.touches[0].clientX;
             sy = e.touches[0].clientY;
           }
         }, { passive: true });
         stage.addEventListener('click', (e) => {
+          if (pipSwiped) { pipSwiped = false; return; }
           if (e.target && e.target.closest && e.target.closest('.pip-top-bar, .pip-center-ctrls, .pip-bot-wrap')) return;
           togglePipHud();
         });
@@ -349,7 +352,7 @@
           if (e.changedTouches && e.changedTouches[0]) {
             const dx = Math.abs(e.changedTouches[0].clientX - sx);
             const dy = Math.abs(e.changedTouches[0].clientY - sy);
-            if (dx > 18 || dy > 18) return; // Swipe gesture, don't toggle
+            if (dx > 18 || dy > 18) pipSwiped = true; // Swipe gesture, don't toggle
           }
         }, { passive: true });
       }
@@ -534,8 +537,8 @@
 
     // ==================== FEATURE #3: DYNAMIC CUSTOM DECK BUTTONS ====================
     const DECK_BUILTIN_ID_MAP = {
-      steam: 'btn-steam',
-      swgoh: 'btn-swgoh',
+      games: 'btn-games',
+      steam: 'btn-games',
       stremio: 'btn-stremio',
       ytmusic: 'btn-ytmusic',
       discord: 'btn-discord',
@@ -617,6 +620,8 @@
       xbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M6.8 6.8c2.2 1.2 4.1 3.1 5.2 5.2 1.1-2.1 3-4 5.2-5.2"/><path d="M6.2 17.5c1.3-2.6 3.3-4.6 5.8-5.5 2.5.9 4.5 2.9 5.8 5.5"/></svg>',
       epic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v11l-8 5-8-5V4z"/><path d="M9 8h6M9 12h4M9 8v8"/></svg>',
       ea: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M6.5 15h4M7.5 12h3.5M8.5 9h3.5"/><path d="M13 15l2.5-6 2.5 6"/><path d="M14 13h3"/></svg>',
+      games: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>',
+      swgoh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="12 7 13.6 10.6 17.5 11 14.5 13.6 15.4 17.4 12 15.3 8.6 17.4 9.5 13.6 6.5 11 10.4 10.6 12 7" fill="currentColor" stroke="none"/></svg>',
       free: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
       discordmute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
       discorddeafen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M3 18v-6a9 9 0 0 1 13.5-7.8M21 12v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
@@ -768,7 +773,7 @@
         const kind = String(b.kind || '').toLowerCase();
         if (builtinDeckNodes[key] && kind !== 'free') {
           const el = builtinDeckNodes[key];
-          if (key === 'steam') el.onclick = () => openGamesModal();
+          if (key === 'games' || key === 'steam') el.onclick = () => openGamesModal();
           else if (key === 'discord') el.onclick = () => openDiscordModal();
           else if (key === 'audiohub') el.onclick = function () { flashBtn(this); openAudioHubModal(); };
           else if (key === 'power') el.onclick = () => openPowerModal();
@@ -782,7 +787,7 @@
           frag.appendChild(el);
         } else {
           const btnEl = document.createElement('button');
-          const isFree = (kind === 'free' || key === 'free_1' || key === 'free_2');
+          const isFree = (kind === 'free' || key === 'free_1' || key === 'free_2' || key.startsWith('free_'));
           btnEl.className = 'sd-btn ' + (isFree ? 'sd-free' : 'sd-custom');
           btnEl.id = 'btn-' + key;
           btnEl.innerHTML = (isFree ? PRESET_ICON_SVGS.free : buildCustomButtonIconHtml(b)) + `<span>${escMd(b.label || (isFree ? 'Libre' : key))}</span>`;
@@ -1989,6 +1994,7 @@
     ];
     const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
     let prefsBackupLoadedOnce = false;
+    let prefsBackupInFlight = false;
     let prefsBackupUploadTimer = null;
 
     function collectTrackedPhonePrefs() {
@@ -2019,6 +2025,7 @@
     }
 
     function schedulePrefsBackupUpload() {
+      try { localStorage.setItem(PREFS_UPDATED_AT_KEY, String(Date.now())); } catch (e) {}
       if (pcOfflineMode) return;
       clearTimeout(prefsBackupUploadTimer);
       prefsBackupUploadTimer = setTimeout(() => {
@@ -2027,12 +2034,13 @@
     }
 
     async function syncPrefsBackupOnConnect() {
-      if (prefsBackupLoadedOnce || pcOfflineMode) return;
-      prefsBackupLoadedOnce = true;
+      if (prefsBackupLoadedOnce || prefsBackupInFlight || pcOfflineMode) return;
+      prefsBackupInFlight = true;
       try {
         const res = await apiFetch('/api/prefs/backup', { cache: 'no-store' });
         if (!res.ok) return;
         const remote = await res.json();
+        prefsBackupLoadedOnce = true;
         const localUpdated = parseInt(localStorage.getItem(PREFS_UPDATED_AT_KEY) || '0', 10) || 0;
         const localPrefs = collectTrackedPhonePrefs();
         const localEmpty = Object.keys(localPrefs).length === 0;
@@ -2053,6 +2061,33 @@
               configuredFavTeams = loadConfiguredFavTeams();
               configuredFavTeamsNorm = configuredFavTeams.map(normTeamText).filter(Boolean);
               hiddenMatchesByTab = loadHiddenMatchesByTab();
+              try {
+                const rawTab = localStorage.getItem(FUTBOL_TAB_KEY);
+                const validTabs = (typeof ALL_FUTBOL_TABS !== 'undefined' && Array.isArray(ALL_FUTBOL_TABS))
+                  ? ALL_FUTBOL_TABS : ['arg', 'boca', 'selecciones', 'europa', 'otros', 'torneos'];
+                const nextTab = validTabs.includes(rawTab) ? rawTab : 'arg';
+                if (typeof selectFutbolTab === 'function') selectFutbolTab(nextTab, false);
+                else activeFutbolTab = nextTab;
+              } catch (e) {}
+              try {
+                autoRotateOn = (localStorage.getItem(FUTBOL_AUTO_KEY) === '1');
+                if (typeof syncAutoRotateUI === 'function') syncAutoRotateUI();
+              } catch (e) {}
+              try {
+                const rawW = JSON.parse(localStorage.getItem(WATCHED_MATCHES_KEY) || '[]');
+                watchedMatchIds.clear();
+                if (Array.isArray(rawW)) rawW.slice(-30).forEach(x => watchedMatchIds.add(String(x)));
+              } catch (e) {}
+              try {
+                const rawU = JSON.parse(localStorage.getItem(UNWATCHED_AUTO_KEY) || '[]');
+                unwatchedAutoMatchIds.clear();
+                if (Array.isArray(rawU)) rawU.slice(-40).forEach(x => unwatchedAutoMatchIds.add(String(x)));
+              } catch (e) {}
+              try {
+                const rawSub = localStorage.getItem(MD_SUBS_KEY);
+                mdShowSubs = (rawSub === null ? true : rawSub === '1');
+              } catch (e) {}
+              if (typeof syncMdWatchBtnUI === 'function') syncMdWatchBtnUI();
               if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
                 renderFutbolSection(lastWidgetsData);
               }
@@ -2063,7 +2098,10 @@
         if (!localEmpty) {
           schedulePrefsBackupUpload();
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        prefsBackupInFlight = false;
+      }
     }
 
     // ==================== TEMPERATURE HISTORY (MAINTENANCE) ====================
@@ -2084,7 +2122,7 @@
       monthly: 'Mes',
       weekly: 'Semana',
       daily: 'Día',
-      recent: '30m'
+      recent: '5m'
     };
 
     function openTempDataModal() {
@@ -2113,8 +2151,8 @@
       if (cb) cb.textContent = 'Limpiar';
     }
 
-    function openTempHistoryModal() {
-      thSensor = 'both';
+    function openTempHistoryModal(sensor) {
+      thSensor = (sensor === 'gpu' || sensor === 'cpu' || sensor === 'both') ? sensor : 'both';
       const modal = document.getElementById('tempHistoryModal');
       if (!modal) return;
       closeTempDataModal();
@@ -2228,7 +2266,7 @@
       const abOn = !!(lastStatsData && lastStatsData.afterburner);
 
       if (!items || !items.length) {
-        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 30 min o tocá <b>🔍</b>.</div>';
+        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 5 min o tocá <b>🔍</b>.</div>';
         return;
       }
 

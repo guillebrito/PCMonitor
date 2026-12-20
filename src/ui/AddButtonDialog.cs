@@ -351,7 +351,7 @@ namespace PCMonitor
             AllPresets.Add(new ButtonPreset("demo", "Modo Demo", "PCMonitor", "Activa o desactiva el simulador de métricas y partidos", "builtin", "", "demo"));
 
             // Apps y Webs
-            AllPresets.Add(new ButtonPreset("steam", "Steam", "Apps y Webs", "Abre el Lanzador de Juegos (Steam y otros launchers)", "builtin", "", "steam"));
+            AllPresets.Add(new ButtonPreset("games", "Juegos", "Apps y Webs", "Abre el Lanzador de Juegos (Steam, Xbox, Epic, EA y Ubisoft)", "builtin", "", "games"));
             AllPresets.Add(new ButtonPreset("swgoh", "SWGoH", "Apps y Webs", "Abre o cierra Star Wars: Galaxy of Heroes", "builtin", "", "swgoh"));
             AllPresets.Add(new ButtonPreset("stremio", "Stremio", "Apps y Webs", "Abre o cierra Stremio", "builtin", "", "stremio"));
             AllPresets.Add(new ButtonPreset("ytmusic", "YT Music", "Apps y Webs", "Abre o cierra YouTube Music", "builtin", "", "ytmusic"));

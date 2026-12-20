@@ -30,6 +30,7 @@ namespace PCMonitor
             TrayMenu.Renderer = MenuRenderer;
             TrayMenu.BackColor = p.Card;
             TrayMenu.ForeColor = p.Text;
+            TrayMenu.Opening += delegate { SyncDemoMenu(); SyncStartupMenu(); };
 
             ToolStripMenuItem openItem = new ToolStripMenuItem("Abrir PCMonitor");
             openItem.Font = new Font(openItem.Font, FontStyle.Bold);

@@ -1154,8 +1154,8 @@ namespace PCMonitor
             string[] gpuTiers = new string[] { "idle", "idle", "medium", "high", "high", "idle", "idle", "medium", "high", "idle", "idle", "idle" };
             for (int i = 0; i < cpuTiers.Length; i++)
             {
-                DateTime t = now.AddMinutes(-30 * i);
-                long ts = nowMs - (long)i * 1800000L;
+                DateTime t = now.AddMinutes(-5 * i);
+                long ts = nowMs - (long)i * 300000L;
                 string ctr = cpuTiers[i];
                 string gtr = gpuTiers[i];
                 string tr = (ctr == "high" || gtr == "high") ? "high" : ((ctr == "medium" || gtr == "medium") ? "medium" : "idle");
@@ -1177,7 +1177,7 @@ namespace PCMonitor
             }
             recent.Append("]");
 
-            return "{\"ok\":true,\"demo\":true,\"sampleIntervalMin\":30,\"lastSampleTs\":" + nowMs.ToString(CultureInfo.InvariantCulture)
+            return "{\"ok\":true,\"demo\":true,\"sampleIntervalMin\":5,\"lastSampleTs\":" + nowMs.ToString(CultureInfo.InvariantCulture)
                 + ",\"nextSampleInSec\":1320,\"current\":null,"
                 + "\"daily\":" + daily.ToString()
                 + ",\"weekly\":" + weekly.ToString()

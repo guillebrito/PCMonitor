@@ -67,6 +67,21 @@ namespace PCMonitor
             get { lock (StateLock) { return Connected; } }
         }
 
+        public static int CurrentInputVolume
+        {
+            get { lock (StateLock) { return InputVolume; } }
+        }
+
+        public static int CurrentOutputVolume
+        {
+            get { lock (StateLock) { return OutputVolume; } }
+        }
+
+        public static bool CurrentNoiseSuppression
+        {
+            get { lock (StateLock) { return NoiseSuppression; } }
+        }
+
         private static string ConfigPath
         {
             get { return Path.Combine(Program.BaseDir, "discord.json"); }
@@ -225,11 +240,11 @@ namespace PCMonitor
             Participants.Clear();
         }
 
-        private static void SendFrame(int opcode, string json)
+        private static bool SendFrame(int opcode, string json)
         {
             lock (PipeLock)
             {
-                if (Pipe == null || !Pipe.IsConnected) return;
+                if (Pipe == null || !Pipe.IsConnected) return false;
                 byte[] payload = Encoding.UTF8.GetBytes(json);
                 byte[] header = new byte[8];
                 System.Buffer.BlockCopy(BitConverter.GetBytes(opcode), 0, header, 0, 4);
@@ -237,6 +252,7 @@ namespace PCMonitor
                 Pipe.Write(header, 0, 8);
                 Pipe.Write(payload, 0, payload.Length);
                 Pipe.Flush();
+                return true;
             }
         }
 
@@ -993,74 +1009,116 @@ namespace PCMonitor
 
         public static string ToggleVoiceMode()
         {
+            string prev;
             string target;
             lock (StateLock)
             {
+                if (!Connected) return "";
+                prev = VoiceMode;
                 target = (VoiceMode == "PUSH_TO_TALK") ? "VOICE_ACTIVITY" : "PUSH_TO_TALK";
                 VoiceMode = target;
             }
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mode\":{\"type\":\"" + target + "\"}},\"nonce\":\"vm_" + (NonceCounter++) + "\"}";
-                SendFrame(1, json);
+                if (!SendFrame(1, json))
+                {
+                    lock (StateLock) { VoiceMode = prev; }
+                    return "";
+                }
+                return target;
             }
             catch (Exception ex)
             {
+                lock (StateLock) { VoiceMode = prev; }
                 AppLogger.LogError("DiscordRpcManager.ToggleVoiceMode", ex);
+                return "";
             }
-            return target;
         }
 
-        public static int SetInputVolume(int vol)
+        public static bool SetInputVolume(int vol)
         {
             int clamped = Clamp(vol, 0, 100);
-            lock (StateLock) { InputVolume = clamped; }
+            int prev;
+            lock (StateLock)
+            {
+                if (!Connected) return false;
+                prev = InputVolume;
+                InputVolume = clamped;
+            }
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"input\":{\"volume\":" + clamped + "}},\"nonce\":\"iv_" + (NonceCounter++) + "\"}";
-                SendFrame(1, json);
+                if (!SendFrame(1, json))
+                {
+                    lock (StateLock) { InputVolume = prev; }
+                    return false;
+                }
+                return true;
             }
             catch (Exception ex)
             {
+                lock (StateLock) { InputVolume = prev; }
                 AppLogger.LogError("DiscordRpcManager.SetInputVolume", ex);
+                return false;
             }
-            return clamped;
         }
 
-        public static int SetOutputVolume(int vol)
+        public static bool SetOutputVolume(int vol)
         {
             int clamped = Clamp(vol, 0, 200);
-            lock (StateLock) { OutputVolume = clamped; }
+            int prev;
+            lock (StateLock)
+            {
+                if (!Connected) return false;
+                prev = OutputVolume;
+                OutputVolume = clamped;
+            }
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"output\":{\"volume\":" + clamped + "}},\"nonce\":\"ov_" + (NonceCounter++) + "\"}";
-                SendFrame(1, json);
+                if (!SendFrame(1, json))
+                {
+                    lock (StateLock) { OutputVolume = prev; }
+                    return false;
+                }
+                return true;
             }
             catch (Exception ex)
             {
+                lock (StateLock) { OutputVolume = prev; }
                 AppLogger.LogError("DiscordRpcManager.SetOutputVolume", ex);
+                return false;
             }
-            return clamped;
         }
 
         public static bool ToggleNoiseSuppression()
         {
+            bool prev;
             bool target;
             lock (StateLock)
             {
+                if (!Connected) return false;
+                prev = NoiseSuppression;
                 target = !NoiseSuppression;
                 NoiseSuppression = target;
             }
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"noise_suppression\":" + (target ? "true" : "false") + "},\"nonce\":\"ns_" + (NonceCounter++) + "\"}";
-                SendFrame(1, json);
+                if (!SendFrame(1, json))
+                {
+                    lock (StateLock) { NoiseSuppression = prev; }
+                    return false;
+                }
+                return true;
             }
             catch (Exception ex)
             {
+                lock (StateLock) { NoiseSuppression = prev; }
                 AppLogger.LogError("DiscordRpcManager.ToggleNoiseSuppression", ex);
+                return false;
             }
-            return target;
         }
 
         public static bool SetUserVoice(string userId, int volume, bool mute)

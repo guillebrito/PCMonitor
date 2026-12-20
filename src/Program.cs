@@ -302,6 +302,7 @@ namespace PCMonitor
             BaseDir = AppDomain.CurrentDomain.BaseDirectory;
             AppLogger.Init(BaseDir);
             AppConfig.Load(BaseDir);
+            if (AppConfig.DemoMode) DemoSimulator.SetEnabled(true);
             Port = AppConfig.Port;
 
             for (int i = 0; i < args.Length; i++)
@@ -886,6 +887,16 @@ namespace PCMonitor
             return true;
         }
 
+        private static bool ResolveBuiltinUseSecondary(string id, bool defaultSecondary)
+        {
+            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(id);
+            if (btn == null || string.IsNullOrEmpty(btn.Monitor)) return defaultSecondary;
+            string m = btn.Monitor.Trim().ToLowerInvariant();
+            if (m == "primary") return false;
+            if (m == "secondary") return true;
+            return defaultSecondary;
+        }
+
         private static string HandleAction(string actionId)
         {
             string id = (actionId ?? "").Trim().ToLowerInvariant();
@@ -903,7 +914,7 @@ namespace PCMonitor
                         return "{\"ok\":true,\"message\":\"Steam minimizado a la bandeja\"}";
                     }
                     Process.Start(AppConfig.SteamPath);
-                    WaitAndPlaceAsync(FindVisibleSteamWindows, true, true);
+                    WaitAndPlaceAsync(FindVisibleSteamWindows, ResolveBuiltinUseSecondary("steam", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Steam\"}";
                 }
                 if (id == "discord")
@@ -943,7 +954,7 @@ namespace PCMonitor
                     psi.WorkingDirectory = Path.GetDirectoryName(exeToRun);
                     psi.UseShellExecute = true;
                     Process.Start(psi);
-                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Discord", null, false); }, true, true);
+                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Discord", null, false); }, ResolveBuiltinUseSecondary("discord", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Discord\"}";
                 }
                 if (id == "stremio")
@@ -995,12 +1006,14 @@ namespace PCMonitor
                                     if (w.Count == 0) w = FindVisibleWindowsForProcess("stremio-shell", null, false);
                                     if (w.Count > 0)
                                     {
-                                        PlaceWindowOnScreen(w[0], false, true);
-                                        Thread.Sleep(1500);
+                                        bool stremioUseSec = ResolveBuiltinUseSecondary("stremio", false);
+                                        PlaceWindowOnScreen(w[0], stremioUseSec, true);
+                                        Thread.Sleep(3000);
+                                        ShowWindow(w[0], SW_MAXIMIZE);
                                         SetForegroundWindow(w[0]);
-                                        Thread.Sleep(200);
+                                        Thread.Sleep(250);
                                         keybd_event(VK_F, 0, 0, UIntPtr.Zero);
-                                        Thread.Sleep(40);
+                                        Thread.Sleep(50);
                                         keybd_event(VK_F, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
                                         break;
                                     }
@@ -1009,6 +1022,21 @@ namespace PCMonitor
                             }
                             catch { }
                         });
+                    }
+                    else
+                    {
+                        AppConfig.CustomButtonConfig stremioBtn = AppConfig.FindCustomButton("stremio");
+                        string stremioMon = (stremioBtn != null && stremioBtn.Monitor != null) ? stremioBtn.Monitor.Trim().ToLowerInvariant() : "auto";
+                        if (stremioMon == "primary" || stremioMon == "secondary")
+                        {
+                            bool stremioUseSec = ResolveBuiltinUseSecondary("stremio", true);
+                            WaitAndPlaceAsync(delegate
+                            {
+                                List<IntPtr> w = FindVisibleWindowsForProcess("stremio", null, false);
+                                if (w.Count == 0) w = FindVisibleWindowsForProcess("stremio-shell", null, false);
+                                return w;
+                            }, stremioUseSec, true);
+                        }
                     }
                     return "{\"ok\":true,\"message\":\"Abriendo Stremio" + (switched ? " · " + Esc(AppConfig.StremioAudioDevice) : "") + "\"}";
                 }
@@ -1027,7 +1055,7 @@ namespace PCMonitor
                     psi.WorkingDirectory = Path.GetDirectoryName(AppConfig.SwgohPath);
                     psi.UseShellExecute = true;
                     Process.Start(psi);
-                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("SWGoH", null, false); }, false, true);
+                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("SWGoH", null, false); }, ResolveBuiltinUseSecondary("swgoh", false), true);
                     return "{\"ok\":true,\"message\":\"Abriendo SWGoH\"}";
                 }
                 if (id == "ytmusic")
@@ -1044,7 +1072,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo(chrome, "--profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod");
                     psi.UseShellExecute = true;
                     Process.Start(psi);
-                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("chrome", "YouTube Music", false); }, true, true);
+                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("chrome", "YouTube Music", false); }, ResolveBuiltinUseSecondary("ytmusic", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo YouTube Music\"}";
                 }
                 if (id == "mutemic")
@@ -1097,7 +1125,7 @@ namespace PCMonitor
                     psi.UseShellExecute = true;
                     psi.WindowStyle = ProcessWindowStyle.Maximized;
                     Process.Start(psi);
-                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Taskmgr", null, false); }, true, true);
+                    WaitAndPlaceAsync(delegate { return FindVisibleWindowsForProcess("Taskmgr", null, false); }, ResolveBuiltinUseSecondary("taskmgr", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Administrador de tareas\"}";
                 }
                 if (id == "monitoroff")
@@ -1364,6 +1392,7 @@ namespace PCMonitor
                 {
                     bool next = !DemoSimulator.Enabled;
                     DemoSimulator.SetEnabled(next);
+                    AppConfig.Save(BaseDir);
                     return "{\"ok\":true,\"demoMode\":" + (next ? "true" : "false") + ",\"message\":\"" + (next ? "Modo Demo activado" : "Modo Demo desactivado") + "\"}";
                 }
                 if (id == "lock")
@@ -2116,8 +2145,15 @@ namespace PCMonitor
                                     }
                                     else
                                     {
-                                        int applied = DiscordRpcManager.SetInputVolume(lvl);
-                                        resp = "{\"ok\":true,\"inputVolume\":" + applied + "}";
+                                        bool ok = DiscordRpcManager.SetInputVolume(lvl);
+                                        if (!ok)
+                                        {
+                                            resp = "{\"ok\":false,\"error\":\"Discord no conectado\"}";
+                                        }
+                                        else
+                                        {
+                                            resp = "{\"ok\":true,\"inputVolume\":" + DiscordRpcManager.CurrentInputVolume + "}";
+                                        }
                                     }
                                 }
                                 else if (cmd == "outputvol")
@@ -2129,14 +2165,29 @@ namespace PCMonitor
                                     }
                                     else
                                     {
-                                        int applied = DiscordRpcManager.SetOutputVolume(lvl);
-                                        resp = "{\"ok\":true,\"outputVolume\":" + applied + "}";
+                                        bool ok = DiscordRpcManager.SetOutputVolume(lvl);
+                                        if (!ok)
+                                        {
+                                            resp = "{\"ok\":false,\"error\":\"Discord no conectado\"}";
+                                        }
+                                        else
+                                        {
+                                            resp = "{\"ok\":true,\"outputVolume\":" + DiscordRpcManager.CurrentOutputVolume + "}";
+                                        }
                                     }
                                 }
                                 else if (cmd == "noise")
                                 {
-                                    bool enabled = DiscordRpcManager.ToggleNoiseSuppression();
-                                    resp = "{\"ok\":true,\"noiseSuppression\":" + (enabled ? "true" : "false") + ",\"message\":\"" + (enabled ? "Supresión de ruido activada" : "Supresión de ruido desactivada") + "\"}";
+                                    bool ok = DiscordRpcManager.ToggleNoiseSuppression();
+                                    if (!ok)
+                                    {
+                                        resp = "{\"ok\":false,\"error\":\"Discord no conectado\"}";
+                                    }
+                                    else
+                                    {
+                                        bool enabled = DiscordRpcManager.CurrentNoiseSuppression;
+                                        resp = "{\"ok\":true,\"noiseSuppression\":" + (enabled ? "true" : "false") + ",\"message\":\"" + (enabled ? "Supresión de ruido activada" : "Supresión de ruido desactivada") + "\"}";
+                                    }
                                 }
                                 else if (cmd == "uservoice")
                                 {
@@ -2162,11 +2213,7 @@ namespace PCMonitor
                                 {
                                     string cid = GetQueryParam(query, "cid").Trim();
                                     if (string.IsNullOrEmpty(cid)) cid = GetQueryParam(query, "uid").Trim();
-                                    if (DemoSimulator.Enabled)
-                                    {
-                                        resp = DemoSimulator.HandleDiscordAction("join", "", "", "", "", cid);
-                                    }
-                                    else if (string.IsNullOrEmpty(cid))
+                                    if (string.IsNullOrEmpty(cid))
                                     {
                                         resp = "{\"ok\":false,\"error\":\"ID de canal requerido\"}";
                                     }
@@ -2201,6 +2248,7 @@ namespace PCMonitor
                                 string st = GetQueryParam(query, "state").Trim().ToLowerInvariant();
                                 bool enable = (st == "1" || st == "true");
                                 DemoSimulator.SetEnabled(enable);
+                                AppConfig.Save(BaseDir);
                                 InvalidateStatsCache();
                                 string resp = "{\"ok\":true,\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
