@@ -1085,5 +1085,99 @@ namespace PCMonitor
             sb.Append("]}}");
             return sb.ToString();
         }
+
+        private static string DemoTierJson(double cpu, double gpu, double cpuMax, double gpuMax, int cnt)
+        {
+            return "{\"cpu\":" + cpu.ToString("F1", CultureInfo.InvariantCulture)
+                + ",\"gpu\":" + gpu.ToString("F1", CultureInfo.InvariantCulture)
+                + ",\"cpuMax\":" + cpuMax.ToString("F1", CultureInfo.InvariantCulture)
+                + ",\"gpuMax\":" + gpuMax.ToString("F1", CultureInfo.InvariantCulture)
+                + ",\"cnt\":" + cnt.ToString(CultureInfo.InvariantCulture) + "}";
+        }
+
+        public static string BuildTempHistoryJson()
+        {
+            string[] mNames = new string[] { "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
+            DateTime now = DateTime.Now;
+            long nowMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+
+            StringBuilder monthly = new StringBuilder("[");
+            for (int i = 5; i >= 0; i--)
+            {
+                DateTime dm = new DateTime(now.Year, now.Month, 1).AddMonths(-i);
+                int idx = 5 - i;
+                double drift = idx * 0.8;
+                if (idx > 0) monthly.Append(",");
+                monthly.Append("{\"key\":\"").Append(dm.ToString("yyyy-MM", CultureInfo.InvariantCulture)).Append("\",");
+                monthly.Append("\"label\":\"").Append(mNames[dm.Month - 1]).Append(" ").Append((dm.Year % 100).ToString("00", CultureInfo.InvariantCulture)).Append("\",");
+                monthly.Append("\"idle\":").Append(DemoTierJson(38.0 + drift, 35.0 + drift * 0.9, 44.0 + drift, 40.0 + drift, 18 + idx)).Append(",");
+                monthly.Append("\"medium\":").Append(DemoTierJson(52.0 + drift * 1.1, 50.0 + drift, 60.0 + drift, 57.0 + drift, 16 + (idx % 4))).Append(",");
+                monthly.Append("\"high\":").Append(DemoTierJson(66.0 + drift * 1.2, 68.0 + drift * 1.15, 76.0 + drift, 77.0 + drift, 12 + (idx % 5))).Append("}");
+            }
+            monthly.Append("]");
+
+            StringBuilder weekly = new StringBuilder("[");
+            int diff = (7 + (now.DayOfWeek - DayOfWeek.Monday)) % 7;
+            DateTime curMon = now.Date.AddDays(-diff);
+            for (int i = 7; i >= 0; i--)
+            {
+                DateTime mon = curMon.AddDays(-7 * i);
+                DateTime sun = mon.AddDays(6);
+                int idx = 7 - i;
+                double wave = (idx % 3 - 1) * 0.9 + idx * 0.25;
+                if (idx > 0) weekly.Append(",");
+                weekly.Append("{\"key\":\"").Append(mon.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\",");
+                weekly.Append("\"label\":\"").Append(mon.ToString("dd/MM", CultureInfo.InvariantCulture)).Append("\u2013").Append(sun.ToString("dd/MM", CultureInfo.InvariantCulture)).Append("\",");
+                weekly.Append("\"idle\":").Append(DemoTierJson(41.0 + wave, 38.0 + wave, 46.0 + wave, 43.0 + wave, 6)).Append(",");
+                weekly.Append("\"medium\":").Append(DemoTierJson(55.5 + wave, 53.0 + wave, 62.0 + wave, 59.0 + wave, 5)).Append(",");
+                weekly.Append("\"high\":").Append(DemoTierJson(69.5 + wave, 71.5 + wave, 78.0 + wave, 79.0 + wave, 4)).Append("}");
+            }
+            weekly.Append("]");
+
+            StringBuilder daily = new StringBuilder("[");
+            for (int i = 13; i >= 0; i--)
+            {
+                DateTime dt = now.Date.AddDays(-i);
+                int idx = 13 - i;
+                double wave = Math.Sin(idx * 0.9) * 1.8;
+                if (idx > 0) daily.Append(",");
+                daily.Append("{\"key\":\"").Append(dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\",");
+                daily.Append("\"label\":\"").Append(dt.ToString("dd/MM", CultureInfo.InvariantCulture)).Append("\",");
+                daily.Append("\"idle\":").Append(DemoTierJson(41.5 + wave * 0.6, 38.5 + wave * 0.5, 45.0 + wave * 0.5, 42.0 + wave * 0.5, 8)).Append(",");
+                daily.Append("\"medium\":").Append(DemoTierJson(56.0 + wave, 54.0 + wave * 0.9, 63.0 + wave, 60.0 + wave, 6)).Append(",");
+                daily.Append("\"high\":").Append(DemoTierJson(70.5 + wave, 72.5 + wave, 77.0 + wave, 78.5 + wave, 4)).Append("}");
+            }
+            daily.Append("]");
+
+            StringBuilder recent = new StringBuilder("[");
+            string[] tiers = new string[] { "idle", "idle", "medium", "high", "high", "medium", "idle", "medium", "high", "medium", "idle", "idle" };
+            for (int i = 0; i < tiers.Length; i++)
+            {
+                DateTime t = now.AddMinutes(-30 * i);
+                long ts = nowMs - (long)i * 1800000L;
+                string tr = tiers[i];
+                double ct = tr == "high" ? 71.2 : (tr == "medium" ? 56.4 : 41.8);
+                double gt = tr == "high" ? 73.5 : (tr == "medium" ? 54.1 : 38.9);
+                double cl = tr == "high" ? 68.0 : (tr == "medium" ? 28.0 : 6.5);
+                double gl = tr == "high" ? 86.0 : (tr == "medium" ? 31.0 : 4.0);
+                if (i > 0) recent.Append(",");
+                recent.Append("{\"ts\":").Append(ts.ToString(CultureInfo.InvariantCulture))
+                    .Append(",\"date\":\"").Append(t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                    .Append("\",\"time\":\"").Append(t.ToString("HH:mm", CultureInfo.InvariantCulture))
+                    .Append("\",\"tier\":\"").Append(tr)
+                    .Append("\",\"cpuTemp\":").Append((ct + (i % 3) * 0.7).ToString("F1", CultureInfo.InvariantCulture))
+                    .Append(",\"gpuTemp\":").Append((gt + (i % 4) * 0.5).ToString("F1", CultureInfo.InvariantCulture))
+                    .Append(",\"cpuLoad\":").Append(cl.ToString("F1", CultureInfo.InvariantCulture))
+                    .Append(",\"gpuLoad\":").Append(gl.ToString("F1", CultureInfo.InvariantCulture)).Append("}");
+            }
+            recent.Append("]");
+
+            return "{\"ok\":true,\"demo\":true,\"sampleIntervalMin\":30,\"lastSampleTs\":" + nowMs.ToString(CultureInfo.InvariantCulture)
+                + ",\"nextSampleInSec\":1320,\"current\":null,"
+                + "\"daily\":" + daily.ToString()
+                + ",\"weekly\":" + weekly.ToString()
+                + ",\"monthly\":" + monthly.ToString()
+                + ",\"recent\":" + recent.ToString() + "}";
+        }
     }
 }

@@ -71,6 +71,17 @@ namespace PCMonitor
         private static HashSet<string> ActiveCustomAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static volatile bool HasActiveRtssGame = false;
 
+        private static readonly HashSet<string> RtssIgnoredApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "dwm", "explorer", "TabTip", "msedgewebview2", "SearchHost",
+            "ShellExperienceHost", "StartMenuExperienceHost", "LockApp",
+            "TextInputHost", "Discord", "steamwebhelper", "XboxPcTray",
+            "NVIDIA Overlay"
+        };
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
         private static long ProcessSnapshotCount = 0;
 
         // Stremio automatic audio switching + fullscreen tracking
@@ -1061,8 +1072,13 @@ namespace PCMonitor
                     if (appArrSize > 512 || appEntrySize < 284) return;
 
                     uint nowTick = unchecked((uint)Environment.TickCount);
+                    uint fgPid = 0;
+                    IntPtr fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero) GetWindowThreadProcessId(fg, out fgPid);
+
                     byte[] nameBuf = new byte[260];
                     uint bestTime = 0;
+                    bool bestIsFg = false;
 
                     for (uint i = 0; i < appArrSize; i++)
                     {
@@ -1070,35 +1086,40 @@ namespace PCMonitor
                         uint pid = acc.ReadUInt32(pos);
                         if (pid == 0) continue;
 
-                        uint t1 = acc.ReadUInt32(pos + 268);
+                        uint t0 = acc.ReadUInt32(pos + 268);
+                        uint t1 = acc.ReadUInt32(pos + 272);
                         if (t1 == 0) continue;
                         uint age = unchecked(nowTick - t1);
                         if (age > 2500) continue;
 
-                        uint frames = acc.ReadUInt32(pos + 272);
-                        uint t0 = acc.ReadUInt32(pos + 264);
+                        uint frames = acc.ReadUInt32(pos + 276);
+                        uint ftUs = acc.ReadUInt32(pos + 280);
                         uint span = unchecked(t1 - t0);
-                        float ftUs = acc.ReadUInt32(pos + 276);
 
                         double curFps = -1;
-                        if (span > 0 && frames > 0)
+                        if (span > 0 && span <= 15000 && frames > 0)
                         {
                             curFps = (frames * 1000.0) / span;
                         }
-                        if (curFps <= 0 && ftUs > 0)
+                        if ((curFps <= 0 || curFps > 2000) && ftUs > 0)
                         {
                             curFps = 1000000.0 / ftUs;
                         }
                         if (curFps <= 0 || curFps > 2000) continue;
 
-                        if (bestTime == 0 || unchecked((int)(t1 - bestTime)) > 0)
+                        acc.ReadArray(pos + 4, nameBuf, 0, 260);
+                        string exePath = ReadAnsiString(nameBuf, 0, 260);
+                        string candidateApp = Path.GetFileNameWithoutExtension(exePath);
+                        if (!string.IsNullOrEmpty(candidateApp) && RtssIgnoredApps.Contains(candidateApp)) continue;
+
+                        bool isFg = (fgPid != 0 && pid == fgPid);
+                        if ((isFg && !bestIsFg) || (isFg == bestIsFg && (bestTime == 0 || unchecked((int)(t1 - bestTime)) > 0)))
                         {
                             bestTime = t1;
+                            bestIsFg = isFg;
                             fps = curFps;
-                            frametime = ftUs > 0 ? (ftUs / 1000.0) : (1000.0 / curFps);
-                            acc.ReadArray(pos + 4, nameBuf, 0, 260);
-                            string exePath = ReadAnsiString(nameBuf, 0, 260);
-                            appName = Path.GetFileNameWithoutExtension(exePath);
+                            frametime = (ftUs > 0 && ftUs < 10000000) ? (ftUs / 1000.0) : (1000.0 / curFps);
+                            appName = candidateApp;
                         }
                     }
                 }
@@ -1114,6 +1135,89 @@ namespace PCMonitor
                 if (ab.TryGetValue(k, out v)) return v;
             }
             return -1;
+        }
+
+        public static void ReadCurrentThermalSnapshot(out double cpuTemp, out double cpuUsage, out double gpuTemp, out double gpuUsage)
+        {
+            cpuTemp = -1;
+            cpuUsage = -1;
+            gpuTemp = -1;
+            gpuUsage = -1;
+
+            Dictionary<string, double> ab = new Dictionary<string, double>();
+            ReadAfterburner(ab);
+            if (ab.Count > 0)
+            {
+                cpuTemp = GetAb(ab, "cpu temperature", "cpu package temperature");
+                cpuUsage = GetAb(ab, "cpu usage");
+                gpuTemp = GetAb(ab, "gpu temperature", "gpu1 temperature");
+                gpuUsage = GetAb(ab, "gpu usage", "gpu1 usage");
+            }
+
+            if (gpuTemp < 0 || gpuUsage < 0)
+            {
+                bool gotCached = false;
+                if (IsNvidiaProcessRunning())
+                {
+                    lock (StatsLock)
+                    {
+                        if (NvAvailable)
+                        {
+                            if (gpuTemp < 0 && NvGpuTemp >= 0) gpuTemp = NvGpuTemp;
+                            if (gpuUsage < 0 && NvGpuUsage >= 0) gpuUsage = NvGpuUsage;
+                            gotCached = (gpuTemp >= 0 && gpuUsage >= 0);
+                        }
+                    }
+                }
+                if (!gotCached)
+                {
+                    Process p = null;
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = "nvidia-smi";
+                        psi.Arguments = "--query-gpu=temperature.gpu,utilization.gpu --format=csv,noheader,nounits";
+                        psi.UseShellExecute = false;
+                        psi.RedirectStandardOutput = true;
+                        psi.RedirectStandardError = true;
+                        psi.CreateNoWindow = true;
+                        p = Process.Start(psi);
+                        if (p != null)
+                        {
+                            string line = p.StandardOutput.ReadLine();
+                            p.WaitForExit(3000);
+                            if (!string.IsNullOrEmpty(line))
+                            {
+                                string[] parts = line.Split(',');
+                                if (parts.Length >= 2)
+                                {
+                                    double nt = ParseDouble(parts[0]);
+                                    double nu = ParseDouble(parts[1]);
+                                    if (gpuTemp < 0 && nt >= 0) gpuTemp = nt;
+                                    if (gpuUsage < 0 && nu >= 0) gpuUsage = nu;
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        if (p != null)
+                        {
+                            try { if (!p.HasExited) p.Kill(); } catch { }
+                            try { p.Dispose(); } catch { }
+                        }
+                    }
+                }
+            }
+
+            if (cpuUsage < 0 && IsClientActive())
+            {
+                lock (StatsLock)
+                {
+                    if (CpuUsageWin >= 0) cpuUsage = CpuUsageWin;
+                }
+            }
         }
 
         public static string GetStatusSummary()

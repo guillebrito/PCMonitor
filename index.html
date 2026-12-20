@@ -325,6 +325,41 @@
     </div>
   </div>
 
+  <div class="modal-bg" id="tempHistoryModal" onclick="if(event.target===this) closeTempHistoryModal()">
+    <div class="audio-modal-box temp-hist-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="audio-modal-head th-head" style="flex-shrink:0;">
+        <div class="th-head-left">
+          <span class="tag" style="color:var(--cyan); font-size:13.5px;">🌡️ Historial Térmico</span>
+          <div class="th-pills">
+            <button class="th-pill active" data-sensor="gpu" onclick="setTempHistorySensor('gpu')">GPU</button>
+            <button class="th-pill" data-sensor="cpu" onclick="setTempHistorySensor('cpu')">CPU</button>
+          </div>
+          <div class="th-pills">
+            <button class="th-pill active" data-period="monthly" onclick="setTempHistoryPeriod('monthly')">Mes</button>
+            <button class="th-pill" data-period="weekly" onclick="setTempHistoryPeriod('weekly')">Sem</button>
+            <button class="th-pill" data-period="daily" onclick="setTempHistoryPeriod('daily')">Día</button>
+            <button class="th-pill" data-period="recent" onclick="setTempHistoryPeriod('recent')">30m</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button class="m-btn" id="thSampleBtn" style="flex:0; padding:5px 10px; font-size:11.5px; background:rgba(0,229,255,0.16); color:#a5f3fc; border:1px solid rgba(0,229,255,0.4);" onclick="triggerManualTempSample()">↻ Medir</button>
+          <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:12px;" onclick="closeTempHistoryModal()">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="th-kpi-strip" id="thKpiStrip"></div>
+
+      <div class="th-chart-wrap" id="thChartWrap"></div>
+
+      <div class="th-table-wrap" id="thTableWrap" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
+
+      <div class="th-foot">
+        <span id="thFootInfo">Muestreo cada 30 min · Por carga CPU/GPU</span>
+        <button class="m-btn danger-soft" id="thClearBtn" style="flex:0; padding:3px 10px; font-size:10.5px;" onclick="clearTempHistoryTwoStep()">Limpiar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="hw-alert-banner" id="hwAlertBanner" onclick="dismissHwAlert()">
     <span class="hw-alert-msg" id="hwAlertMsg"></span>
     <span class="batt-alert-hint">Tocá para cerrar</span>
@@ -478,7 +513,7 @@
             <div class="metric-row">
               <div class="tm-chart gpu-box">
                 <div class="tm-pct-overlay" id="gpuUsage">--%</div>
-                <div class="tm-temp-overlay cold" id="gpuTemp">--<span class="deg-c">°C</span></div>
+                <div class="tm-temp-overlay cold" id="gpuTemp" onclick="openTempHistoryModal('gpu')" title="Ver historial de temperaturas GPU">--<span class="deg-c">°C</span></div>
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="gpuGrad" x1="0" y1="0" x2="0" y2="1">
@@ -541,7 +576,7 @@
             <div class="metric-row">
               <div class="tm-chart cpu-box">
                 <div class="tm-pct-overlay" id="cpuUsage">--%</div>
-                <div class="tm-temp-overlay cold" id="cpuTemp">--<span class="deg-c">°C</span></div>
+                <div class="tm-temp-overlay cold" id="cpuTemp" onclick="openTempHistoryModal('cpu')" title="Ver historial de temperaturas CPU">--<span class="deg-c">°C</span></div>
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="cpuGrad" x1="0" y1="0" x2="0" y2="1">

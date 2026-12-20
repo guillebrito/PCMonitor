@@ -340,6 +340,7 @@ namespace PCMonitor
 
                 LoadTheme();
                 StartIndexWatcher();
+                TempHistoryManager.Init();
                 CpuName = GetCpuName();
                 RamSpeedMHz = GetRamSpeedMHz();
 
@@ -649,6 +650,10 @@ namespace PCMonitor
             Thread usbThread = new Thread(UsbPhoneWatcher.RunLoop);
             usbThread.IsBackground = true;
             usbThread.Start();
+
+            Thread tempHistThread = new Thread(TempHistoryManager.RunLoop);
+            tempHistThread.IsBackground = true;
+            tempHistThread.Start();
         }
 
         private static void HttpAcceptLoop()
@@ -1815,6 +1820,11 @@ namespace PCMonitor
                             string json = GameSessionsManager.GetSessionsJson();
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
                         }
+                        else if (path == "/api/temps/history" && method == "GET")
+                        {
+                            string json = DemoSimulator.Enabled ? DemoSimulator.BuildTempHistoryJson() : TempHistoryManager.GetHistoryJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                        }
                         else if (path == "/api/pip/hide" || path == "/api/pip/stop" ||
                                  path == "/api/media/playpause" || path == "/api/media/next" ||
                                  path == "/api/media/prev" || path == "/api/media/seek" ||
@@ -1824,7 +1834,8 @@ namespace PCMonitor
                                  path == "/api/action" || path == "/api/games/launch" ||
                                  path == "/api/discord/action" || path == "/api/demo/toggle" ||
                                  path == "/api/demo/event" || (path == "/api/prefs/backup" && method == "POST") ||
-                                 (path == "/api/sessions" && method == "POST") || path == "/api/sessions/clear")
+                                 (path == "/api/sessions" && method == "POST") || path == "/api/sessions/clear" ||
+                                 path == "/api/temps/sample" || path == "/api/temps/clear")
                         {
                             if (!IsAuthorizedForWrite(lines, query))
                             {
@@ -2131,6 +2142,16 @@ namespace PCMonitor
                             else if (path == "/api/sessions/clear")
                             {
                                 string resp = GameSessionsManager.ClearSessions();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/temps/sample")
+                            {
+                                string resp = TempHistoryManager.TakeSampleNowJson();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                            }
+                            else if (path == "/api/temps/clear")
+                            {
+                                string resp = TempHistoryManager.ClearHistoryJson();
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
                             }
                         }

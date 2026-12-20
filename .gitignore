@@ -9,6 +9,7 @@ theme.txt
 phone_prefs_backup.json
 recent_games.json
 game_sessions.json
+temp_history.json
 discord_channels.json
 
 # Binario compilado localmente (se compila desde src/*.cs)

@@ -519,7 +519,7 @@
       } else {
         if (currentPageIdx === 2 && typeof updateClock === 'function') updateClock();
         if (currentPageIdx === 3) startPipMode();
-        schedulePoll(true);
+    schedulePoll(true);
         if (typeof pollWidgets === 'function') pollWidgets();
       }
     }
@@ -1952,6 +1952,344 @@
           schedulePrefsBackupUpload();
         }
       } catch (e) {}
+    }
+
+    // ==================== TEMPERATURE HISTORY (MAINTENANCE) ====================
+    let thSensor = 'gpu';
+    let thPeriod = 'monthly';
+    let thData = null;
+    const thVisibleTiers = { idle: true, medium: true, high: true };
+    let thClearArmed = false;
+    let thClearTimer = null;
+
+    const TH_TIER_META = {
+      idle:   { label: 'Reposo', color: '#00e676', hint: '<15%' },
+      medium: { label: 'Medio',  color: '#fbbf24', hint: '15–49%' },
+      high:   { label: 'Alto',   color: '#ff5c72', hint: '≥50%' }
+    };
+
+    function openTempHistoryModal(initialSensor) {
+      if (initialSensor === 'cpu' || initialSensor === 'gpu') thSensor = initialSensor;
+      const modal = document.getElementById('tempHistoryModal');
+      if (!modal) return;
+      thClearArmed = false;
+      clearTimeout(thClearTimer);
+      const cb = document.getElementById('thClearBtn');
+      if (cb) cb.textContent = 'Limpiar';
+      syncTempHistoryPills();
+      modal.classList.add('open');
+      loadTempHistory();
+    }
+
+    function closeTempHistoryModal() {
+      const modal = document.getElementById('tempHistoryModal');
+      if (modal) modal.classList.remove('open');
+      thClearArmed = false;
+      clearTimeout(thClearTimer);
+    }
+
+    function syncTempHistoryPills() {
+      document.querySelectorAll('#tempHistoryModal .th-pill[data-sensor]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-sensor') === thSensor);
+      });
+      document.querySelectorAll('#tempHistoryModal .th-pill[data-period]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-period') === thPeriod);
+      });
+    }
+
+    function setTempHistorySensor(sensor) {
+      if (sensor !== 'cpu' && sensor !== 'gpu') return;
+      thSensor = sensor;
+      syncTempHistoryPills();
+      renderTempHistory();
+    }
+
+    function setTempHistoryPeriod(period) {
+      if (period !== 'monthly' && period !== 'weekly' && period !== 'daily' && period !== 'recent') return;
+      thPeriod = period;
+      syncTempHistoryPills();
+      renderTempHistory();
+    }
+
+    function toggleTempHistoryTier(tier) {
+      if (!Object.prototype.hasOwnProperty.call(thVisibleTiers, tier)) return;
+      const activeCount = (thVisibleTiers.idle ? 1 : 0) + (thVisibleTiers.medium ? 1 : 0) + (thVisibleTiers.high ? 1 : 0);
+      if (thVisibleTiers[tier] && activeCount <= 1) return;
+      thVisibleTiers[tier] = !thVisibleTiers[tier];
+      renderTempHistory();
+    }
+
+    async function loadTempHistory() {
+      const chart = document.getElementById('thChartWrap');
+      const table = document.getElementById('thTableWrap');
+      try {
+        const res = await apiFetch('/api/temps/history', { cache: 'no-store' });
+        const d = await res.json();
+        if (d && d.ok) {
+          thData = d;
+          renderTempHistory();
+        } else if (chart) {
+          chart.innerHTML = '<div class="th-empty">No se pudo leer el historial térmico.</div>';
+        }
+      } catch (e) {
+        if (chart) chart.innerHTML = '<div class="th-empty">Sin conexión con la PC</div>';
+        if (table) table.innerHTML = '';
+      }
+    }
+
+    function fmtThTemp(v) {
+      return (typeof v === 'number' && !isNaN(v) && v > 0) ? (v.toFixed(1).replace(/\.0$/, '') + '°') : '--';
+    }
+
+    function renderTempHistoryChart(items, sensor) {
+      const wrap = document.getElementById('thChartWrap');
+      if (!wrap) return;
+      if (!items || !items.length) {
+        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 30 min o tocá <b>↻ Medir</b>.</div>';
+        return;
+      }
+
+      const tiers = ['idle', 'medium', 'high'].filter(t => thVisibleTiers[t]);
+      let minV = Infinity, maxV = -Infinity;
+      let totalPoints = 0;
+
+      if (thPeriod === 'recent') {
+        const ordered = items.slice().reverse();
+        const key = sensor === 'cpu' ? 'cpuTemp' : 'gpuTemp';
+        ordered.forEach(s => {
+          const v = s[key];
+          if (typeof v === 'number' && v > 0 && thVisibleTiers[s.tier]) {
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+            totalPoints++;
+          }
+        });
+        if (totalPoints === 0) {
+          wrap.innerHTML = '<div class="th-empty">Sin lecturas de ' + sensor.toUpperCase() + ' para los filtros activos.</div>';
+          return;
+        }
+        const W = 640, H = 108, pL = 32, pR = 14, pT = 10, pB = 20;
+        const lo = Math.floor((minV - 3) / 5) * 5;
+        const hi = Math.ceil((maxV + 3) / 5) * 5;
+        const spanY = Math.max(5, hi - lo);
+        const spanX = Math.max(1, ordered.length - 1);
+        const toX = (i) => pL + (i / spanX) * (W - pL - pR);
+        const toY = (v) => pT + (1 - (v - lo) / spanY) * (H - pT - pB);
+
+        let gridSvg = '';
+        [lo, lo + spanY / 2, hi].forEach(gv => {
+          const y = toY(gv).toFixed(1);
+          gridSvg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
+          gridSvg += `<text x="${pL - 5}" y="${(parseFloat(y) + 3.5).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end">${Math.round(gv)}°</text>`;
+        });
+
+        let linePts = [];
+        let dotsSvg = '';
+        const step = Math.max(1, Math.ceil(ordered.length / 8));
+        ordered.forEach((s, i) => {
+          const v = s[key];
+          const x = toX(i);
+          if (i % step === 0 || i === ordered.length - 1) {
+            gridSvg += `<text x="${x.toFixed(1)}" y="${H - 4}" fill="#94a3b8" font-size="8.5" text-anchor="middle">${escMd(s.time || '')}</text>`;
+          }
+          if (typeof v === 'number' && v > 0 && thVisibleTiers[s.tier]) {
+            const y = toY(v);
+            const col = (TH_TIER_META[s.tier] && TH_TIER_META[s.tier].color) || '#38bdf8';
+            linePts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+            dotsSvg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${col}" stroke="#04070c" stroke-width="1.2"/>`;
+          }
+        });
+        const poly = linePts.length >= 2 ? `<polyline fill="none" stroke="rgba(148,163,184,0.55)" stroke-width="1.6" stroke-linejoin="round" points="${linePts.join(' ')}"/>` : '';
+        wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gridSvg}${poly}${dotsSvg}</svg>`;
+        return;
+      }
+
+      // Aggregated views: monthly / weekly / daily
+      items.forEach(it => {
+        tiers.forEach(t => {
+          const v = it[t] && it[t][sensor];
+          if (typeof v === 'number' && v > 0) {
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+            totalPoints++;
+          }
+        });
+      });
+
+      if (totalPoints === 0) {
+        wrap.innerHTML = '<div class="th-empty">Sin lecturas de ' + sensor.toUpperCase() + ' para los filtros activos.</div>';
+        return;
+      }
+
+      const W = 640, H = 108, pL = 32, pR = 16, pT = 10, pB = 20;
+      const lo = Math.floor((minV - 3) / 5) * 5;
+      const hi = Math.ceil((maxV + 3) / 5) * 5;
+      const spanY = Math.max(5, hi - lo);
+      const spanX = Math.max(1, items.length - 1);
+      const toX = (i) => items.length === 1 ? (W + pL - pR) / 2 : pL + (i / spanX) * (W - pL - pR);
+      const toY = (v) => pT + (1 - (v - lo) / spanY) * (H - pT - pB);
+
+      let svg = '';
+      [lo, lo + spanY / 2, hi].forEach(gv => {
+        const y = toY(gv).toFixed(1);
+        svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
+        svg += `<text x="${pL - 5}" y="${(parseFloat(y) + 3.5).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end">${Math.round(gv)}°</text>`;
+      });
+
+      const xStep = Math.max(1, Math.ceil(items.length / 8));
+      items.forEach((it, i) => {
+        if (i % xStep === 0 || i === items.length - 1) {
+          svg += `<text x="${toX(i).toFixed(1)}" y="${H - 4}" fill="#94a3b8" font-size="8.5" text-anchor="middle">${escMd(it.label || it.key || '')}</text>`;
+        }
+      });
+
+      tiers.forEach(t => {
+        const col = TH_TIER_META[t].color;
+        const pts = [];
+        let circles = '';
+        items.forEach((it, i) => {
+          const v = it[t] && it[t][sensor];
+          if (typeof v === 'number' && v > 0) {
+            const x = toX(i).toFixed(1);
+            const y = toY(v).toFixed(1);
+            pts.push(`${x},${y}`);
+            circles += `<circle cx="${x}" cy="${y}" r="3.2" fill="${col}" stroke="#04070c" stroke-width="1.2"/>`;
+          }
+        });
+        if (pts.length >= 2) {
+          svg += `<polyline fill="none" stroke="${col}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>`;
+        }
+        svg += circles;
+      });
+
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg>`;
+    }
+
+    function renderTempHistory() {
+      if (!thData) return;
+      const kpiEl = document.getElementById('thKpiStrip');
+      const tblEl = document.getElementById('thTableWrap');
+      const footEl = document.getElementById('thFootInfo');
+      const list = thPeriod === 'monthly' ? (thData.monthly || [])
+                 : thPeriod === 'weekly'  ? (thData.weekly || [])
+                 : thPeriod === 'daily'   ? (thData.daily || [])
+                 : (thData.recent || []);
+
+      // KPI strip (uses current aggregated period or monthly baseline when viewing 30m)
+      const kpiSource = (thPeriod === 'recent') ? (thData.monthly || []) : list;
+      if (kpiEl) {
+        kpiEl.innerHTML = ['idle', 'medium', 'high'].map(tier => {
+          const meta = TH_TIER_META[tier];
+          const vals = kpiSource.map(x => x[tier] && x[tier][thSensor]).filter(v => typeof v === 'number' && v > 0);
+          const latest = vals.length ? vals[vals.length - 1] : null;
+          const first = vals.length >= 2 ? vals[0] : null;
+          let deltaHtml = '<span class="th-kpi-delta">Base</span>';
+          if (latest !== null && first !== null) {
+            const diff = latest - first;
+            const sign = diff > 0 ? '+' : '';
+            const cls = diff >= 1.5 ? ' up' : (diff <= -1.5 ? ' down' : '');
+            deltaHtml = `<span class="th-kpi-delta${cls}">${sign}${diff.toFixed(1)}°</span>`;
+          }
+          const offCls = thVisibleTiers[tier] ? '' : ' off';
+          return `<button class="th-kpi ${tier}${offCls}" onclick="toggleTempHistoryTier('${tier}')">
+            <span class="th-kpi-lbl"><span class="th-kpi-dot"></span>${meta.label}</span>
+            <span style="display:flex; align-items:center; gap:5px;">
+              <span class="th-kpi-val">${fmtThTemp(latest)}</span>
+              ${deltaHtml}
+            </span>
+          </button>`;
+        }).join('');
+      }
+
+      renderTempHistoryChart(list, thSensor);
+
+      if (tblEl) {
+        if (!list.length) {
+          tblEl.innerHTML = '<div class="th-empty">Sin datos registrados aún.</div>';
+        } else if (thPeriod === 'recent') {
+          const rows = list.map(s => {
+            const meta = TH_TIER_META[s.tier] || TH_TIER_META.medium;
+            const dtShort = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + ' ' : '';
+            const cLoad = (typeof s.cpuLoad === 'number' && s.cpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.cpuLoad)}%)</span>` : '';
+            const gLoad = (typeof s.gpuLoad === 'number' && s.gpuLoad >= 0) ? `<span class="th-sub">(${Math.round(s.gpuLoad)}%)</span>` : '';
+            return `<tr>
+              <td>${escMd(dtShort + (s.time || ''))}</td>
+              <td><span class="th-tier-badge ${escMd(s.tier)}">${meta.label}</span></td>
+              <td>${fmtThTemp(s.cpuTemp)}${cLoad}</td>
+              <td>${fmtThTemp(s.gpuTemp)}${gLoad}</td>
+            </tr>`;
+          }).join('');
+          tblEl.innerHTML = `<table class="th-table"><thead><tr><th>Fecha</th><th>Carga</th><th>CPU</th><th>GPU</th></tr></thead><tbody>${rows}</tbody></table>`;
+        } else {
+          const rev = list.slice().reverse();
+          const maxKey = thSensor === 'cpu' ? 'cpuMax' : 'gpuMax';
+          const unitLbl = thPeriod === 'daily' ? 'n' : 'd';
+          const rows = rev.map(it => {
+            const cell = (t) => {
+              const o = it[t];
+              if (!o || typeof o[thSensor] !== 'number' || o[thSensor] <= 0) return '<span style="color:#475569;">--</span>';
+              const mx = (typeof o[maxKey] === 'number' && o[maxKey] > 0) ? `<span class="th-sub">máx ${Math.round(o[maxKey])}° · ${o.cnt}${unitLbl}</span>` : '';
+              return `${fmtThTemp(o[thSensor])}${mx}`;
+            };
+            return `<tr>
+              <td>${escMd(it.label || it.key)}</td>
+              <td style="color:#6ee7b7;">${cell('idle')}</td>
+              <td style="color:#fcd34d;">${cell('medium')}</td>
+              <td style="color:#fda4af;">${cell('high')}</td>
+            </tr>`;
+          }).join('');
+          tblEl.innerHTML = `<table class="th-table"><thead><tr><th>${thPeriod === 'monthly' ? 'Mes' : (thPeriod === 'weekly' ? 'Semana' : 'Día')}</th><th>Reposo</th><th>Medio</th><th>Alto</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+      }
+
+      if (footEl) {
+        const nextMin = Math.max(1, Math.round((Number(thData.nextSampleInSec) || 0) / 60));
+        const demoTag = thData.demo ? ' · DEMO' : '';
+        footEl.textContent = `Cada 30 min (próxima en ~${nextMin} min)${demoTag} · Carga CPU/GPU`;
+      }
+    }
+
+    async function triggerManualTempSample() {
+      const btn = document.getElementById('thSampleBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Midiendo...'; }
+      try {
+        const res = await apiFetch('/api/temps/sample', { method: 'POST' });
+        const d = await res.json();
+        if (d && d.ok) {
+          showToast('Temperatura registrada');
+          await loadTempHistory();
+        } else {
+          showToast((d && d.error) ? d.error : 'Sin lectura térmica');
+        }
+      } catch (e) {
+        showToast('Sin conexión con la PC');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Medir'; }
+      }
+    }
+
+    async function clearTempHistoryTwoStep() {
+      const btn = document.getElementById('thClearBtn');
+      if (!thClearArmed) {
+        thClearArmed = true;
+        if (btn) btn.textContent = '¿Seguro?';
+        clearTimeout(thClearTimer);
+        thClearTimer = setTimeout(() => {
+          thClearArmed = false;
+          if (btn) btn.textContent = 'Limpiar';
+        }, 3500);
+        return;
+      }
+      thClearArmed = false;
+      clearTimeout(thClearTimer);
+      if (btn) btn.textContent = 'Limpiar';
+      try {
+        await apiFetch('/api/temps/clear', { method: 'POST' });
+        showToast('Historial térmico borrado');
+        await loadTempHistory();
+      } catch (e) {
+        showToast('No se pudo borrar');
+      }
     }
 
     schedulePoll(true);
