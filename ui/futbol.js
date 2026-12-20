@@ -11,7 +11,7 @@
     function formatMatchTopStatusHtml(ev, st) {
       const state = st && st.state;
       if (state === 'in') {
-        return `<span class="live-tag">EN VIVO${st.shortDetail ? ' · ' + st.shortDetail : ''}</span>`;
+        return `<span class="live-tag">EN VIVO${st.shortDetail ? ' · ' + escMd(st.shortDetail) : ''}</span>`;
       }
       const dt = new Date(ev.date);
       if (state === 'post') {
@@ -843,14 +843,6 @@
     const matchSummaryCache = {};
     const matchSummaryInFlight = {};
 
-    function escMd(s) {
-      return String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
     function parseClockOrder(clkStr) {
       if (!clkStr) return 99999;
       const m = String(clkStr).match(/(\d+)(?:\D+(\d+))?/);
@@ -1174,7 +1166,7 @@
     function renderLineupColumnHtml(rosterEntry, fallbackName, fallbackLogo) {
       const tObj = (rosterEntry && rosterEntry.team) || {};
       const tName = escMd(tObj.shortDisplayName || tObj.displayName || fallbackName || '');
-      const tLogo = (tObj.logos && tObj.logos[0] && tObj.logos[0].href) ? tObj.logos[0].href : (fallbackLogo || '');
+      const tLogo = safeHttpUrl((tObj.logos && tObj.logos[0] && tObj.logos[0].href) ? tObj.logos[0].href : (fallbackLogo || ''));
       const form = (rosterEntry && rosterEntry.formation) ? `<span class="md-lu-form">${escMd(rosterEntry.formation)}</span>` : '';
       const list = (rosterEntry && Array.isArray(rosterEntry.roster)) ? rosterEntry.roster : [];
 
@@ -1317,8 +1309,8 @@
       const stageTxt = formatMatchStage(ev, item.tag);
       document.getElementById('mdStatusTxt').textContent = stageTxt || (isLive ? 'PARTIDO EN VIVO' : (isPost ? 'FINALIZADO' : 'PRÓXIMO'));
 
-      const hLogoUrl = getCompLogo(home);
-      const aLogoUrl = getCompLogo(away);
+      const hLogoUrl = safeHttpUrl(getCompLogo(home));
+      const aLogoUrl = safeHttpUrl(getCompLogo(away));
       const hLogo = hLogoUrl ? `<img src="${escMd(hLogoUrl)}" alt=""/>` : '';
       const aLogo = aLogoUrl ? `<img src="${escMd(aLogoUrl)}" alt=""/>` : '';
       const hName = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
@@ -1862,8 +1854,9 @@
 
       const crestEl = document.getElementById('smCrest');
       if (crestEl) {
-        if (opts.crestUrl) {
-          crestEl.innerHTML = `<img src="${escMd(opts.crestUrl)}" alt=""/>`;
+        const safeCrest = safeHttpUrl(opts.crestUrl);
+        if (safeCrest) {
+          crestEl.innerHTML = `<img src="${escMd(safeCrest)}" alt=""/>`;
           crestEl.classList.add('has-img');
         } else {
           crestEl.innerHTML = '';
@@ -1971,7 +1964,8 @@
         };
         const cfg = themeCopy[fav.theme][res];
         if (badgeEl) badgeEl.textContent = [cfg.badge, item.tag, stageTxt].filter(Boolean).join(' · ');
-        if (crestsEl) crestsEl.innerHTML = favCrest ? `<img src="${escMd(favCrest)}" alt=""/>` : '';
+        const safeFavCrest = safeHttpUrl(favCrest);
+        if (crestsEl) crestsEl.innerHTML = safeFavCrest ? `<img src="${escMd(safeFavCrest)}" alt=""/>` : '';
         if (titleEl) {
           titleEl.className = 'mf-winner-title';
           titleEl.textContent = cfg.title;
@@ -1983,7 +1977,7 @@
       } else {
         if (badgeEl) badgeEl.textContent = ['🏁 FINAL DEL PARTIDO', item.tag, stageTxt].filter(Boolean).join(' · ');
         if (winner) {
-          const wLogo = getCompLogo(winner);
+          const wLogo = safeHttpUrl(getCompLogo(winner));
           const wName = (winner.team && (winner.team.shortDisplayName || winner.team.displayName)) || 'Ganador';
           if (crestsEl) crestsEl.innerHTML = wLogo ? `<img src="${escMd(wLogo)}" alt=""/>` : '';
           if (titleEl) {
@@ -1991,8 +1985,10 @@
             titleEl.textContent = `🏆 GANADOR · ${wName}`;
           }
         } else {
+          const safeHLogo = safeHttpUrl(hLogo);
+          const safeALogo = safeHttpUrl(aLogo);
           if (crestsEl) {
-            crestsEl.innerHTML = `${hLogo ? `<img src="${escMd(hLogo)}" alt=""/>` : ''}${aLogo ? `<img src="${escMd(aLogo)}" alt=""/>` : ''}`;
+            crestsEl.innerHTML = `${safeHLogo ? `<img src="${escMd(safeHLogo)}" alt=""/>` : ''}${safeALogo ? `<img src="${escMd(safeALogo)}" alt=""/>` : ''}`;
           }
           if (titleEl) {
             titleEl.className = 'mf-winner-title is-draw';
@@ -2006,14 +2002,16 @@
       const aWinCls = winner === away ? ' class="win"' : '';
       const penHtml = (!isNaN(hPen) && !isNaN(aPen)) ? `<div class="mf-pen">Penales ${hPen} - ${aPen}</div>` : '';
       const scoreRowEl = document.getElementById('mfScoreRow');
+      const safeHScoreLogo = safeHttpUrl(hLogo);
+      const safeAScoreLogo = safeHttpUrl(aLogo);
       if (scoreRowEl) {
         scoreRowEl.innerHTML = `
-          <div class="mf-team">${hLogo ? `<img src="${escMd(hLogo)}" alt=""/>` : ''}<span>${escMd(hName)}</span></div>
+          <div class="mf-team">${safeHScoreLogo ? `<img src="${escMd(safeHScoreLogo)}" alt=""/>` : ''}<span>${escMd(hName)}</span></div>
           <div class="mf-score-box">
             <div class="mf-score-digits"><span${hWinCls}>${hs}</span> - <span${aWinCls}>${as}</span></div>
             ${penHtml}
           </div>
-          <div class="mf-team away">${aLogo ? `<img src="${escMd(aLogo)}" alt=""/>` : ''}<span>${escMd(aName)}</span></div>`;
+          <div class="mf-team away">${safeAScoreLogo ? `<img src="${escMd(safeAScoreLogo)}" alt=""/>` : ''}<span>${escMd(aName)}</span></div>`;
       }
 
       const details = Array.isArray(comp.details) ? comp.details : [];
@@ -2147,8 +2145,9 @@
       }
 
       if (crest) {
-        if (crestUrl) {
-          crest.innerHTML = `<img src="${crestUrl}" alt=""/>`;
+        const safeCrest = safeHttpUrl(crestUrl);
+        if (safeCrest) {
+          crest.innerHTML = `<img src="${escMd(safeCrest)}" alt=""/>`;
           crest.classList.add('has-img');
         } else {
           crest.innerHTML = '';
@@ -2293,8 +2292,9 @@
 
       const crestEl = document.getElementById('champCrest');
       if (crestEl) {
-        if (opts.crestUrl) {
-          crestEl.innerHTML = `<img src="${opts.crestUrl}" alt=""/>`;
+        const safeChampCrest = safeHttpUrl(opts.crestUrl);
+        if (safeChampCrest) {
+          crestEl.innerHTML = `<img src="${escMd(safeChampCrest)}" alt=""/>`;
           crestEl.classList.remove('empty');
         } else {
           crestEl.innerHTML = '';
@@ -3021,10 +3021,10 @@
       const tv = document.getElementById('torneosView');
       if (!tv) return;
       tv.innerHTML = `<div class="torneos-grid">${TORNEOS_CATALOG.map(t => `
-        <button class="torneo-card" style="--tc:${t.accent};" onclick="openTorneo('${t.slug}')">
-          <span class="torneo-region">${t.region}</span>
-          <span class="torneo-name">${t.name}</span>
-          <span class="torneo-sub">${t.sub}</span>
+        <button class="torneo-card" style="--tc:${safeCssColor(t.accent)};" onclick="openTorneo('${escMd(t.slug)}')">
+          <span class="torneo-region">${escMd(t.region)}</span>
+          <span class="torneo-name">${escMd(t.name)}</span>
+          <span class="torneo-sub">${escMd(t.sub)}</span>
         </button>`).join('')}</div>`;
     }
 
@@ -3194,8 +3194,8 @@
         const tm = e.team || {};
         const tmId = String(tm.id || '');
         const isFav = tmId === '5' || tmId === '202' || /boca|argentina/i.test(tm.displayName || '');
-        const logo = (Array.isArray(tm.logos) && tm.logos[0] && tm.logos[0].href) ? tm.logos[0].href : (tm.logo || '');
-        const noteColor = (e.note && e.note.color) ? e.note.color : '';
+        const logo = safeHttpUrl((Array.isArray(tm.logos) && tm.logos[0] && tm.logos[0].href) ? tm.logos[0].href : (tm.logo || ''));
+        const noteColor = safeCssColor((e.note && e.note.color) ? e.note.color : '');
         const noteDesc = (e.note && e.note.description) ? e.note.description : '';
         if (noteColor && noteDesc && !legendMap.has(noteDesc)) legendMap.set(noteDesc, noteColor);
 
@@ -3211,18 +3211,18 @@
         const borderStyle = noteColor ? `style="box-shadow: inset 3px 0 0 ${noteColor};"` : '';
 
         return `<tr class="${isFav ? 'is-fav' : ''}">
-          <td ${borderStyle}>${rank}</td>
-          <td class="left"><div class="st-team-cell">${logo ? `<img src="${logo}" alt=""/>` : ''}<span>${tm.shortDisplayName || tm.displayName || 'Equipo'}</span></div></td>
-          <td>${gp}</td><td>${w}</td><td>${d}</td><td>${l}</td>
-          <td>${gf}</td><td>${gc}</td><td>${gd}</td>
-          <td class="st-pts">${pts}</td>
+          <td ${borderStyle}>${escMd(rank)}</td>
+          <td class="left"><div class="st-team-cell">${logo ? `<img src="${escMd(logo)}" alt=""/>` : ''}<span>${escMd(tm.shortDisplayName || tm.displayName || 'Equipo')}</span></div></td>
+          <td>${escMd(gp)}</td><td>${escMd(w)}</td><td>${escMd(d)}</td><td>${escMd(l)}</td>
+          <td>${escMd(gf)}</td><td>${escMd(gc)}</td><td>${escMd(gd)}</td>
+          <td class="st-pts">${escMd(pts)}</td>
         </tr>`;
       }).join('');
 
       let legendHtml = '';
       if (legendMap.size > 0) {
         legendHtml = '<div class="st-legend">' + Array.from(legendMap.entries()).map(([desc, col]) =>
-          `<span class="st-leg-item"><span class="st-leg-dot" style="background:${col};"></span>${desc}</span>`
+          `<span class="st-leg-item"><span class="st-leg-dot" style="background:${safeCssColor(col)};"></span>${escMd(desc)}</span>`
         ).join('') + '</div>';
       }
 
@@ -3242,7 +3242,7 @@
 
     function buildTrophyHtml(slug, name) {
       if (TROPHY_IMG_SLUGS.has(slug)) {
-        const altTxt = String(name || 'Trofeo').replace(/"/g, '&quot;');
+        const altTxt = escMd(name || 'Trofeo');
         return `<img class="bk-trophy-img" src="/trophies/${slug}.png?v=2" alt="${altTxt}" loading="eager" onerror="this.outerHTML=buildTrophySvg('${slug}')">`;
       }
       return buildTrophySvg(slug);
@@ -3517,9 +3517,10 @@
 
       const row = (t) => {
         const scTxt = t.hasScore ? (t.score + (t.shootout ? `(${t.shootout})` : '')) : '-';
+        const safeLogo = safeHttpUrl(t.logo);
         return `<div class="bk-team-row${t.winner ? ' bk-win' : ''}">
-          <span class="bk-team-left">${t.logo ? `<img src="${t.logo}" alt=""/>` : ''}<span class="bk-team-name">${t.name}</span></span>
-          <span class="bk-score">${scTxt}</span>
+          <span class="bk-team-left">${safeLogo ? `<img src="${escMd(safeLogo)}" alt=""/>` : ''}<span class="bk-team-name">${escMd(t.name)}</span></span>
+          <span class="bk-score">${escMd(scTxt)}</span>
         </div>`;
       };
 
@@ -3527,7 +3528,7 @@
       return `<div class="${cls}" onclick="openMatchDetailModal(window._leagueBracketItems[${bIdx}], false)">
         ${row(tie.tA)}
         ${row(tie.tB)}
-        ${tie.subTxt ? `<div class="bk-match-sub">${tie.subTxt}</div>` : ''}
+        ${tie.subTxt ? `<div class="bk-match-sub">${escMd(tie.subTxt)}</div>` : ''}
       </div>`;
     }
 
@@ -3569,8 +3570,9 @@
       } else {
         window._currentBracketChamp = null;
       }
+      const champLogo = bracket.champion ? safeHttpUrl(bracket.champion.logo) : '';
       const champHtml = bracket.champion
-        ? `<div class="bk-champ-box clickable" onclick="if(window._currentBracketChamp) showChampionCelebration(window._currentBracketChamp)" title="Ver festejo de campeón">${bracket.champion.logo ? `<img src="${bracket.champion.logo}" alt=""/>` : ''}<span>${bracket.champion.name}</span></div>`
+        ? `<div class="bk-champ-box clickable" onclick="if(window._currentBracketChamp) showChampionCelebration(window._currentBracketChamp)" title="Ver festejo de campeón">${champLogo ? `<img src="${escMd(champLogo)}" alt=""/>` : ''}<span>${escMd(bracket.champion.name)}</span></div>`
         : `<div class="bk-champ-box tbd">Por definir</div>`;
 
       const leftHtml = bracket.leftCols.map(c => renderBracketColumn(c, 'side-left', meta)).join('');
@@ -3585,7 +3587,7 @@
       const seasonTag = new Date().getFullYear();
       return `<div class="bracket-wrap">
         <div class="bk-head">
-          <span class="bk-title">🏆 ELIMINATORIAS · ${meta.name.toUpperCase()}</span>
+          <span class="bk-title">🏆 ELIMINATORIAS · ${escMd(meta.name.toUpperCase())}</span>
           <div class="bk-toggle">
             <button class="bk-tog-btn active" onclick="setFixtureView('bracket')">🏆 Llaves</button>
             <button class="bk-tog-btn" onclick="setFixtureView('list')">📋 Lista</button>
@@ -3658,7 +3660,7 @@
       }));
 
       const toggleHdr = bracket ? `<div class="bk-head" style="margin-bottom:6px;">
-        <span class="bk-title" style="color:var(--muted);">PARTIDOS · ${meta.name.toUpperCase()}</span>
+        <span class="bk-title" style="color:var(--muted);">PARTIDOS · ${escMd(meta.name.toUpperCase())}</span>
         <div class="bk-toggle">
           <button class="bk-tog-btn" onclick="setFixtureView('bracket')">🏆 Llaves</button>
           <button class="bk-tog-btn active" onclick="setFixtureView('list')">📋 Lista</button>
@@ -3678,8 +3680,10 @@
         let statusHtml = formatMatchTopStatusHtml(ev, st);
 
         const scoreTxt = (isLive || isPost) ? `${getCompScore(home)} - ${getCompScore(away)}` : 'vs';
-        const hLogo = getCompLogo(home) ? `<img class="m-logo" src="${getCompLogo(home)}" alt=""/>` : '';
-        const aLogo = getCompLogo(away) ? `<img class="m-logo" src="${getCompLogo(away)}" alt=""/>` : '';
+        const hLogoUrl = safeHttpUrl(getCompLogo(home));
+        const aLogoUrl = safeHttpUrl(getCompLogo(away));
+        const hLogo = hLogoUrl ? `<img class="m-logo" src="${escMd(hLogoUrl)}" alt=""/>` : '';
+        const aLogo = aLogoUrl ? `<img class="m-logo" src="${escMd(aLogoUrl)}" alt=""/>` : '';
         const hName = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
         const aName = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
         const stageTxt = formatMatchStage(ev, meta.tag);
@@ -3687,12 +3691,12 @@
         return `<div class="match-item${isLive ? ' live' : (isPost ? ' finished' : '')}" onclick="openMatchDetailModal(window._leagueFixtureItems[${idx}], false)">
           <div class="match-top">
             ${statusHtml}
-            ${stageTxt ? `<span class="stage-tag">${stageTxt}</span>` : ''}
+            ${stageTxt ? `<span class="stage-tag">${escMd(stageTxt)}</span>` : ''}
           </div>
           <div class="match-teams">
-            <div class="m-team">${hLogo}<span>${hName}</span></div>
-            <div class="m-score">${scoreTxt}</div>
-            <div class="m-team away"><span>${aName}</span>${aLogo}</div>
+            <div class="m-team">${hLogo}<span>${escMd(hName)}</span></div>
+            <div class="m-score">${escMd(scoreTxt)}</div>
+            <div class="m-team away"><span>${escMd(aName)}</span>${aLogo}</div>
           </div>
         </div>`;
       }).join('') + '</div>';
@@ -3719,11 +3723,11 @@
           <div class="ldr-left">
             <span class="ldr-rank">${idx + 1}</span>
             <div class="ldr-info">
-              <span class="ldr-name">${name}</span>
-              <span class="ldr-sub">${sub}</span>
+              <span class="ldr-name">${escMd(name)}</span>
+              <span class="ldr-sub">${escMd(sub)}</span>
             </div>
           </div>
-          <span class="ldr-val">${val}</span>
+          <span class="ldr-val">${escMd(val)}</span>
         </div>`;
       }).join('') + '</div>';
     }
@@ -3754,7 +3758,7 @@
           const groups = getEffectiveStandingsGroups(data);
           if (groups.length > 1) {
             groupsHtml = '<div class="ld-groups">' + groups.map((g, idx) =>
-              `<button class="ld-grp-btn${idx === selectedLeagueGroupIdx ? ' active' : ''}" onclick="selectLeagueGroup(${idx})">${g.name || ('Grupo ' + (idx + 1))}</button>`
+              `<button class="ld-grp-btn${idx === selectedLeagueGroupIdx ? ' active' : ''}" onclick="selectLeagueGroup(${idx})">${escMd(g.name || ('Grupo ' + (idx + 1)))}</button>`
             ).join('') + '</div>';
           }
           bodyHtml = renderStandingsHtml(data, selectedLeagueGroupIdx);
@@ -3770,8 +3774,8 @@
         <div class="ld-bar">
           <div class="ld-left">
             <button class="ld-back" onclick="closeTorneo()">← Torneos</button>
-            <span class="comp-tag ${meta.cls}">${meta.tag}</span>
-            <span class="ld-title">${meta.name}</span>
+            <span class="comp-tag ${String(meta.cls || '').replace(/[^a-z0-9_-]/gi, '')}">${escMd(meta.tag)}</span>
+            <span class="ld-title">${escMd(meta.name)}</span>
           </div>
           ${subTabsHtml}
         </div>
@@ -3954,32 +3958,40 @@
         const statusHtml = formatMatchTopStatusHtml(ev, st);
 
         const scoreTxt = (isLive || isPost) ? `${getCompScore(home)} - ${getCompScore(away)}` : 'vs';
-        const hLogoUrl = getCompLogo(home);
-        const aLogoUrl = getCompLogo(away);
-        const hLogo = hLogoUrl ? `<img class="m-logo" src="${hLogoUrl}" alt=""/>` : '';
-        const aLogo = aLogoUrl ? `<img class="m-logo" src="${aLogoUrl}" alt=""/>` : '';
+        const hLogoUrl = safeHttpUrl(getCompLogo(home));
+        const aLogoUrl = safeHttpUrl(getCompLogo(away));
+        const hLogo = hLogoUrl ? `<img class="m-logo" src="${escMd(hLogoUrl)}" alt=""/>` : '';
+        const aLogo = aLogoUrl ? `<img class="m-logo" src="${escMd(aLogoUrl)}" alt=""/>` : '';
         const hName = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
         const aName = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
 
         const stageTxt = formatMatchStage(ev, item.tag);
         const watched = isMatchWatched(item.id, ev);
+        const safeCls = String(item.cls || '').replace(/[^a-z0-9_-]/gi, '');
         const card = document.createElement('div');
         card.className = 'match-item' + (isLive ? ' live' : (isPost ? ' finished' : '')) + (watched ? ' watched' : '');
         card.innerHTML = `
           <div class="match-top">
             ${statusHtml}
             <div class="match-top-right">
-              ${isLive ? `<button class="match-stadium-btn" title="Modo Estadio" onclick="event.stopPropagation(); openStadiumById('${escMd(item.id)}')">🏟️</button>` : ''}
+              ${isLive ? `<button class="match-stadium-btn" title="Modo Estadio" data-stadium-id="${escMd(item.id)}">🏟️</button>` : ''}
               ${watched ? '<span class="watch-bell-tag" title="Alertas especiales activas">🔔</span>' : ''}
-              ${stageTxt ? `<span class="stage-tag">${stageTxt}</span>` : ''}
-              <span class="comp-tag ${item.cls}">${item.tag}</span>
+              ${stageTxt ? `<span class="stage-tag">${escMd(stageTxt)}</span>` : ''}
+              <span class="comp-tag ${safeCls}">${escMd(item.tag)}</span>
             </div>
           </div>
           <div class="match-teams">
-            <div class="m-team">${hLogo}<span>${hName}</span></div>
-            <div class="m-score">${scoreTxt}</div>
-            <div class="m-team away"><span>${aName}</span>${aLogo}</div>
+            <div class="m-team">${hLogo}<span>${escMd(hName)}</span></div>
+            <div class="m-score">${escMd(scoreTxt)}</div>
+            <div class="m-team away"><span>${escMd(aName)}</span>${aLogo}</div>
           </div>`;
+        const stadiumBtn = card.querySelector('.match-stadium-btn');
+        if (stadiumBtn) {
+          stadiumBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openStadiumById(stadiumBtn.getAttribute('data-stadium-id') || item.id);
+          });
+        }
 
         // Long-press (>= 550 ms) toggles special match alerts; normal tap opens match modal
         let lpTimer = null;

@@ -909,7 +909,7 @@ namespace PCMonitor
                     psi.Arguments = "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.current.graphics,fan.speed,power.draw --format=csv,noheader,nounits -lms 1000";
                     psi.UseShellExecute = false;
                     psi.RedirectStandardOutput = true;
-                    psi.RedirectStandardError = true;
+                    psi.RedirectStandardError = false;
                     psi.CreateNoWindow = true;
 
                     p = Process.Start(psi);
@@ -1044,6 +1044,7 @@ namespace PCMonitor
                     for (uint i = 0; i < numEntries; i++)
                     {
                         long pos = headerSize + (long)i * entrySize;
+                        if (pos < 0 || pos + entrySize > acc.Capacity) break;
                         acc.ReadArray(pos, nameBuf, 0, 260);
                         string name = ReadAnsiString(nameBuf, 0, 260);
                         float val = acc.ReadSingle(pos + 1300);
@@ -1086,6 +1087,7 @@ namespace PCMonitor
                     for (uint i = 0; i < appArrSize; i++)
                     {
                         long pos = appArrOffset + (long)i * appEntrySize;
+                        if (pos < 0 || pos + appEntrySize > acc.Capacity) break;
                         uint pid = acc.ReadUInt32(pos);
                         if (pid == 0) continue;
 
@@ -1182,16 +1184,38 @@ namespace PCMonitor
                         psi.Arguments = "--query-gpu=temperature.gpu,utilization.gpu --format=csv,noheader,nounits";
                         psi.UseShellExecute = false;
                         psi.RedirectStandardOutput = true;
-                        psi.RedirectStandardError = true;
+                        psi.RedirectStandardError = false;
                         psi.CreateNoWindow = true;
                         p = Process.Start(psi);
                         if (p != null)
                         {
-                            string line = p.StandardOutput.ReadLine();
-                            p.WaitForExit(3000);
-                            if (!string.IsNullOrEmpty(line))
+                            string line = null;
+                            object lineLock = new object();
+                            p.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
                             {
-                                string[] parts = line.Split(',');
+                                if (e.Data != null)
+                                {
+                                    lock (lineLock)
+                                    {
+                                        if (line == null) line = e.Data;
+                                    }
+                                }
+                            };
+                            p.BeginOutputReadLine();
+                            bool exited = p.WaitForExit(3000);
+                            if (!exited)
+                            {
+                                try { p.Kill(); } catch { }
+                            }
+                            else
+                            {
+                                p.WaitForExit();
+                            }
+                            string capturedLine;
+                            lock (lineLock) { capturedLine = line; }
+                            if (exited && !string.IsNullOrEmpty(capturedLine))
+                            {
+                                string[] parts = capturedLine.Split(',');
                                 if (parts.Length >= 2)
                                 {
                                     double nt = ParseDouble(parts[0]);

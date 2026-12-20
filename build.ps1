@@ -94,6 +94,7 @@ if ($Apk -or $Install) {
         if ($Device) { $AdbArgs += '-s', $Device }
         & $Adb @AdbArgs install -r $ApkPath
         if ($LASTEXITCODE -ne 0) { throw 'Error instalando APK via ADB' }
+        try { & $Adb @AdbArgs shell appops set com.guillebrito.pcmonitor WRITE_SETTINGS allow 2>$null } catch { }
         & $Adb @AdbArgs shell run-as com.guillebrito.pcmonitor rm -f files/cached_index.html
         & $Adb @AdbArgs shell am force-stop com.guillebrito.pcmonitor
         & $Adb @AdbArgs shell am start -n com.guillebrito.pcmonitor/.MainActivity

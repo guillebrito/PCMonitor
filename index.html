@@ -435,6 +435,8 @@
         </div>
         <label style="font-size:11.5px; font-weight:700; color:var(--muted);" for="pcIpInput">IP o URL del servidor PCMonitor (ej. http://192.168.1.50:8080)</label>
         <input id="pcIpInput" type="text" placeholder="http://192.168.x.x:8080" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:rgba(255,255,255,0.06); color:#fff; font-size:13.5px; font-weight:700; outline:none;" />
+        <label style="font-size:11.5px; font-weight:700; color:var(--muted);" for="pcTokenInput">Token de API (opcional)</label>
+        <input id="pcTokenInput" type="password" placeholder="Dejar vacío si ApiToken no está activo" autocomplete="off" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:rgba(255,255,255,0.06); color:#fff; font-size:13.5px; font-weight:700; outline:none;" />
         <div style="display:flex; gap:8px;">
           <button class="m-btn" style="background:rgba(0,229,255,0.20); color:#a5f3fc; border:1px solid rgba(0,229,255,0.45);" onclick="discoverPcFromModal()" id="pcDiscoverBtn">🔍 Buscar PC automáticamente</button>
           <button class="m-btn" style="background:#00e676; color:#04150c; flex:0.65;" onclick="savePcIpFromModal()">Guardar</button>

@@ -6,6 +6,7 @@ using System.IO;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace PCMonitor
@@ -16,6 +17,7 @@ namespace PCMonitor
         public static volatile string ConnectedPhoneSerial = "";
         public static volatile bool ReverseActive = false;
 
+        private static readonly Regex SafeSerialRegex = new Regex("^[a-zA-Z0-9._:-]+$", RegexOptions.Compiled);
         private static readonly object StateLock = new object();
         private static readonly HashSet<string> LastAuthorizedSerials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static DateTime LastServerStartAttemptUtc = DateTime.MinValue;
@@ -93,7 +95,7 @@ namespace PCMonitor
                             {
                                 string ser = ln.Substring(0, tabIdx).Trim();
                                 string state = ln.Substring(tabIdx + 1).Trim();
-                                if (ser.Length > 0 && string.Equals(state, "device", StringComparison.OrdinalIgnoreCase))
+                                if (ser.Length > 0 && SafeSerialRegex.IsMatch(ser) && string.Equals(state, "device", StringComparison.OrdinalIgnoreCase))
                                 {
                                     serials.Add(ser);
                                 }
@@ -217,18 +219,35 @@ namespace PCMonitor
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 psi.RedirectStandardOutput = true;
-                psi.RedirectStandardError = true;
+                psi.RedirectStandardError = false;
 
+                StringBuilder outputSb = new StringBuilder();
+                object outLock = new object();
                 using (Process proc = Process.Start(psi))
                 {
                     if (proc == null) return "";
-                    string output = proc.StandardOutput.ReadToEnd();
+                    proc.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null)
+                        {
+                            lock (outLock)
+                            {
+                                if (outputSb.Length > 0) outputSb.AppendLine();
+                                outputSb.Append(e.Data);
+                            }
+                        }
+                    };
+                    proc.BeginOutputReadLine();
                     if (!proc.WaitForExit(timeoutMs))
                     {
                         try { proc.Kill(); } catch { }
                         return "";
                     }
-                    return (output ?? "").Trim();
+                    proc.WaitForExit();
+                    lock (outLock)
+                    {
+                        return outputSb.ToString().Trim();
+                    }
                 }
             }
             catch (Exception ex)

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -43,6 +44,8 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String ASSET_ORIGIN = "appassets.androidplatform.net";
     private static final String START_URL = "http://appassets.androidplatform.net/assets/index.html";
+    private static final String PREFS_NAME = "pcmonitor_prefs";
+    private static final String KEY_SAVED_SCREEN_TIMEOUT = "saved_screen_off_timeout_ms";
 
     private WebView webView;
     private PCMonitorBridge bridge;
@@ -53,13 +56,20 @@ public class MainActivity extends AppCompatActivity {
     private PowerManager.WakeLock wakeLock;
     private boolean inStandbyBlackout = false;
     private boolean sleepScheduled = false;
-    private int savedScreenOffTimeoutMs = -1;
+    private boolean isResumed = false;
 
     private final Runnable disconnectSleepRunnable = new Runnable() {
         @Override
         public void run() {
             sleepScheduled = false;
             enterStandbySleep();
+        }
+    };
+
+    private final Runnable restoreTimeoutRunnable = new Runnable() {
+        @Override
+        public void run() {
+            restoreScreenOffTimeout();
         }
     };
 
@@ -82,6 +92,9 @@ public class MainActivity extends AppCompatActivity {
             } else if (Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
                 int sec = (bridge != null) ? bridge.getDisconnectSleepSeconds() : 20;
                 scheduleDisconnectSleep(sec);
+            } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                mainHandler.removeCallbacks(restoreTimeoutRunnable);
+                mainHandler.postDelayed(restoreTimeoutRunnable, 500L);
             }
         }
     };
@@ -90,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        restoreScreenOffTimeout();
         configureWindow();
 
         FrameLayout root = new FrameLayout(this);
@@ -179,6 +193,7 @@ public class MainActivity extends AppCompatActivity {
             IntentFilter pf = new IntentFilter();
             pf.addAction(Intent.ACTION_POWER_CONNECTED);
             pf.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            pf.addAction(Intent.ACTION_SCREEN_OFF);
             registerReceiver(powerReceiver, pf);
             powerReceiverRegistered = true;
         }
@@ -218,7 +233,7 @@ public class MainActivity extends AppCompatActivity {
     public void wakeScreenForConnection() {
         cancelDisconnectSleepInternal(false);
         inStandbyBlackout = false;
-        restoreSystemScreenTimeout();
+        restoreScreenOffTimeout();
 
         runOnUiThread(new Runnable() {
             @Override
@@ -255,6 +270,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void scheduleDisconnectSleep(int seconds) {
+        if (!isResumed) return;
         int sec = Math.max(5, Math.min(300, seconds));
         cancelDisconnectSleepInternal(false);
         sleepScheduled = true;
@@ -269,7 +285,7 @@ public class MainActivity extends AppCompatActivity {
         cancelDisconnectSleepInternal(hadPending);
         if (hadPending) {
             inStandbyBlackout = false;
-            restoreSystemScreenTimeout();
+            restoreScreenOffTimeout();
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             if (bridge != null) {
                 bridge.applySavedBrightness();
@@ -287,6 +303,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void enterStandbySleep() {
+        if (!isResumed) return;
         inStandbyBlackout = true;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         try {
@@ -300,9 +317,13 @@ public class MainActivity extends AppCompatActivity {
         }
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
-                if (savedScreenOffTimeoutMs < 0) {
-                    savedScreenOffTimeoutMs = Settings.System.getInt(
-                            getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 1800000);
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                if (!prefs.contains(KEY_SAVED_SCREEN_TIMEOUT)) {
+                    int currentTimeout = Settings.System.getInt(
+                            getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, -1);
+                    if (currentTimeout > 1000) {
+                        prefs.edit().putInt(KEY_SAVED_SCREEN_TIMEOUT, currentTimeout).commit();
+                    }
                 }
                 Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 1000);
             }
@@ -310,25 +331,31 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void restoreSystemScreenTimeout() {
-        if (savedScreenOffTimeoutMs < 0) return;
+    private void restoreScreenOffTimeout() {
         try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            if (!prefs.contains(KEY_SAVED_SCREEN_TIMEOUT)) return;
+            int saved = prefs.getInt(KEY_SAVED_SCREEN_TIMEOUT, -1);
+            if (saved <= 1000) {
+                prefs.edit().remove(KEY_SAVED_SCREEN_TIMEOUT).apply();
+                return;
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
                 Settings.System.putInt(
-                        getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, savedScreenOffTimeoutMs);
+                        getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, saved);
+                prefs.edit().remove(KEY_SAVED_SCREEN_TIMEOUT).commit();
             }
         } catch (Exception ignored) {
-        } finally {
-            savedScreenOffTimeoutMs = -1;
         }
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN) {
-            if (inStandbyBlackout || sleepScheduled) {
+            boolean wasBlackout = inStandbyBlackout;
+            if (wasBlackout || sleepScheduled) {
                 cancelDisconnectSleep();
-                if (inStandbyBlackout) {
+                if (wasBlackout) {
                     return true;
                 }
             }
@@ -386,10 +413,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        isResumed = true;
         if (inStandbyBlackout || sleepScheduled) {
             cancelDisconnectSleep();
         }
-        restoreSystemScreenTimeout();
+        restoreScreenOffTimeout();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveFullscreen();
         if (bridge != null) {
@@ -413,6 +441,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        isResumed = false;
+        mainHandler.removeCallbacks(disconnectSleepRunnable);
+        sleepScheduled = false;
         if (bridge != null) {
             bridge.notifyVisibility(false);
         }
@@ -441,7 +472,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacks(disconnectSleepRunnable);
-        restoreSystemScreenTimeout();
+        mainHandler.removeCallbacks(restoreTimeoutRunnable);
+        restoreScreenOffTimeout();
         if (wakeLock != null && wakeLock.isHeld()) {
             try { wakeLock.release(); } catch (Exception ignored) {}
         }

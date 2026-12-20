@@ -48,6 +48,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -65,6 +66,7 @@ public class PCMonitorBridge {
     private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final String CACHED_INDEX_FILENAME = "cached_index.html";
+    private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
     private static final long[] PATTERN_LOW20 = new long[]{0, 260, 120, 260, 120, 360};
     private static final long[] PATTERN_CRITICAL10 = new long[]{0, 400, 100, 400, 100, 500, 120, 500};
@@ -290,14 +292,17 @@ public class PCMonitorBridge {
 
     private void runDiscoverAsync(final String reqId, final boolean deepScan) {
         if (destroyed) return;
-        discoverPool.execute(new Runnable() {
-            @Override
-            public void run() {
-                final String found = discoverPcUrlInternal(deepScan);
-                postJs("if(window.__onNativeDiscover){window.__onNativeDiscover("
-                        + quoteJs(reqId) + "," + quoteJs(found) + ");}");
-            }
-        });
+        try {
+            discoverPool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final String found = discoverPcUrlInternal(deepScan);
+                    postJs("if(window.__onNativeDiscover){window.__onNativeDiscover("
+                            + quoteJs(reqId) + "," + quoteJs(found) + ");}");
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
     }
 
     @JavascriptInterface
@@ -389,12 +394,13 @@ public class PCMonitorBridge {
     }
 
     private String probeUrlsParallel(List<String> candidates, final int timeoutMs, int threads) {
-        if (candidates.isEmpty()) return null;
+        if (destroyed || candidates.isEmpty()) return null;
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(threads, candidates.size()));
         CompletionService<String> ecs = new ExecutorCompletionService<>(pool);
         List<Future<String>> futures = new ArrayList<>(candidates.size());
         try {
             for (final String candidate : candidates) {
+                if (destroyed) break;
                 futures.add(ecs.submit(new Callable<String>() {
                     @Override
                     public String call() {
@@ -402,19 +408,25 @@ public class PCMonitorBridge {
                     }
                 }));
             }
-            for (int i = 0; i < candidates.size(); i++) {
+            int submitted = futures.size();
+            for (int i = 0; i < submitted; i++) {
+                if (destroyed) break;
                 try {
                     String res = ecs.take().get();
                     if (res != null) {
-                        for (Future<String> f : futures) {
-                            f.cancel(true);
-                        }
                         return res;
                     }
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
                 } catch (Exception ignored) {
                 }
             }
+        } catch (RejectedExecutionException ignored) {
         } finally {
+            for (Future<String> f : futures) {
+                f.cancel(true);
+            }
             pool.shutdownNow();
         }
         return null;
@@ -502,14 +514,17 @@ public class PCMonitorBridge {
     @JavascriptInterface
     public void httpGetAsync(final String reqId, final String url) {
         if (destroyed) return;
-        httpPool.execute(new Runnable() {
-            @Override
-            public void run() {
-                HttpResult res = executeHttpGet(url, 7000);
-                postJs("if(window.__onNativeHttp){window.__onNativeHttp("
-                        + quoteJs(reqId) + "," + (res.ok ? "true" : "false") + "," + quoteJs(res.body) + ");}");
-            }
-        });
+        try {
+            httpPool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    HttpResult res = executeHttpGet(url, 7000);
+                    postJs("if(window.__onNativeHttp){window.__onNativeHttp("
+                            + quoteJs(reqId) + "," + (res.ok ? "true" : "false") + "," + quoteJs(res.body) + ");}");
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
     }
 
     @JavascriptInterface
@@ -521,20 +536,24 @@ public class PCMonitorBridge {
     public void maybeUpdateCachedIndexAsync(final String baseUrl) {
         if (destroyed || baseUrl == null || baseUrl.isEmpty()) return;
         if (!indexUpdateInFlight.compareAndSet(false, true)) return;
-        httpPool.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    HttpResult res = executeHttpGet(baseUrl + "/", 5000);
-                    if (res.ok && isValidCachedIndex(res.body)) {
-                        writeCachedIndexAtomically(res.body);
+        try {
+            httpPool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        HttpResult res = executeHttpGet(baseUrl + "/", 5000);
+                        if (res.ok && isValidCachedIndex(res.body)) {
+                            writeCachedIndexAtomically(res.body);
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        indexUpdateInFlight.set(false);
                     }
-                } catch (Exception ignored) {
-                } finally {
-                    indexUpdateInFlight.set(false);
                 }
-            }
-        });
+            });
+        } catch (RejectedExecutionException ignored) {
+            indexUpdateInFlight.set(false);
+        }
     }
 
     private boolean isValidCachedIndex(String html) {
@@ -607,28 +626,34 @@ public class PCMonitorBridge {
     }
 
     private String readResponseStream(HttpURLConnection conn) throws IOException {
-        InputStream rawStream = null;
+        InputStream stream = null;
         try {
             int code = conn.getResponseCode();
-            rawStream = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+            InputStream rawStream = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
             if (rawStream == null) return "";
 
+            stream = rawStream;
             String encoding = conn.getContentEncoding();
-            InputStream stream = (encoding != null && encoding.toLowerCase().contains("gzip"))
-                    ? new GZIPInputStream(rawStream)
-                    : rawStream;
+            if (encoding != null && encoding.toLowerCase().contains("gzip")) {
+                stream = new GZIPInputStream(rawStream);
+            }
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
+            int total = 0;
             int n;
             while ((n = stream.read(buf)) != -1) {
+                total += n;
+                if (total > MAX_RESPONSE_BYTES) {
+                    throw new IOException("Response exceeds max allowed size (" + MAX_RESPONSE_BYTES + " bytes)");
+                }
                 out.write(buf, 0, n);
             }
             return out.toString(StandardCharsets.UTF_8.name());
         } finally {
-            if (rawStream != null) {
+            if (stream != null) {
                 try {
-                    rawStream.close();
+                    stream.close();
                 } catch (IOException ignored) {
                 }
             }
@@ -708,22 +733,27 @@ public class PCMonitorBridge {
 
     @JavascriptInterface
     public boolean openTetheringSettings() {
-        try {
-            Intent intent = new Intent();
-            intent.setComponent(new ComponentName("com.android.settings", "com.android.settings.TetherSettings"));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            activity.startActivity(intent);
-            return true;
-        } catch (Exception e) {
-            try {
-                Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                activity.startActivity(fallback);
-                return true;
-            } catch (Exception ignored) {
-                return false;
+        if (destroyed || activity == null || activity.isFinishing()) return false;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || activity.isFinishing()) return;
+                try {
+                    Intent intent = new Intent();
+                    intent.setComponent(new ComponentName("com.android.settings", "com.android.settings.TetherSettings"));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(fallback);
+                    } catch (Exception ignored) {
+                    }
+                }
             }
-        }
+        });
+        return true;
     }
 
     private static String quoteJs(String s) {

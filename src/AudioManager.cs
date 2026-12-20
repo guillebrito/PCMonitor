@@ -42,24 +42,24 @@ namespace PCMonitor
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceEnumerator
         {
-            int EnumAudioEndpoints(int dataFlow, uint dwStateMask, out IMMDeviceCollection ppDevices);
-            int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, uint dwStateMask, out IMMDeviceCollection ppDevices);
+            [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
         }
 
         [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceCollection
         {
-            int GetCount(out uint pcDevices);
-            int Item(uint nDevice, out IMMDevice ppDevice);
+            [PreserveSig] int GetCount(out uint pcDevices);
+            [PreserveSig] int Item(uint nDevice, out IMMDevice ppDevice);
         }
 
         [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDevice
         {
-            int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
-            int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
-            int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
-            int GetState(out uint pdwState);
+            [PreserveSig] int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+            [PreserveSig] int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
+            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+            [PreserveSig] int GetState(out uint pdwState);
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -69,37 +69,41 @@ namespace PCMonitor
             public uint pid;
         }
 
-        [StructLayout(LayoutKind.Explicit)]
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
         private struct PROPVARIANT
         {
             [FieldOffset(0)] public ushort vt;
             [FieldOffset(8)] public IntPtr pwszVal;
+            [FieldOffset(16)] public IntPtr reserved2;
         }
+
+        [DllImport("ole32.dll")]
+        private static extern int PropVariantClear(ref PROPVARIANT pvar);
 
         [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IPropertyStore
         {
-            int GetCount(out uint cProps);
-            int GetAt(uint iProp, out PROPERTYKEY pkey);
-            int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+            [PreserveSig] int GetCount(out uint cProps);
+            [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
+            [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
         }
 
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IAudioEndpointVolume
         {
-            int RegisterControlChangeNotify(IntPtr pNotify);
-            int UnregisterControlChangeNotify(IntPtr pNotify);
-            int GetChannelCount(out uint pnChannelCount);
-            int SetMasterVolumeLevel(float fLevelDB, ref Guid pguidEventContext);
-            int SetMasterVolumeLevelScalar(float fLevel, ref Guid pguidEventContext);
-            int GetMasterVolumeLevel(out float pfLevelDB);
-            int GetMasterVolumeLevelScalar(out float pfLevel);
-            int SetChannelVolumeLevel(uint nChannel, float fLevelDB, ref Guid pguidEventContext);
-            int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, ref Guid pguidEventContext);
-            int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
-            int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
-            int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid pguidEventContext);
-            int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+            [PreserveSig] int RegisterControlChangeNotify(IntPtr pNotify);
+            [PreserveSig] int UnregisterControlChangeNotify(IntPtr pNotify);
+            [PreserveSig] int GetChannelCount(out uint pnChannelCount);
+            [PreserveSig] int SetMasterVolumeLevel(float fLevelDB, ref Guid pguidEventContext);
+            [PreserveSig] int SetMasterVolumeLevelScalar(float fLevel, ref Guid pguidEventContext);
+            [PreserveSig] int GetMasterVolumeLevel(out float pfLevelDB);
+            [PreserveSig] int GetMasterVolumeLevelScalar(out float pfLevel);
+            [PreserveSig] int SetChannelVolumeLevel(uint nChannel, float fLevelDB, ref Guid pguidEventContext);
+            [PreserveSig] int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, ref Guid pguidEventContext);
+            [PreserveSig] int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
+            [PreserveSig] int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
+            [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid pguidEventContext);
+            [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
         }
 
         [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
@@ -108,18 +112,18 @@ namespace PCMonitor
         [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IPolicyConfig
         {
-            int GetMixFormat(string pszDeviceName, IntPtr ppFormat);
-            int GetDeviceFormat(string pszDeviceName, int bDefault, IntPtr ppFormat);
-            int ResetDeviceFormat(string pszDeviceName);
-            int SetDeviceFormat(string pszDeviceName, IntPtr pEndpointFormat, IntPtr mixFormat);
-            int GetProcessingPeriod(string pszDeviceName, int bDefault, IntPtr pmftDefaultPeriod, IntPtr pmftMinimumPeriod);
-            int SetProcessingPeriod(string pszDeviceName, IntPtr pmftPeriod);
-            int GetShareMode(string pszDeviceName, IntPtr pMode);
-            int SetShareMode(string pszDeviceName, IntPtr mode);
-            int GetPropertyValue(string pszDeviceName, ref PROPERTYKEY key, out PROPVARIANT pv);
-            int SetPropertyValue(string pszDeviceName, ref PROPERTYKEY key, ref PROPVARIANT pv);
-            int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string pszDeviceName, int role);
-            int SetEndpointVisibility(string pszDeviceName, int bVisible);
+            [PreserveSig] int GetMixFormat(string pszDeviceName, IntPtr ppFormat);
+            [PreserveSig] int GetDeviceFormat(string pszDeviceName, int bDefault, IntPtr ppFormat);
+            [PreserveSig] int ResetDeviceFormat(string pszDeviceName);
+            [PreserveSig] int SetDeviceFormat(string pszDeviceName, IntPtr pEndpointFormat, IntPtr mixFormat);
+            [PreserveSig] int GetProcessingPeriod(string pszDeviceName, int bDefault, IntPtr pmftDefaultPeriod, IntPtr pmftMinimumPeriod);
+            [PreserveSig] int SetProcessingPeriod(string pszDeviceName, IntPtr pmftPeriod);
+            [PreserveSig] int GetShareMode(string pszDeviceName, IntPtr pMode);
+            [PreserveSig] int SetShareMode(string pszDeviceName, IntPtr mode);
+            [PreserveSig] int GetPropertyValue(string pszDeviceName, ref PROPERTYKEY key, out PROPVARIANT pv);
+            [PreserveSig] int SetPropertyValue(string pszDeviceName, ref PROPERTYKEY key, ref PROPVARIANT pv);
+            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string pszDeviceName, int role);
+            [PreserveSig] int SetEndpointVisibility(string pszDeviceName, int bVisible);
         }
 
         private static void ReleaseCom(object obj)
@@ -134,10 +138,16 @@ namespace PCMonitor
         {
             enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
             device = null;
-            enumerator.GetDefaultAudioEndpoint(dataFlow, eMultimedia, out device);
+            if (enumerator.GetDefaultAudioEndpoint(dataFlow, eMultimedia, out device) < 0 || device == null)
+            {
+                return null;
+            }
             Guid iid = typeof(IAudioEndpointVolume).GUID;
             object obj;
-            device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj);
+            if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj) < 0 || obj == null)
+            {
+                return null;
+            }
             return (IAudioEndpointVolume)obj;
         }
 
@@ -151,9 +161,10 @@ namespace PCMonitor
             try
             {
                 vol = GetEndpointVolume(eRender, out en, out dev);
+                if (vol == null) return false;
                 float scalar;
-                vol.GetMasterVolumeLevelScalar(out scalar);
-                vol.GetMute(out muted);
+                if (vol.GetMasterVolumeLevelScalar(out scalar) < 0) return false;
+                if (vol.GetMute(out muted) < 0) return false;
                 pct = (int)Math.Round(scalar * 100.0f);
                 return true;
             }
@@ -174,6 +185,7 @@ namespace PCMonitor
             try
             {
                 vol = GetEndpointVolume(eRender, out en, out dev);
+                if (vol == null) return;
                 Guid ctx = Guid.Empty;
                 vol.SetMute(false, ref ctx);
                 vol.SetMasterVolumeLevelScalar(pct / 100.0f, ref ctx);
@@ -195,8 +207,9 @@ namespace PCMonitor
             try
             {
                 vol = GetEndpointVolume(eRender, out en, out dev);
+                if (vol == null) return false;
                 bool muted;
-                vol.GetMute(out muted);
+                if (vol.GetMute(out muted) < 0) return false;
                 Guid ctx = Guid.Empty;
                 vol.SetMute(!muted, ref ctx);
                 return !muted;
@@ -219,7 +232,8 @@ namespace PCMonitor
             try
             {
                 vol = GetEndpointVolume(eCapture, out en, out dev);
-                vol.GetMute(out muted);
+                if (vol == null) return false;
+                if (vol.GetMute(out muted) < 0) return false;
                 return true;
             }
             catch { return false; }
@@ -239,8 +253,9 @@ namespace PCMonitor
             try
             {
                 vol = GetEndpointVolume(eCapture, out en, out dev);
+                if (vol == null) return false;
                 bool muted;
-                vol.GetMute(out muted);
+                if (vol.GetMute(out muted) < 0) return false;
                 Guid ctx = Guid.Empty;
                 vol.SetMute(!muted, ref ctx);
                 return !muted;
@@ -257,22 +272,33 @@ namespace PCMonitor
         private static string GetDeviceFriendlyName(IMMDevice dev)
         {
             IPropertyStore store = null;
+            PROPVARIANT pv = new PROPVARIANT();
+            bool hasPv = false;
             try
             {
-                dev.OpenPropertyStore(0, out store);
-                PROPERTYKEY pkey = new PROPERTYKEY();
-                pkey.fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0");
-                pkey.pid = 14; // PKEY_Device_FriendlyName
-                PROPVARIANT pv;
-                store.GetValue(ref pkey, out pv);
-                if (pv.vt == 31 && pv.pwszVal != IntPtr.Zero) // VT_LPWSTR
+                if (dev == null) return "Dispositivo de audio";
+                if (dev.OpenPropertyStore(0, out store) >= 0 && store != null)
                 {
-                    return Marshal.PtrToStringUni(pv.pwszVal);
+                    PROPERTYKEY pkey = new PROPERTYKEY();
+                    pkey.fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0");
+                    pkey.pid = 14; // PKEY_Device_FriendlyName
+                    if (store.GetValue(ref pkey, out pv) >= 0)
+                    {
+                        hasPv = true;
+                        if (pv.vt == 31 && pv.pwszVal != IntPtr.Zero) // VT_LPWSTR
+                        {
+                            return Marshal.PtrToStringUni(pv.pwszVal);
+                        }
+                    }
                 }
             }
             catch { }
             finally
             {
+                if (hasPv)
+                {
+                    try { PropVariantClear(ref pv); } catch { }
+                }
                 ReleaseCom(store);
             }
             return "Dispositivo de audio";
@@ -280,23 +306,34 @@ namespace PCMonitor
 
         public static string CyclePlaybackDevice()
         {
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice currentDev = null;
+            IMMDeviceCollection col = null;
+            IPolicyConfig policy = null;
             try
             {
-                IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-                IMMDevice currentDev;
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
                 string currentId = "";
                 try
                 {
-                    enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev);
-                    currentDev.GetId(out currentId);
+                    if (enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev) >= 0 && currentDev != null)
+                    {
+                        string tmpId;
+                        if (currentDev.GetId(out tmpId) >= 0 && tmpId != null) currentId = tmpId;
+                    }
                 }
                 catch { }
+                finally
+                {
+                    ReleaseCom(currentDev);
+                    currentDev = null;
+                }
 
-                IMMDeviceCollection col;
-                enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col);
+                if (enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col) < 0 || col == null)
+                    return "Sin dispositivos";
                 uint count;
-                col.GetCount(out count);
-                if (count == 0) return "Sin dispositivos";
+                if (col.GetCount(out count) < 0 || count == 0)
+                    return "Sin dispositivos";
 
                 List<string> ids = new List<string>();
                 List<string> names = new List<string>();
@@ -304,21 +341,37 @@ namespace PCMonitor
 
                 for (uint i = 0; i < count; i++)
                 {
-                    IMMDevice d;
-                    col.Item(i, out d);
-                    string id;
-                    d.GetId(out id);
-                    string name = GetDeviceFriendlyName(d);
-                    if (id == currentId) curIdx = (int)i;
-                    ids.Add(id);
-                    names.Add(name);
+                    IMMDevice d = null;
+                    try
+                    {
+                        if (col.Item(i, out d) >= 0 && d != null)
+                        {
+                            string id;
+                            if (d.GetId(out id) >= 0 && id != null)
+                            {
+                                string name = GetDeviceFriendlyName(d);
+                                if (id == currentId) curIdx = ids.Count;
+                                ids.Add(id);
+                                names.Add(name);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseCom(d);
+                    }
                 }
 
+                if (ids.Count == 0) return "Sin dispositivos";
+
                 int nextIdx = (curIdx + 1) % ids.Count;
-                IPolicyConfig policy = (IPolicyConfig)new PolicyConfigClientCom();
-                policy.SetDefaultEndpoint(ids[nextIdx], eConsole);
-                policy.SetDefaultEndpoint(ids[nextIdx], eMultimedia);
-                policy.SetDefaultEndpoint(ids[nextIdx], eCommunications);
+                policy = (IPolicyConfig)new PolicyConfigClientCom();
+                if (policy.SetDefaultEndpoint(ids[nextIdx], eConsole) < 0
+                    || policy.SetDefaultEndpoint(ids[nextIdx], eMultimedia) < 0
+                    || policy.SetDefaultEndpoint(ids[nextIdx], eCommunications) < 0)
+                {
+                    return "No se pudo cambiar";
+                }
 
                 string shortName = names[nextIdx];
                 int paren = shortName.IndexOf('(');
@@ -329,117 +382,196 @@ namespace PCMonitor
             {
                 return "No se pudo cambiar";
             }
+            finally
+            {
+                ReleaseCom(policy);
+                ReleaseCom(col);
+                ReleaseCom(currentDev);
+                ReleaseCom(enumerator);
+            }
         }
 
         public static string GetPlaybackDevicesJson()
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("[");
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice currentDev = null;
+            IMMDeviceCollection col = null;
             try
             {
-                IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
                 string currentId = "";
                 try
                 {
-                    IMMDevice currentDev;
-                    enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev);
-                    currentDev.GetId(out currentId);
+                    if (enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev) >= 0 && currentDev != null)
+                    {
+                        string tmpId;
+                        if (currentDev.GetId(out tmpId) >= 0 && tmpId != null) currentId = tmpId;
+                    }
                 }
                 catch { }
-
-                IMMDeviceCollection col;
-                enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col);
-                uint count;
-                col.GetCount(out count);
-
-                for (uint i = 0; i < count; i++)
+                finally
                 {
-                    IMMDevice d;
-                    col.Item(i, out d);
-                    string id;
-                    d.GetId(out id);
-                    string name = GetDeviceFriendlyName(d);
-                    if (i > 0) sb.Append(",");
-                    sb.Append("{\"id\":\"").Append(Program.Esc(id)).Append("\",");
-                    sb.Append("\"name\":\"").Append(Program.Esc(name)).Append("\",");
-                    sb.Append("\"isDefault\":").Append(id == currentId ? "true" : "false").Append("}");
+                    ReleaseCom(currentDev);
+                    currentDev = null;
+                }
+
+                if (enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col) >= 0 && col != null)
+                {
+                    uint count;
+                    if (col.GetCount(out count) >= 0)
+                    {
+                        int written = 0;
+                        for (uint i = 0; i < count; i++)
+                        {
+                            IMMDevice d = null;
+                            try
+                            {
+                                if (col.Item(i, out d) >= 0 && d != null)
+                                {
+                                    string id;
+                                    if (d.GetId(out id) >= 0 && id != null)
+                                    {
+                                        string name = GetDeviceFriendlyName(d);
+                                        if (written > 0) sb.Append(",");
+                                        sb.Append("{\"id\":\"").Append(Program.Esc(id)).Append("\",");
+                                        sb.Append("\"name\":\"").Append(Program.Esc(name)).Append("\",");
+                                        sb.Append("\"isDefault\":").Append(id == currentId ? "true" : "false").Append("}");
+                                        written++;
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                ReleaseCom(d);
+                            }
+                        }
+                    }
                 }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(col);
+                ReleaseCom(currentDev);
+                ReleaseCom(enumerator);
+            }
             sb.Append("]");
             return sb.ToString();
         }
 
         public static string GetDefaultPlaybackDeviceId()
         {
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice currentDev = null;
             try
             {
-                IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-                IMMDevice currentDev;
-                enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev);
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                if (enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out currentDev) < 0 || currentDev == null)
+                    return "";
                 string id;
-                currentDev.GetId(out id);
+                if (currentDev.GetId(out id) < 0) return "";
                 return id ?? "";
             }
             catch { return ""; }
+            finally
+            {
+                ReleaseCom(currentDev);
+                ReleaseCom(enumerator);
+            }
         }
 
         public static string FindPlaybackDeviceIdByName(string containsName)
         {
             if (string.IsNullOrEmpty(containsName)) return "";
+            IMMDeviceEnumerator enumerator = null;
+            IMMDeviceCollection col = null;
             try
             {
-                IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-                IMMDeviceCollection col;
-                enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col);
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                if (enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col) < 0 || col == null)
+                    return "";
                 uint count;
-                col.GetCount(out count);
+                if (col.GetCount(out count) < 0) return "";
                 for (uint i = 0; i < count; i++)
                 {
-                    IMMDevice d;
-                    col.Item(i, out d);
-                    string id;
-                    d.GetId(out id);
-                    string name = GetDeviceFriendlyName(d);
-                    if (!string.IsNullOrEmpty(name) && name.IndexOf(containsName, StringComparison.OrdinalIgnoreCase) >= 0)
+                    IMMDevice d = null;
+                    try
                     {
-                        return id ?? "";
+                        if (col.Item(i, out d) >= 0 && d != null)
+                        {
+                            string id;
+                            if (d.GetId(out id) >= 0 && id != null)
+                            {
+                                string name = GetDeviceFriendlyName(d);
+                                if (!string.IsNullOrEmpty(name) && name.IndexOf(containsName, StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    return id;
+                                }
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseCom(d);
                     }
                 }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(col);
+                ReleaseCom(enumerator);
+            }
             return "";
         }
 
         public static string SelectPlaybackDevice(string targetId)
         {
+            IMMDeviceEnumerator enumerator = null;
+            IMMDeviceCollection col = null;
+            IPolicyConfig policy = null;
             try
             {
                 if (string.IsNullOrEmpty(targetId)) return "Inválido";
-                IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-                IMMDeviceCollection col;
-                enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col);
-                uint count;
-                col.GetCount(out count);
-
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
                 string matchedName = "Dispositivo cambiado";
-                for (uint i = 0; i < count; i++)
+                if (enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out col) >= 0 && col != null)
                 {
-                    IMMDevice d;
-                    col.Item(i, out d);
-                    string id;
-                    d.GetId(out id);
-                    if (id == targetId)
+                    uint count;
+                    if (col.GetCount(out count) >= 0)
                     {
-                        matchedName = GetDeviceFriendlyName(d);
-                        break;
+                        for (uint i = 0; i < count; i++)
+                        {
+                            IMMDevice d = null;
+                            try
+                            {
+                                if (col.Item(i, out d) >= 0 && d != null)
+                                {
+                                    string id;
+                                    if (d.GetId(out id) >= 0 && id == targetId)
+                                    {
+                                        matchedName = GetDeviceFriendlyName(d);
+                                        break;
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                ReleaseCom(d);
+                            }
+                        }
                     }
                 }
 
-                IPolicyConfig policy = (IPolicyConfig)new PolicyConfigClientCom();
-                policy.SetDefaultEndpoint(targetId, eConsole);
-                policy.SetDefaultEndpoint(targetId, eMultimedia);
-                policy.SetDefaultEndpoint(targetId, eCommunications);
+                policy = (IPolicyConfig)new PolicyConfigClientCom();
+                if (policy.SetDefaultEndpoint(targetId, eConsole) < 0
+                    || policy.SetDefaultEndpoint(targetId, eMultimedia) < 0
+                    || policy.SetDefaultEndpoint(targetId, eCommunications) < 0)
+                {
+                    return "Error al cambiar audio";
+                }
 
                 int paren = matchedName.IndexOf('(');
                 if (paren > 2) matchedName = matchedName.Substring(0, paren).Trim();
@@ -448,6 +580,12 @@ namespace PCMonitor
             catch
             {
                 return "Error al cambiar audio";
+            }
+            finally
+            {
+                ReleaseCom(policy);
+                ReleaseCom(col);
+                ReleaseCom(enumerator);
             }
         }
 
@@ -521,13 +659,24 @@ namespace PCMonitor
 
         private static IAudioSessionManager2 GetSessionManager()
         {
-            IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            IMMDevice device;
-            enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out device);
-            Guid iid = typeof(IAudioSessionManager2).GUID;
-            object obj;
-            device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj);
-            return (IAudioSessionManager2)obj;
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice device = null;
+            try
+            {
+                enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                if (enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out device) < 0 || device == null)
+                    return null;
+                Guid iid = typeof(IAudioSessionManager2).GUID;
+                object obj;
+                if (device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj) < 0 || obj == null)
+                    return null;
+                return (IAudioSessionManager2)obj;
+            }
+            finally
+            {
+                ReleaseCom(device);
+                ReleaseCom(enumerator);
+            }
         }
 
         private static string FriendlyAppTitle(string procLower, bool ytMusicOpen, out bool isKnownPriority)
@@ -549,92 +698,96 @@ namespace PCMonitor
             Dictionary<string, AppAudioItem> map = new Dictionary<string, AppAudioItem>(StringComparer.OrdinalIgnoreCase);
             string gameLow = string.IsNullOrEmpty(activeGameApp) ? "" : Path.GetFileNameWithoutExtension(activeGameApp).ToLowerInvariant();
 
+            IAudioSessionManager2 mgr = null;
+            IAudioSessionEnumerator en = null;
             try
             {
-                IAudioSessionManager2 mgr = GetSessionManager();
-                IAudioSessionEnumerator en;
-                mgr.GetSessionEnumerator(out en);
-                int count = 0;
-                en.GetCount(out count);
-
-                for (int i = 0; i < count; i++)
+                mgr = GetSessionManager();
+                if (mgr != null && mgr.GetSessionEnumerator(out en) >= 0 && en != null)
                 {
-                    IAudioSessionControl ctrl = null;
-                    try
+                    int count = 0;
+                    if (en.GetCount(out count) >= 0)
                     {
-                        en.GetSession(i, out ctrl);
-                        if (ctrl == null) continue;
-
-                        int state = 0;
-                        ctrl.GetState(out state);
-                        if (state == 2) continue;
-
-                        IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
-                        if (c2 == null) continue;
-                        if (c2.IsSystemSoundsSession() == 0) continue;
-
-                        uint pid = 0;
-                        c2.GetProcessId(out pid);
-                        if (pid == 0) continue;
-
-                        string procName = "";
-                        try
+                        for (int i = 0; i < count; i++)
                         {
-                            using (Process p = Process.GetProcessById((int)pid))
+                            IAudioSessionControl ctrl = null;
+                            try
                             {
-                                procName = p.ProcessName;
+                                if (en.GetSession(i, out ctrl) < 0 || ctrl == null) continue;
+
+                                int state = 0;
+                                if (ctrl.GetState(out state) < 0 || state == 2) continue;
+
+                                IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
+                                if (c2 == null) continue;
+                                if (c2.IsSystemSoundsSession() == 0) continue;
+
+                                uint pid = 0;
+                                if (c2.GetProcessId(out pid) < 0 || pid == 0) continue;
+
+                                string procName = "";
+                                try
+                                {
+                                    using (Process p = Process.GetProcessById((int)pid))
+                                    {
+                                        procName = p.ProcessName;
+                                    }
+                                }
+                                catch { continue; }
+                                if (string.IsNullOrEmpty(procName)) continue;
+
+                                string procLow = procName.ToLowerInvariant();
+                                ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+                                if (sav == null) continue;
+
+                                float fVol = 1.0f;
+                                bool muted = false;
+                                if (sav.GetMasterVolume(out fVol) < 0) fVol = 1.0f;
+                                if (sav.GetMute(out muted) < 0) muted = false;
+                                int pct = (int)Math.Round(fVol * 100.0f);
+                                if (pct < 0) pct = 0;
+                                if (pct > 100) pct = 100;
+
+                                bool isAct = (state == 1);
+                                bool isGame = (!string.IsNullOrEmpty(gameLow) && procLow == gameLow) || procLow == "swgoh";
+                                bool known;
+                                string display = FriendlyAppTitle(procLow, ytMusicOpen, out known);
+
+                                int rank = 4;
+                                if (isGame) rank = 0;
+                                else if (procLow == "discord") rank = 1;
+                                else if (procLow == "chrome") rank = 2;
+                                else if (isAct) rank = 3;
+
+                                AppAudioItem existing;
+                                if (!map.TryGetValue(procLow, out existing) || (!existing.Active && isAct))
+                                {
+                                    AppAudioItem item = new AppAudioItem();
+                                    item.Proc = procLow;
+                                    item.Name = display;
+                                    item.Volume = pct;
+                                    item.Muted = muted;
+                                    item.Active = isAct;
+                                    item.IsGame = isGame;
+                                    item.Rank = rank;
+                                    map[procLow] = item;
+                                }
+                            }
+                            catch { }
+                            finally
+                            {
+                                ReleaseCom(ctrl);
                             }
                         }
-                        catch { continue; }
-                        if (string.IsNullOrEmpty(procName)) continue;
-
-                        string procLow = procName.ToLowerInvariant();
-                        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
-                        if (sav == null) continue;
-
-                        float fVol = 1.0f;
-                        bool muted = false;
-                        sav.GetMasterVolume(out fVol);
-                        sav.GetMute(out muted);
-                        int pct = (int)Math.Round(fVol * 100.0f);
-                        if (pct < 0) pct = 0;
-                        if (pct > 100) pct = 100;
-
-                        bool isAct = (state == 1);
-                        bool isGame = (!string.IsNullOrEmpty(gameLow) && procLow == gameLow) || procLow == "swgoh";
-                        bool known;
-                        string display = FriendlyAppTitle(procLow, ytMusicOpen, out known);
-
-                        int rank = 4;
-                        if (isGame) rank = 0;
-                        else if (procLow == "discord") rank = 1;
-                        else if (procLow == "chrome") rank = 2;
-                        else if (isAct) rank = 3;
-
-                        AppAudioItem existing;
-                        if (!map.TryGetValue(procLow, out existing) || (!existing.Active && isAct))
-                        {
-                            AppAudioItem item = new AppAudioItem();
-                            item.Proc = procLow;
-                            item.Name = display;
-                            item.Volume = pct;
-                            item.Muted = muted;
-                            item.Active = isAct;
-                            item.IsGame = isGame;
-                            item.Rank = rank;
-                            map[procLow] = item;
-                        }
-                    }
-                    catch { }
-                    finally
-                    {
-                        try { if (ctrl != null) Marshal.ReleaseComObject(ctrl); } catch { }
                     }
                 }
-                try { Marshal.ReleaseComObject(en); } catch { }
-                try { Marshal.ReleaseComObject(mgr); } catch { }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(en);
+                ReleaseCom(mgr);
+            }
 
             List<AppAudioItem> list = new List<AppAudioItem>(map.Values);
             list.Sort(delegate(AppAudioItem a, AppAudioItem b)
@@ -666,105 +819,122 @@ namespace PCMonitor
             if (string.IsNullOrEmpty(procKey)) return;
             if (pct < 0) pct = 0;
             if (pct > 100) pct = 100;
+            IAudioSessionManager2 mgr = null;
+            IAudioSessionEnumerator en = null;
             try
             {
-                IAudioSessionManager2 mgr = GetSessionManager();
-                IAudioSessionEnumerator en;
-                mgr.GetSessionEnumerator(out en);
-                int count = 0;
-                en.GetCount(out count);
-                Guid ctx = Guid.Empty;
-
-                for (int i = 0; i < count; i++)
+                mgr = GetSessionManager();
+                if (mgr != null && mgr.GetSessionEnumerator(out en) >= 0 && en != null)
                 {
-                    IAudioSessionControl ctrl = null;
-                    try
+                    int count = 0;
+                    if (en.GetCount(out count) >= 0)
                     {
-                        en.GetSession(i, out ctrl);
-                        IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
-                        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
-                        if (c2 == null || sav == null) continue;
-
-                        uint pid = 0;
-                        c2.GetProcessId(out pid);
-                        if (pid == 0) continue;
-
-                        string procLow = "";
-                        using (Process p = Process.GetProcessById((int)pid))
+                        Guid ctx = Guid.Empty;
+                        for (int i = 0; i < count; i++)
                         {
-                            procLow = p.ProcessName.ToLowerInvariant();
+                            IAudioSessionControl ctrl = null;
+                            try
+                            {
+                                if (en.GetSession(i, out ctrl) < 0 || ctrl == null) continue;
+                                IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
+                                ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+                                if (c2 == null || sav == null) continue;
+
+                                uint pid = 0;
+                                if (c2.GetProcessId(out pid) < 0 || pid == 0) continue;
+
+                                string procLow = "";
+                                using (Process p = Process.GetProcessById((int)pid))
+                                {
+                                    procLow = p.ProcessName.ToLowerInvariant();
+                                }
+                                if (string.Equals(procLow, procKey, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    sav.SetMute(false, ref ctx);
+                                    sav.SetMasterVolume(pct / 100.0f, ref ctx);
+                                }
+                            }
+                            catch { }
+                            finally
+                            {
+                                ReleaseCom(ctrl);
+                            }
                         }
-                        if (string.Equals(procLow, procKey, StringComparison.OrdinalIgnoreCase))
-                        {
-                            sav.SetMute(false, ref ctx);
-                            sav.SetMasterVolume(pct / 100.0f, ref ctx);
-                        }
-                    }
-                    catch { }
-                    finally
-                    {
-                        try { if (ctrl != null) Marshal.ReleaseComObject(ctrl); } catch { }
                     }
                 }
-                try { Marshal.ReleaseComObject(en); } catch { }
-                try { Marshal.ReleaseComObject(mgr); } catch { }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(en);
+                ReleaseCom(mgr);
+            }
         }
 
         public static string ToggleAppMute(string procKey)
         {
             if (string.IsNullOrEmpty(procKey)) return "{\"ok\":false,\"muted\":false}";
             bool? targetMute = null;
+            IAudioSessionManager2 mgr = null;
+            IAudioSessionEnumerator en = null;
             try
             {
-                IAudioSessionManager2 mgr = GetSessionManager();
-                IAudioSessionEnumerator en;
-                mgr.GetSessionEnumerator(out en);
-                int count = 0;
-                en.GetCount(out count);
-                Guid ctx = Guid.Empty;
-
-                for (int i = 0; i < count; i++)
+                mgr = GetSessionManager();
+                if (mgr != null && mgr.GetSessionEnumerator(out en) >= 0 && en != null)
                 {
-                    IAudioSessionControl ctrl = null;
-                    try
+                    int count = 0;
+                    if (en.GetCount(out count) >= 0)
                     {
-                        en.GetSession(i, out ctrl);
-                        IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
-                        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
-                        if (c2 == null || sav == null) continue;
-
-                        uint pid = 0;
-                        c2.GetProcessId(out pid);
-                        if (pid == 0) continue;
-
-                        string procLow = "";
-                        using (Process p = Process.GetProcessById((int)pid))
+                        Guid ctx = Guid.Empty;
+                        for (int i = 0; i < count; i++)
                         {
-                            procLow = p.ProcessName.ToLowerInvariant();
-                        }
-                        if (string.Equals(procLow, procKey, StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (!targetMute.HasValue)
+                            IAudioSessionControl ctrl = null;
+                            try
                             {
-                                bool cur = false;
-                                sav.GetMute(out cur);
-                                targetMute = !cur;
+                                if (en.GetSession(i, out ctrl) < 0 || ctrl == null) continue;
+                                IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
+                                ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+                                if (c2 == null || sav == null) continue;
+
+                                uint pid = 0;
+                                if (c2.GetProcessId(out pid) < 0 || pid == 0) continue;
+
+                                string procLow = "";
+                                using (Process p = Process.GetProcessById((int)pid))
+                                {
+                                    procLow = p.ProcessName.ToLowerInvariant();
+                                }
+                                if (string.Equals(procLow, procKey, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    if (!targetMute.HasValue)
+                                    {
+                                        bool cur = false;
+                                        if (sav.GetMute(out cur) >= 0)
+                                        {
+                                            targetMute = !cur;
+                                        }
+                                    }
+                                    if (targetMute.HasValue)
+                                    {
+                                        sav.SetMute(targetMute.Value, ref ctx);
+                                    }
+                                }
                             }
-                            sav.SetMute(targetMute.Value, ref ctx);
+                            catch { }
+                            finally
+                            {
+                                ReleaseCom(ctrl);
+                            }
                         }
-                    }
-                    catch { }
-                    finally
-                    {
-                        try { if (ctrl != null) Marshal.ReleaseComObject(ctrl); } catch { }
                     }
                 }
-                try { Marshal.ReleaseComObject(en); } catch { }
-                try { Marshal.ReleaseComObject(mgr); } catch { }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(en);
+                ReleaseCom(mgr);
+            }
             bool m = targetMute.HasValue ? targetMute.Value : false;
             return "{\"ok\":true,\"muted\":" + (m ? "true" : "false") + "}";
         }

@@ -183,7 +183,7 @@
             pipAutoHideDone = true;
             if (!st.hidden) {
               try {
-                const hRes = await apiFetch('/api/pip/hide?state=1', { cache: 'no-store' });
+                const hRes = await apiFetch('/api/pip/hide?state=1', { method: 'POST', cache: 'no-store' });
                 const hSt = await hRes.json();
                 pipHiddenOnPc = !!hSt.hidden;
                 syncPipButtonsUI();
@@ -229,7 +229,7 @@
       if (restoreWindow) {
         pipHiddenOnPc = false;
         syncPipButtonsUI();
-        apiFetch('/api/pip/stop?restore=1', { cache: 'no-store' }).catch(() => {});
+        apiFetch('/api/pip/stop?restore=1', { method: 'POST', cache: 'no-store' }).catch(() => {});
       }
     }
 
@@ -249,7 +249,7 @@
       showPipHud(true);
       const next = !pipHiddenOnPc;
       try {
-        const res = await apiFetch('/api/pip/hide?state=' + (next ? '1' : '0'), { cache: 'no-store' });
+        const res = await apiFetch('/api/pip/hide?state=' + (next ? '1' : '0'), { method: 'POST', cache: 'no-store' });
         const st = await res.json();
         pipHiddenOnPc = !!st.hidden;
         syncPipButtonsUI();
@@ -263,18 +263,18 @@
 
     function pipMediaToggle() {
       showPipHud(true);
-      apiFetch('/api/media/playpause', { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/media/playpause', { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     function pipMediaCmd(cmd) {
       showPipHud(true);
       if (cmd !== 'next' && cmd !== 'prev') return;
-      apiFetch('/api/media/' + cmd, { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/media/' + cmd, { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     function pipSeekBy(delta) {
       showPipHud(true);
-      apiFetch('/api/media/seek?delta=' + delta, { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/media/seek?delta=' + delta, { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     function pipSeekTo(ev) {
@@ -288,7 +288,7 @@
       const targetSec = Math.round(ratio * pipMediaDuration);
       const barEl = document.getElementById('pipScrubFill');
       if (barEl) barEl.style.width = (ratio * 100).toFixed(1) + '%';
-      apiFetch('/api/media/seek?pos=' + targetSec, { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/media/seek?pos=' + targetSec, { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     function pipVolStep(delta) {
@@ -298,12 +298,12 @@
         const next = Math.max(0, Math.min(100, (parseInt(sl.value, 10) || 0) + delta));
         updatePipVolSliderVisual(next);
       }
-      apiFetch('/api/volume/step?delta=' + delta, { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/volume/step?delta=' + delta, { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     function pipMuteToggle() {
       showPipHud(true);
-      apiFetch('/api/volume/mute', { cache: 'no-store' }).catch(() => {});
+      apiFetch('/api/volume/mute', { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
     // Swipe-safe tap on Screen 4 stage + volume slider + stream error recovery
@@ -314,7 +314,7 @@
       let sx = 0, sy = 0;
       if (sl) {
         const sendVol = (v) => {
-          apiFetch('/api/volume?level=' + v, { cache: 'no-store' }).catch(() => {});
+          apiFetch('/api/volume?level=' + v, { method: 'POST', cache: 'no-store' }).catch(() => {});
         };
         sl.addEventListener('input', () => {
           pipVolDragging = true;
@@ -741,7 +741,7 @@
       }
       if (kindLc === 'macro') return PRESET_ICON_SVGS.macro;
       if (kindLc === 'app') {
-        const src = apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id));
+        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id)));
         if (src) {
           return `<img class="sd-app-icon" src="${escMd(src)}" alt="" onerror="this.style.display='none'; this.insertAdjacentHTML('afterend', APP_FALLBACK_SVG);" />`;
         }
@@ -1381,18 +1381,29 @@
 
       scroll.innerHTML = `<div class="games-grid">${filtered.map(g => {
         const plat = String(g.platform || 'pc').toLowerCase();
-        const coverSrc = apiUrl('/api/games/cover?id=' + encodeURIComponent(g.id));
+        const safePlat = plat.replace(/[^a-z0-9_-]/g, '');
+        const coverSrc = safeHttpUrl(apiUrl('/api/games/cover?id=' + encodeURIComponent(g.id)));
+        const safeCover = escMd(coverSrc);
         const safeTitle = escMd(g.title || 'Juego');
         const safeId = escMd(g.id);
-        return `<div class="game-card" onclick="launchGameById('${safeId}')">
+        return `<div class="game-card" data-game-id="${safeId}">
           <div class="game-cover-wrap">
-            <img src="${coverSrc}" alt="${safeTitle}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-            <div class="game-cover-fallback" style="display:none;">${safeTitle}</div>
-            <span class="game-plat-badge ${plat}">${escMd(plat)}</span>
+            ${safeCover ? `<img src="${safeCover}" alt="${safeTitle}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />` : ''}
+            <div class="game-cover-fallback" style="display:${safeCover ? 'none' : 'block'};">${safeTitle}</div>
+            <span class="game-plat-badge ${safePlat}">${escMd(plat)}</span>
           </div>
           <div class="game-title">${safeTitle}</div>
         </div>`;
       }).join('')}</div>`;
+      if (!scroll._gamesClickBound) {
+        scroll._gamesClickBound = true;
+        scroll.addEventListener('click', (e) => {
+          const card = e.target && e.target.closest ? e.target.closest('.game-card[data-game-id]') : null;
+          if (!card || !scroll.contains(card)) return;
+          const gid = card.getAttribute('data-game-id');
+          if (gid !== null) launchGameById(gid);
+        });
+      }
     }
 
     async function launchGameById(id) {

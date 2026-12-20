@@ -58,7 +58,7 @@ Queda escuchando en el puerto `8080` en los iconos ocultos de Windows. Su ventan
      gradle assembleDebug --no-daemon
      adb install -r "app\build\outputs\apk\debug\app-debug.apk"
      ```
-  3. Abrí **PCMonitor** en el celular. Con USB y ADB activos se conecta automáticamente a la IP fija `http://127.0.0.1:8080`. *(Opcional)* Para que la pantalla se apague físicamente justo a los 20 s al desconectar el cable, habilitá el permiso **Modificar configuración del sistema** para PCMonitor en Android.
+  3. Abrí **PCMonitor** en el celular. Con USB y ADB activos se conecta automáticamente a la IP fija `http://127.0.0.1:8080`. *(Opcional)* Si configuraste `apiToken` en `config.json`, cargalo en el campo **Token API** dentro del selector **IP PC** (o con `?token=` en la PWA); todas las acciones que modifican estado usan `POST` y CORS restringido a la APK/LAN. *(Opcional)* Para que la pantalla se apague físicamente justo a los 20 s al desconectar el cable, habilitá el permiso **Modificar configuración del sistema** para PCMonitor en Android (`build.ps1 -Install` intenta otorgarlo automáticamente por ADB).
 - **Navegador / PWA:** conectá el celular por **USB Tethering** o a la misma red Wi-Fi, abrí la URL que muestra `PCMonitor` en Chrome y elegí **Agregar a pantalla de inicio**.
 
 **Atajos desde la PC:** `Ctrl + RePág` / `Ctrl + AvPág` cambian de pantalla en el celular.

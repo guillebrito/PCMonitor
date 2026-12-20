@@ -1,5 +1,58 @@
     // ==================== NATIVE ANDROID APK BRIDGE & HYBRID MODE ====================
     const IS_NATIVE_APK = !!(typeof window !== 'undefined' && window.PCMonitorNative);
+    const API_TOKEN_KEY = 'pcmonitor_api_token';
+    let _lastApiTokenToastTs = 0;
+
+    function escMd(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeHttpUrl(u) {
+      const s = String(u || '').trim();
+      if (!s) return '';
+      if (/^(https?:\/\/|\/api\/|\/trophies\/|\.\/)/i.test(s)) return s;
+      return '';
+    }
+
+    function safeCssColor(c) {
+      const s = String(c || '').trim();
+      if (!s) return '';
+      if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return s;
+      if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(s)) return s;
+      return '';
+    }
+
+    function getApiToken() {
+      try {
+        return String(localStorage.getItem(API_TOKEN_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setApiToken(tok) {
+      const clean = String(tok || '').trim();
+      try {
+        if (clean) localStorage.setItem(API_TOKEN_KEY, clean);
+        else localStorage.removeItem(API_TOKEN_KEY);
+      } catch (e) {}
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window.location && window.location.search) {
+        const sp = new URLSearchParams(window.location.search);
+        const urlTok = sp.get('token');
+        if (urlTok && String(urlTok).trim()) {
+          setApiToken(urlTok);
+        }
+      }
+    } catch (e) {}
+
     let pcOfflineMode = false;
     let pcConsecutiveFailures = 0;
     let pcOfflineInitialJumpDone = false;
@@ -23,7 +76,27 @@
     function apiFetch(path, opts) {
       const target = apiUrl(path);
       if (!target) return Promise.reject(new Error('PC server URL not configured'));
-      return fetch(target, opts);
+      const fetchOpts = Object.assign({}, opts);
+      const tok = getApiToken();
+      if (tok) {
+        if (typeof Headers !== 'undefined') {
+          const headers = new Headers(fetchOpts.headers || undefined);
+          headers.set('X-PCMonitor-Token', tok);
+          fetchOpts.headers = headers;
+        } else {
+          fetchOpts.headers = Object.assign({}, fetchOpts.headers || {}, { 'X-PCMonitor-Token': tok });
+        }
+      }
+      return fetch(target, fetchOpts).then(res => {
+        if (res && res.status === 401 && typeof showToast === 'function') {
+          const now = Date.now();
+          if (now - _lastApiTokenToastTs > 8000) {
+            _lastApiTokenToastTs = now;
+            showToast('Token de API requerido (configuralo en IP PC)', 'error');
+          }
+        }
+        return res;
+      });
     }
 
     function nativeVibrate(level, fallbackPattern) {
@@ -171,9 +244,11 @@
     function openPcIpModal() {
       const modal = document.getElementById('pcIpModal');
       const inp = document.getElementById('pcIpInput');
+      const tokInp = document.getElementById('pcTokenInput');
       const st = document.getElementById('pcIpStatusTxt');
       if (!modal) return;
       if (inp) inp.value = getNativeServerUrl();
+      if (tokInp) tokInp.value = getApiToken();
       if (st) {
         st.textContent = pcOfflineMode ? 'PC APAGADA (Modo autónomo)' : 'LIVE · Conectado a la PC';
         st.style.color = pcOfflineMode ? '#94a3b8' : '#00e676';
@@ -188,6 +263,8 @@
 
     function savePcIpFromModal() {
       const inp = document.getElementById('pcIpInput');
+      const tokInp = document.getElementById('pcTokenInput');
+      if (tokInp) setApiToken(tokInp.value);
       const norm = normalizePcServerInput(inp ? inp.value : '');
       if (!norm) {
         showToast('Ingresá una IP o URL válida');
@@ -1398,7 +1475,7 @@
           statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
           fetchOpts.signal = ac.signal;
         }
-        const res = await fetch(statsUrl, fetchOpts);
+        const res = await apiFetch('/api/stats?page=' + encodeURIComponent(currentPageIdx), fetchOpts);
         if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const d = await res.json();

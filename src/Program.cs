@@ -1505,7 +1505,15 @@ namespace PCMonitor
                     string k = pairs[i].Substring(0, eq);
                     if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
                     {
-                        return Uri.UnescapeDataString(pairs[i].Substring(eq + 1));
+                        string raw = pairs[i].Substring(eq + 1);
+                        try
+                        {
+                            return Uri.UnescapeDataString(raw.Replace('+', ' '));
+                        }
+                        catch (UriFormatException)
+                        {
+                            return raw;
+                        }
                     }
                 }
             }
@@ -1549,8 +1557,7 @@ namespace PCMonitor
                     }
                     if (headerEnd > 0) break;
                 }
-                if (ms.Length == 0) return false;
-                if (headerEnd < 0) headerEnd = (int)ms.Length;
+                if (ms.Length == 0 || headerEnd < 0) return false;
 
                 byte[] allBuf = ms.GetBuffer();
                 int totalRead = (int)ms.Length;
@@ -1563,10 +1570,11 @@ namespace PCMonitor
                     if (hLines[i].StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
                     {
                         int cl;
-                        if (int.TryParse(hLines[i].Substring("Content-Length:".Length).Trim(), out cl) && cl > 0)
+                        if (!int.TryParse(hLines[i].Substring("Content-Length:".Length).Trim(), out cl) || cl < 0 || cl > 262144)
                         {
-                            contentLength = Math.Min(cl, 262144);
+                            return false;
                         }
+                        contentLength = cl;
                     }
                 }
 
@@ -1590,11 +1598,12 @@ namespace PCMonitor
                             }
                             catch
                             {
-                                break;
+                                return false;
                             }
-                            if (rn <= 0) break;
+                            if (rn <= 0) return false;
                             bodyMs.Write(chunk, 0, rn);
                         }
+                        if (bodyMs.Length < contentLength) return false;
                         if (bodyMs.Length > 0)
                         {
                             body = Encoding.UTF8.GetString(bodyMs.GetBuffer(), 0, (int)bodyMs.Length);
@@ -1603,6 +1612,62 @@ namespace PCMonitor
                 }
                 return true;
             }
+        }
+
+        private static bool IsAllowedCorsOrigin(string origin)
+        {
+            if (string.IsNullOrEmpty(origin)) return false;
+            if (origin.IndexOf('\r') >= 0 || origin.IndexOf('\n') >= 0) return false;
+
+            Uri uri;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out uri)) return false;
+            if (!string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)) return false;
+            if (uri.AbsolutePath != "/") return false;
+
+            string scheme = uri.Scheme.ToLowerInvariant();
+            if (scheme != "http" && scheme != "https") return false;
+            if (origin.IndexOf('/', scheme.Length + 3) >= 0 || origin.IndexOf('?') >= 0 || origin.IndexOf('#') >= 0 || origin.IndexOf('@') >= 0) return false;
+
+            string host = uri.Host;
+            if (string.IsNullOrEmpty(host)) return false;
+
+            if (string.Equals(host, "appassets.androidplatform.net", StringComparison.OrdinalIgnoreCase))
+            {
+                return uri.IsDefaultPort;
+            }
+
+            if (scheme != "http") return false;
+
+            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            IPAddress ip;
+            if (IPAddress.TryParse(host, out ip) && ip.AddressFamily == AddressFamily.InterNetwork)
+            {
+                if (!string.Equals(ip.ToString(), host, StringComparison.Ordinal)) return false;
+                byte[] b = ip.GetAddressBytes();
+                if (b[0] == 127 && b[1] == 0 && b[2] == 0 && b[3] == 1) return true;
+                if (b[0] == 192 && b[1] == 168) return true;
+                if (b[0] == 10) return true;
+                if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            }
+            return false;
+        }
+
+        private static bool IsExclusiveWriteRoute(string path)
+        {
+            return path == "/api/pip/hide" || path == "/api/pip/stop" ||
+                   path == "/api/media/playpause" || path == "/api/media/next" ||
+                   path == "/api/media/prev" || path == "/api/media/seek" ||
+                   path == "/api/volume" || path == "/api/volume/step" ||
+                   path == "/api/volume/mute" || path == "/api/audio/select" ||
+                   path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
+                   path == "/api/action" || path == "/api/games/launch" ||
+                   path == "/api/discord/action" || path == "/api/demo/toggle" ||
+                   path == "/api/demo/event" || path == "/api/sessions/clear" ||
+                   path == "/api/temps/sample" || path == "/api/temps/clear";
         }
 
         private static bool IsAuthorizedForWrite(string[] headerLines, string query)
@@ -1658,6 +1723,7 @@ namespace PCMonitor
                         bool acceptGzip = false;
                         bool hasConnClose = false;
                         bool hasBody = !string.IsNullOrEmpty(reqBody);
+                        string origin = "";
                         for (int i = 1; i < lines.Length; i++)
                         {
                             string ln = lines[i];
@@ -1671,12 +1737,18 @@ namespace PCMonitor
                             {
                                 hasConnClose = true;
                             }
+                            else if (ln.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase))
+                            {
+                                origin = ln.Substring("Origin:".Length).Trim();
+                            }
                         }
+                        string allowedOrigin = (!string.IsNullOrEmpty(origin) && IsAllowedCorsOrigin(origin)) ? origin : null;
+                        bool originDisallowed = (!string.IsNullOrEmpty(origin) && allowedOrigin == null);
                         bool keepAlive = !hasConnClose && !hasBody;
 
                         if (method == "OPTIONS")
                         {
-                            SendResponse(stream, "204 No Content", "text/plain", new byte[0], false, keepAlive, 0);
+                            SendResponse(stream, "204 No Content", "text/plain", new byte[0], false, keepAlive, 0, allowedOrigin);
                             if (!keepAlive) break;
                             continue;
                         }
@@ -1693,7 +1765,7 @@ namespace PCMonitor
                             }
                             TouchClient();
                             string json = GetStatsJsonCached();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/diag")
                         {
@@ -1709,30 +1781,30 @@ namespace PCMonitor
                                 Interlocked.Read(ref ProcessSnapshotCount),
                                 UsbPhoneWatcher.PhoneUsbConnected,
                                 UsbPhoneWatcher.ConnectedPhoneSerial);
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/widgets")
                         {
                             TouchClient();
                             string json = WidgetManager.GetCachedJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/league")
                         {
                             string slug = GetQueryParam(query, "slug");
                             string json = WidgetManager.GetLeagueDetailJson(slug);
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/match/summary")
                         {
                             string evId = GetQueryParam(query, "event");
                             string json = WidgetManager.GetMatchSummaryJson(evId);
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/pip/status")
                         {
                             string json = PipManager.GetStatusJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/pip/stream")
                         {
@@ -1747,11 +1819,11 @@ namespace PCMonitor
                             byte[] img = MediaManager.GetCoverBytes(out mime);
                             if (img != null && img.Length > 0)
                             {
-                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 0);
+                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 0, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "204 No Content", "text/plain", new byte[0], false, keepAlive, 0);
+                                SendResponse(stream, "204 No Content", "text/plain", new byte[0], false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path == "/api/icon/swgoh")
@@ -1759,11 +1831,11 @@ namespace PCMonitor
                             byte[] img = GetSwgohIconPng();
                             if (img != null && img.Length > 0)
                             {
-                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600);
+                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path == "/api/icon/custom")
@@ -1772,27 +1844,27 @@ namespace PCMonitor
                             byte[] img = GetCustomButtonIconPng(cid);
                             if (img != null && img.Length > 0)
                             {
-                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600);
+                                SendResponse(stream, "200 OK", "image/png", img, false, keepAlive, 3600, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path == "/api/audio/devices")
                         {
                             string json = AudioManager.GetPlaybackDevicesJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/audio/sessions")
                         {
                             string json = AudioManager.GetAppSessionsJson(LastActiveApp, AppYtMusic);
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/games")
                         {
                             string json = GameLauncherManager.GetLibraryJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/games/cover")
                         {
@@ -1801,53 +1873,56 @@ namespace PCMonitor
                             byte[] img = GameLauncherManager.GetCoverBytes(gid, out mime);
                             if (img != null && img.Length > 0)
                             {
-                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 3600);
+                                SendResponse(stream, "200 OK", mime, img, false, keepAlive, 3600, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0);
+                                SendResponse(stream, "404 Not Found", "text/plain", new byte[0], false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path == "/api/discord/details")
                         {
                             string json = DemoSimulator.Enabled ? DemoSimulator.BuildDiscordJson() : DiscordRpcManager.BuildJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/demo/status")
                         {
                             string json = "{\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/prefs/backup" && method == "GET")
                         {
                             string json = PrefsBackupManager.GetBackupJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/sessions" && method == "GET")
                         {
                             string json = GameSessionsManager.GetSessionsJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/temps/history" && method == "GET")
                         {
                             string json = DemoSimulator.Enabled ? DemoSimulator.BuildTempHistoryJson() : TempHistoryManager.GetHistoryJson();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
-                        else if (path == "/api/pip/hide" || path == "/api/pip/stop" ||
-                                 path == "/api/media/playpause" || path == "/api/media/next" ||
-                                 path == "/api/media/prev" || path == "/api/media/seek" ||
-                                 path == "/api/volume" || path == "/api/volume/step" ||
-                                 path == "/api/volume/mute" || path == "/api/audio/select" ||
-                                 path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
-                                 path == "/api/action" || path == "/api/games/launch" ||
-                                 path == "/api/discord/action" || path == "/api/demo/toggle" ||
-                                 path == "/api/demo/event" || (path == "/api/prefs/backup" && method == "POST") ||
-                                 (path == "/api/sessions" && method == "POST") || path == "/api/sessions/clear" ||
-                                 path == "/api/temps/sample" || path == "/api/temps/clear")
+                        else if (IsExclusiveWriteRoute(path) ||
+                                 ((path == "/api/prefs/backup" || path == "/api/sessions") && method == "POST"))
                         {
+                            if (method != "POST")
+                            {
+                                SendResponse(stream, "405 Method Not Allowed", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"Usar POST\"}"), false, keepAlive, 0, allowedOrigin);
+                                if (!keepAlive) break;
+                                continue;
+                            }
+                            if (originDisallowed)
+                            {
+                                SendResponse(stream, "403 Forbidden", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"Origen no permitido\"}"), false, keepAlive, 0, null);
+                                if (!keepAlive) break;
+                                continue;
+                            }
                             if (!IsAuthorizedForWrite(lines, query))
                             {
-                                SendResponse(stream, "401 Unauthorized", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"Token requerido\"}"), false, keepAlive, 0);
+                                SendResponse(stream, "401 Unauthorized", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"Token requerido\"}"), false, keepAlive, 0, allowedOrigin);
                                 if (!keepAlive) break;
                                 continue;
                             }
@@ -1858,28 +1933,28 @@ namespace PCMonitor
                                 bool hide = GetQueryParam(query, "state") == "1";
                                 PipManager.SetHiddenOnPc(hide);
                                 string json = PipManager.GetStatusJson();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/pip/stop")
                             {
                                 bool restore = GetQueryParam(query, "restore") == "1";
                                 PipManager.StopStream(restore);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/media/playpause")
                             {
                                 if (!MediaManager.Control("playpause")) SendMediaKey(VK_MEDIA_PLAY_PAUSE);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/media/next")
                             {
                                 if (!MediaManager.Control("next")) SendMediaKey(VK_MEDIA_NEXT_TRACK);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/media/prev")
                             {
                                 if (!MediaManager.Control("prev")) SendMediaKey(VK_MEDIA_PREV_TRACK);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/media/seek")
                             {
@@ -1894,7 +1969,7 @@ namespace PCMonitor
                                 {
                                     MediaManager.SeekTo(val);
                                 }
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/volume")
                             {
@@ -1907,7 +1982,7 @@ namespace PCMonitor
                                     lock (StatsLock) { MasterVol = lvl; MasterMuted = false; }
                                     InvalidateStatsCache();
                                 }
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/volume/step")
                             {
@@ -1925,21 +2000,21 @@ namespace PCMonitor
                                     lock (StatsLock) { MasterVol = newVol; MasterMuted = false; }
                                     InvalidateStatsCache();
                                 }
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"volume\":" + newVol + "}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"volume\":" + newVol + "}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/volume/mute")
                             {
                                 bool m = AudioManager.ToggleMasterMute();
                                 lock (StatsLock) { MasterMuted = m; }
                                 InvalidateStatsCache();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"muted\":" + (m ? "true" : "false") + "}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true,\"muted\":" + (m ? "true" : "false") + "}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/audio/select")
                             {
                                 string devId = GetQueryParam(query, "id");
                                 string devName = AudioManager.SelectPlaybackDevice(devId);
                                 string resp = "{\"ok\":true,\"message\":\"Audio: " + Esc(devName) + "\"}";
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/audio/appvol")
                             {
@@ -1949,25 +2024,25 @@ namespace PCMonitor
                                 {
                                     AudioManager.SetAppVolume(proc, lvl);
                                 }
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/audio/appmute")
                             {
                                 string proc = GetQueryParam(query, "proc");
                                 string resp = AudioManager.ToggleAppMute(proc);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/action")
                             {
                                 string id = GetQueryParam(query, "id");
                                 string resp = HandleAction(id);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/games/launch")
                             {
                                 string gid = GetQueryParam(query, "id");
                                 string resp = GameLauncherManager.LaunchGame(gid);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/discord/action")
                             {
@@ -1985,7 +2060,7 @@ namespace PCMonitor
                                         GetQueryParam(query, "mute"),
                                         demoCid);
                                     InvalidateStatsCache();
-                                    SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                    SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                                     if (!keepAlive) break;
                                     continue;
                                 }
@@ -2119,7 +2194,7 @@ namespace PCMonitor
                                     resp = "{\"ok\":false,\"error\":\"Comando desconocido\"}";
                                 }
                                 InvalidateStatsCache();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/demo/toggle")
                             {
@@ -2128,52 +2203,52 @@ namespace PCMonitor
                                 DemoSimulator.SetEnabled(enable);
                                 InvalidateStatsCache();
                                 string resp = "{\"ok\":true,\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/demo/event")
                             {
                                 string evType = GetQueryParam(query, "type").Trim().ToLowerInvariant();
                                 string resp = DemoSimulator.TriggerEvent(evType);
                                 InvalidateStatsCache();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/prefs/backup" && method == "POST")
                             {
                                 string resp = PrefsBackupManager.SaveBackupJson(reqBody);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/sessions" && method == "POST")
                             {
                                 string resp = GameSessionsManager.AddSessionJson(reqBody);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/sessions/clear")
                             {
                                 string resp = GameSessionsManager.ClearSessions();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/temps/sample")
                             {
                                 string resp = TempHistoryManager.TakeSampleNowJson();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/temps/clear")
                             {
                                 string resp = TempHistoryManager.ClearHistoryJson();
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path == "/" || path == "/index.html")
                         {
-                            ServeFile(stream, Path.Combine(BaseDir, "index.html"), "text/html; charset=utf-8", acceptGzip, keepAlive, 0);
+                            ServeFile(stream, Path.Combine(BaseDir, "index.html"), "text/html; charset=utf-8", acceptGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/manifest.json")
                         {
-                            ServeFile(stream, Path.Combine(BaseDir, "manifest.json"), "application/manifest+json; charset=utf-8", acceptGzip, keepAlive, 86400);
+                            ServeFile(stream, Path.Combine(BaseDir, "manifest.json"), "application/manifest+json; charset=utf-8", acceptGzip, keepAlive, 86400, allowedOrigin);
                         }
                         else if (path == "/icon.svg")
                         {
-                            ServeFile(stream, Path.Combine(BaseDir, "icon.svg"), "image/svg+xml", acceptGzip, keepAlive, 86400);
+                            ServeFile(stream, Path.Combine(BaseDir, "icon.svg"), "image/svg+xml", acceptGzip, keepAlive, 86400, allowedOrigin);
                         }
                         else if (path.StartsWith("/ui/"))
                         {
@@ -2184,11 +2259,11 @@ namespace PCMonitor
                                 string ctype = fname.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
                                     ? "text/css; charset=utf-8"
                                     : "application/javascript; charset=utf-8";
-                                ServeFile(stream, full, ctype, acceptGzip, keepAlive, 0);
+                                ServeFile(stream, full, ctype, acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
+                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else if (path.StartsWith("/trophies/"))
@@ -2197,16 +2272,16 @@ namespace PCMonitor
                             if (Regex.IsMatch(fname, "^[a-z0-9._-]+\\.png$"))
                             {
                                 string full = Path.Combine(Path.Combine(BaseDir, "trophies"), fname);
-                                ServeFile(stream, full, "image/png", false, keepAlive, 86400);
+                                ServeFile(stream, full, "image/png", false, keepAlive, 86400, allowedOrigin);
                             }
                             else
                             {
-                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
+                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
                             }
                         }
                         else
                         {
-                            SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0);
+                            SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
                         }
 
                         if (!keepAlive) break;
@@ -2222,18 +2297,28 @@ namespace PCMonitor
 
         private static void ServeFile(NetworkStream stream, string filePath, string contentType, bool allowGzip, bool keepAlive, int cacheSeconds)
         {
+            ServeFile(stream, filePath, contentType, allowGzip, keepAlive, cacheSeconds, null);
+        }
+
+        private static void ServeFile(NetworkStream stream, string filePath, string contentType, bool allowGzip, bool keepAlive, int cacheSeconds, string allowedOrigin)
+        {
             if (File.Exists(filePath))
             {
                 byte[] data = File.ReadAllBytes(filePath);
-                SendResponse(stream, "200 OK", contentType, data, allowGzip, keepAlive, cacheSeconds);
+                SendResponse(stream, "200 OK", contentType, data, allowGzip, keepAlive, cacheSeconds, allowedOrigin);
             }
             else
             {
-                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("File not found: " + Path.GetFileName(filePath)), false, keepAlive, 0);
+                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("File not found: " + Path.GetFileName(filePath)), false, keepAlive, 0, allowedOrigin);
             }
         }
 
         private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool allowGzip, bool keepAlive, int cacheSeconds)
+        {
+            SendResponse(stream, status, contentType, body, allowGzip, keepAlive, cacheSeconds, null);
+        }
+
+        private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool allowGzip, bool keepAlive, int cacheSeconds, string allowedOrigin)
         {
             byte[] outBody = body;
             bool useGzip = false;
@@ -2260,17 +2345,25 @@ namespace PCMonitor
             string connHdr = keepAlive
                 ? "Connection: keep-alive\r\nKeep-Alive: timeout=15, max=100\r\n"
                 : "Connection: close\r\n";
-            string gzHdr = useGzip ? "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n" : "";
+            string gzHdr = useGzip ? "Content-Encoding: gzip\r\n" : "";
+            string varyHdr = "";
+            if (useGzip && !string.IsNullOrEmpty(allowedOrigin)) varyHdr = "Vary: Accept-Encoding, Origin\r\n";
+            else if (useGzip) varyHdr = "Vary: Accept-Encoding\r\n";
+            else if (!string.IsNullOrEmpty(allowedOrigin)) varyHdr = "Vary: Origin\r\n";
+            string corsHdr = !string.IsNullOrEmpty(allowedOrigin)
+                ? ("Access-Control-Allow-Origin: " + allowedOrigin + "\r\n" +
+                   "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                   "Access-Control-Allow-Headers: Content-Type, X-PCMonitor-Token\r\n")
+                : "";
 
             string headers =
                 "HTTP/1.1 " + status + "\r\n" +
                 "Content-Type: " + contentType + "\r\n" +
                 gzHdr +
+                varyHdr +
                 "Content-Length: " + outBody.Length + "\r\n" +
                 "Cache-Control: " + cacheHdr + "\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
-                "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-                "Access-Control-Allow-Headers: Content-Type, X-PCMonitor-Token\r\n" +
+                corsHdr +
                 "Cross-Origin-Resource-Policy: cross-origin\r\n" +
                 connHdr + "\r\n";
             byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
@@ -2287,8 +2380,33 @@ namespace PCMonitor
 
         public static string Esc(string s)
         {
-            if (s == null) return "";
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "");
+            if (string.IsNullOrEmpty(s)) return "";
+            StringBuilder sb = new StringBuilder(s.Length + 8);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                switch (c)
+                {
+                    case '\\': sb.Append("\\\\"); break;
+                    case '"': sb.Append("\\\""); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20)
+                        {
+                            sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            sb.Append(c);
+                        }
+                        break;
+                }
+            }
+            return sb.ToString();
         }
     }
 }
