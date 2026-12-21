@@ -32,6 +32,7 @@ namespace PCMonitor
             public string Id = "";
             public string Name = "";
             public string GuildId = "";
+            public string GuildName = "";
             public long LastUsedMs = 0;
         }
 
@@ -40,6 +41,7 @@ namespace PCMonitor
         private static readonly object FreqLock = new object();
         private static readonly object ConfigSaveLock = new object();
         private static readonly List<FrequentChannel> FrequentChannels = new List<FrequentChannel>();
+        private static readonly Dictionary<string, string> GuildNames = new Dictionary<string, string>(StringComparer.Ordinal);
         private static bool FreqLoaded = false;
         private const int MaxFrequentChannels = 8;
         private static NamedPipeClientStream Pipe;
@@ -56,6 +58,7 @@ namespace PCMonitor
         private static string ChannelId = "";
         private static string ChannelName = "";
         private static string GuildId = "";
+        private static string GuildName = "";
         private static string VoiceMode = "VOICE_ACTIVITY";
         private static int InputVolume = 100;
         private static int OutputVolume = 100;
@@ -241,6 +244,7 @@ namespace PCMonitor
             ChannelId = "";
             ChannelName = "";
             GuildId = "";
+            GuildName = "";
             SubscribedChannelId = "";
             Participants.Clear();
         }
@@ -487,6 +491,7 @@ namespace PCMonitor
 
             string chName = MatchStr(dataObj, "name");
             string guildId = MatchStr(dataObj, "guild_id");
+            string knownGuildName = GetCachedGuildName(guildId);
             string vsArr = ExtractJsonArray(dataObj, "voice_states");
 
             List<VoiceParticipant> parsed = new List<VoiceParticipant>();
@@ -514,6 +519,8 @@ namespace PCMonitor
                 ChannelId = chId;
                 ChannelName = !string.IsNullOrEmpty(chName) ? chName : (sameChannel ? ChannelName : "Canal de voz");
                 GuildId = guildId;
+                if (!string.IsNullOrEmpty(knownGuildName)) GuildName = knownGuildName;
+                else if (!sameChannel) GuildName = "";
                 if (parsed.Count > 0 || !sameChannel)
                 {
                     Participants.Clear();
@@ -526,7 +533,11 @@ namespace PCMonitor
             }
 
             SubscribeChannelEvents(chId);
-            UpsertFrequentChannel(chId, chName, guildId);
+            UpsertFrequentChannel(chId, chName, guildId, knownGuildName);
+            if (!string.IsNullOrEmpty(guildId) && string.IsNullOrEmpty(knownGuildName))
+            {
+                SafeSendCommand("{\"cmd\":\"GET_GUILD\",\"args\":{\"guild_id\":\"" + Program.Esc(guildId) + "\",\"timeout\":10},\"nonce\":\"gg_" + Interlocked.Increment(ref NonceCounter) + "\"}");
+            }
         }
 
         private static void HandleVoiceChannelSelect(string json)
@@ -714,6 +725,11 @@ namespace PCMonitor
                         fc.Id = id;
                         fc.Name = !string.IsNullOrEmpty(name) ? name : "Canal de voz";
                         fc.GuildId = MatchStr(o, "guildId");
+                        fc.GuildName = JsonMini.ExtractString(o, "guildName") ?? "";
+                        if (!string.IsNullOrEmpty(fc.GuildId) && !string.IsNullOrEmpty(fc.GuildName))
+                        {
+                            GuildNames[fc.GuildId] = fc.GuildName;
+                        }
                         fc.LastUsedMs = 0;
                         Match mTs = Regex.Match(o, "\"lastUsedMs\"\\s*:\\s*(\\d+)");
                         if (mTs.Success) long.TryParse(mTs.Groups[1].Value, out fc.LastUsedMs);
@@ -739,6 +755,7 @@ namespace PCMonitor
                     sb.Append("  {\"id\":\"").Append(Program.Esc(fc.Id))
                       .Append("\",\"name\":\"").Append(Program.Esc(fc.Name))
                       .Append("\",\"guildId\":\"").Append(Program.Esc(fc.GuildId))
+                      .Append("\",\"guildName\":\"").Append(Program.Esc(fc.GuildName))
                       .Append("\",\"lastUsedMs\":").Append(fc.LastUsedMs).Append("}");
                     if (i < FrequentChannels.Count - 1) sb.Append(",");
                     sb.Append("\r\n");
@@ -752,13 +769,114 @@ namespace PCMonitor
             }
         }
 
-        private static void UpsertFrequentChannel(string id, string name, string guildId)
+        private static string GetCachedGuildName(string guildId)
+        {
+            if (string.IsNullOrEmpty(guildId)) return "";
+            EnsureFrequentChannelsLoaded();
+            lock (FreqLock)
+            {
+                string gName;
+                if (GuildNames.TryGetValue(guildId, out gName) && !string.IsNullOrEmpty(gName)) return gName;
+            }
+            return "";
+        }
+
+        private static void RecordGuildName(string guildId, string guildName)
+        {
+            if (string.IsNullOrEmpty(guildId) || string.IsNullOrEmpty(guildName)) return;
+            EnsureFrequentChannelsLoaded();
+            bool freqChanged = false;
+            lock (FreqLock)
+            {
+                GuildNames[guildId] = guildName;
+                for (int i = 0; i < FrequentChannels.Count; i++)
+                {
+                    if (string.Equals(FrequentChannels[i].GuildId, guildId, StringComparison.Ordinal) &&
+                        !string.Equals(FrequentChannels[i].GuildName, guildName, StringComparison.Ordinal))
+                    {
+                        FrequentChannels[i].GuildName = guildName;
+                        freqChanged = true;
+                    }
+                }
+                if (freqChanged) SaveFrequentChannelsLocked();
+            }
+            lock (StateLock)
+            {
+                if (string.Equals(GuildId, guildId, StringComparison.Ordinal))
+                {
+                    GuildName = guildName;
+                }
+            }
+        }
+
+        private static void HandleGetGuildsResponse(string json)
+        {
+            if (json.Contains("\"evt\":\"ERROR\"")) return;
+            string dataObj = ExtractJsonObject(json, "data");
+            if (string.IsNullOrEmpty(dataObj)) return;
+            string arr = ExtractJsonArray(dataObj, "guilds");
+            if (string.IsNullOrEmpty(arr)) return;
+            List<string> objs = SplitTopLevelObjects(arr);
+            EnsureFrequentChannelsLoaded();
+            bool freqChanged = false;
+            Dictionary<string, string> loaded = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < objs.Count; i++)
+            {
+                string gid = JsonMini.ExtractString(objs[i], "id") ?? MatchStr(objs[i], "id");
+                string gname = JsonMini.ExtractString(objs[i], "name") ?? MatchStr(objs[i], "name");
+                if (!string.IsNullOrEmpty(gid) && !string.IsNullOrEmpty(gname))
+                {
+                    loaded[gid] = gname;
+                }
+            }
+            if (loaded.Count == 0) return;
+            lock (FreqLock)
+            {
+                foreach (KeyValuePair<string, string> kv in loaded)
+                {
+                    GuildNames[kv.Key] = kv.Value;
+                }
+                for (int i = 0; i < FrequentChannels.Count; i++)
+                {
+                    string gname;
+                    if (!string.IsNullOrEmpty(FrequentChannels[i].GuildId) &&
+                        loaded.TryGetValue(FrequentChannels[i].GuildId, out gname) &&
+                        !string.Equals(FrequentChannels[i].GuildName, gname, StringComparison.Ordinal))
+                    {
+                        FrequentChannels[i].GuildName = gname;
+                        freqChanged = true;
+                    }
+                }
+                if (freqChanged) SaveFrequentChannelsLocked();
+            }
+            lock (StateLock)
+            {
+                string gname;
+                if (!string.IsNullOrEmpty(GuildId) && loaded.TryGetValue(GuildId, out gname))
+                {
+                    GuildName = gname;
+                }
+            }
+        }
+
+        private static void HandleGetGuildResponse(string json)
+        {
+            if (json.Contains("\"evt\":\"ERROR\"")) return;
+            string dataObj = ExtractJsonObject(json, "data");
+            if (string.IsNullOrEmpty(dataObj)) return;
+            string gid = JsonMini.ExtractString(dataObj, "id") ?? MatchStr(dataObj, "id");
+            string gname = JsonMini.ExtractString(dataObj, "name") ?? MatchStr(dataObj, "name");
+            RecordGuildName(gid, gname);
+        }
+
+        private static void UpsertFrequentChannel(string id, string name, string guildId, string guildName)
         {
             if (string.IsNullOrEmpty(id)) return;
             EnsureFrequentChannelsLoaded();
             lock (FreqLock)
             {
                 string cleanName = !string.IsNullOrEmpty(name) ? name : "Canal de voz";
+                string cleanGuildName = guildName ?? "";
                 for (int i = FrequentChannels.Count - 1; i >= 0; i--)
                 {
                     if (string.Equals(FrequentChannels[i].Id, id, StringComparison.Ordinal))
@@ -768,13 +886,23 @@ namespace PCMonitor
                             cleanName = FrequentChannels[i].Name;
                         }
                         if (string.IsNullOrEmpty(guildId)) guildId = FrequentChannels[i].GuildId;
+                        if (string.IsNullOrEmpty(cleanGuildName) && !string.IsNullOrEmpty(FrequentChannels[i].GuildName))
+                        {
+                            cleanGuildName = FrequentChannels[i].GuildName;
+                        }
                         FrequentChannels.RemoveAt(i);
                     }
+                }
+                if (string.IsNullOrEmpty(cleanGuildName) && !string.IsNullOrEmpty(guildId))
+                {
+                    string cached;
+                    if (GuildNames.TryGetValue(guildId, out cached)) cleanGuildName = cached;
                 }
                 FrequentChannel fc = new FrequentChannel();
                 fc.Id = id;
                 fc.Name = cleanName;
                 fc.GuildId = guildId ?? "";
+                fc.GuildName = cleanGuildName ?? "";
                 fc.LastUsedMs = NowMs();
                 FrequentChannels.Insert(0, fc);
                 while (FrequentChannels.Count > MaxFrequentChannels) FrequentChannels.RemoveAt(FrequentChannels.Count - 1);
@@ -913,9 +1041,22 @@ namespace PCMonitor
                                 lock (StateLock) { Connected = true; ResetVoiceStateLocked(); }
                                 SafeSendCommand("{\"cmd\":\"GET_VOICE_SETTINGS\",\"args\":{},\"nonce\":\"vs_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                                 SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_SETTINGS_UPDATE\",\"args\":{},\"nonce\":\"sub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
+                                SafeSendCommand("{\"cmd\":\"GET_GUILDS\",\"args\":{},\"nonce\":\"guilds_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                                 SafeSendCommand("{\"cmd\":\"GET_SELECTED_VOICE_CHANNEL\",\"args\":{},\"nonce\":\"gvc_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                                 SafeSendCommand("{\"cmd\":\"SUBSCRIBE\",\"evt\":\"VOICE_CHANNEL_SELECT\",\"args\":{},\"nonce\":\"sub_" + Interlocked.Increment(ref NonceCounter) + "\"}");
                             }
+                            continue;
+                        }
+
+                        if (msg.Contains("\"cmd\":\"GET_GUILDS\""))
+                        {
+                            HandleGetGuildsResponse(msg);
+                            continue;
+                        }
+
+                        if (msg.Contains("\"cmd\":\"GET_GUILD\""))
+                        {
+                            HandleGetGuildResponse(msg);
                             continue;
                         }
 
@@ -1202,9 +1343,16 @@ namespace PCMonitor
                 {
                     FrequentChannel fc = FrequentChannels[i];
                     if (i > 0) fsb.Append(",");
+                    string gName = fc.GuildName;
+                    if (string.IsNullOrEmpty(gName) && !string.IsNullOrEmpty(fc.GuildId))
+                    {
+                        string cached;
+                        if (GuildNames.TryGetValue(fc.GuildId, out cached)) gName = cached;
+                    }
                     fsb.Append("{\"id\":\"").Append(Program.Esc(fc.Id))
                        .Append("\",\"name\":\"").Append(Program.Esc(fc.Name))
                        .Append("\",\"guildId\":\"").Append(Program.Esc(fc.GuildId))
+                       .Append("\",\"guildName\":\"").Append(Program.Esc(gName ?? ""))
                        .Append("\"}");
                 }
                 fsb.Append("]");
@@ -1221,6 +1369,7 @@ namespace PCMonitor
                 sb.Append("\"channelId\":\"").Append(Program.Esc(ChannelId)).Append("\",");
                 sb.Append("\"channelName\":\"").Append(Program.Esc(ChannelName)).Append("\",");
                 sb.Append("\"guildId\":\"").Append(Program.Esc(GuildId)).Append("\",");
+                sb.Append("\"guildName\":\"").Append(Program.Esc(GuildName)).Append("\",");
                 sb.Append("\"voiceMode\":\"").Append(Program.Esc(VoiceMode)).Append("\",");
                 sb.Append("\"inputVolume\":").Append(InputVolume).Append(",");
                 sb.Append("\"outputVolume\":").Append(OutputVolume).Append(",");

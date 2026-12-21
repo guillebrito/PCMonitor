@@ -5392,16 +5392,33 @@
   touch-action: pan-x;
 }
 .dc-freq-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1px solid rgba(108, 119, 255, 0.42);
   background: rgba(88, 101, 242, 0.12);
   color: #c7d2fe;
-  font-size: 11px;
-  font-weight: 800;
+  line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
+  text-align: left;
+}
+.dc-freq-ch {
+  font-size: 11px;
+  font-weight: 800;
+}
+.dc-freq-guild {
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.72;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dc-freq-chip.active { border-color: #23a559; background: rgba(35, 165, 89, 0.22); color: #86efac; }
 .dc-freq-chip:active { transform: scale(0.95); }

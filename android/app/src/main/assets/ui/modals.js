@@ -978,7 +978,7 @@
         return;
       }
       const activeId = String((dc && dc.channelId) || '');
-      const key = chans.map(c => c.id + ':' + c.name).join('|') + '#' + activeId;
+      const key = chans.map(c => c.id + ':' + c.name + ':' + (c.guildName || '')).join('|') + '#' + activeId;
       strip.style.display = 'flex';
       if (key === dcLastFreqKey) return;
       dcLastFreqKey = key;
@@ -986,7 +986,16 @@
       chans.forEach(c => {
         const chip = document.createElement('button');
         chip.className = 'dc-freq-chip' + (String(c.id) === activeId ? ' active' : '');
-        chip.textContent = '🔊 ' + (c.name || c.id);
+        const chSpan = document.createElement('span');
+        chSpan.className = 'dc-freq-ch';
+        chSpan.textContent = '🔊 ' + (c.name || c.id);
+        chip.appendChild(chSpan);
+        if (c.guildName) {
+          const gSpan = document.createElement('span');
+          gSpan.className = 'dc-freq-guild';
+          gSpan.textContent = c.guildName;
+          chip.appendChild(gSpan);
+        }
         chip.onclick = () => joinDiscordChannel(c.id);
         strip.appendChild(chip);
       });
@@ -1066,7 +1075,7 @@
         return;
       }
 
-      chTitle.textContent = '🔊 ' + dc.channelName;
+      chTitle.textContent = '🔊 ' + dc.channelName + (dc.guildName ? (' · ' + dc.guildName) : '');
       const parts = Array.isArray(dc.participants) ? dc.participants : [];
       if (partCount) partCount.textContent = String(parts.length);
       if (dcUserDraggingId) return;

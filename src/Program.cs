@@ -800,7 +800,7 @@ namespace PCMonitor
             if (string.IsNullOrEmpty(className)) return found;
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                if (!IsWindowVisible(hWnd)) return true;
+                if (!IsWindowVisible(hWnd) || IsWindowCloaked(hWnd)) return true;
                 StringBuilder cb = new StringBuilder(128);
                 if (GetClassName(hWnd, cb, cb.Capacity) <= 0) return true;
                 if (!string.Equals(cb.ToString(), className, StringComparison.OrdinalIgnoreCase)) return true;

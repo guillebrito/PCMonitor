@@ -121,6 +121,23 @@ namespace PCMonitor
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX lpBuffer);
 
+        private const int DWMWA_CLOAKED = 14;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
+
+        private static bool IsWindowCloaked(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return false;
+            try
+            {
+                int cloaked = 0;
+                int hr = DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out cloaked, sizeof(int));
+                return hr == 0 && cloaked != 0;
+            }
+            catch { return false; }
+        }
+
         private static void StopNvidiaProcess()
         {
             lock (NvProcLock)
@@ -465,7 +482,7 @@ namespace PCMonitor
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                if (!IsWindowVisible(hWnd)) return true;
+                if (!IsWindowVisible(hWnd) || IsWindowCloaked(hWnd)) return true;
                 if (requireNotMinimized && IsIconic(hWnd)) return true;
                 uint pid;
                 GetWindowThreadProcessId(hWnd, out pid);
@@ -646,7 +663,7 @@ namespace PCMonitor
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                if (!IsWindowVisible(hWnd)) return true;
+                if (!IsWindowVisible(hWnd) || IsWindowCloaked(hWnd)) return true;
                 uint pid;
                 GetWindowThreadProcessId(hWnd, out pid);
 
@@ -706,11 +723,18 @@ namespace PCMonitor
                 {
                     if (GetWindowTextLength(hWnd) > 0) ubiOpen = true;
                 }
-                else if (!settingsOpen && settingsPids.Contains(pid))
+                else if (!settingsOpen && settingsPids.Contains(pid) && !IsIconic(hWnd))
                 {
-                    if (GetWindowTextLength(hWnd) > 0) settingsOpen = true;
+                    if (GetWindowTextLength(hWnd) > 0)
+                    {
+                        RECT sr;
+                        if (GetWindowRect(hWnd, out sr) && (sr.Right - sr.Left) >= 200 && (sr.Bottom - sr.Top) >= 200)
+                        {
+                            settingsOpen = true;
+                        }
+                    }
                 }
-                else if (!settingsOpen || !xboxOpen)
+                else if ((!settingsOpen && settingsPids.Count > 0) || !xboxOpen)
                 {
                     StringBuilder cb = new StringBuilder(64);
                     if (GetClassName(hWnd, cb, cb.Capacity) > 0 &&
@@ -721,12 +745,16 @@ namespace PCMonitor
                         {
                             StringBuilder sb = new StringBuilder(len + 1);
                             GetWindowText(hWnd, sb, sb.Capacity);
-                            string title = sb.ToString();
-                            if (!settingsOpen &&
-                                (title.IndexOf("Configuración", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 title.IndexOf("Settings", StringComparison.OrdinalIgnoreCase) >= 0))
+                            string title = sb.ToString().Trim();
+                            if (!settingsOpen && settingsPids.Count > 0 && !IsIconic(hWnd) &&
+                                (string.Equals(title, "Configuración", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(title, "Settings", StringComparison.OrdinalIgnoreCase)))
                             {
-                                settingsOpen = true;
+                                RECT sr;
+                                if (GetWindowRect(hWnd, out sr) && (sr.Right - sr.Left) >= 200 && (sr.Bottom - sr.Top) >= 200)
+                                {
+                                    settingsOpen = true;
+                                }
                             }
                             else if (!xboxOpen && title.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0)
                             {

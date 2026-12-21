@@ -499,14 +499,15 @@ namespace PCMonitor
                 sb.Append("\"channelId\":\"").Append(DiscordInVoice ? Program.Esc(DemoActiveChannelId) : "").Append("\",");
                 sb.Append("\"channelName\":\"").Append(DiscordInVoice ? Program.Esc(DemoActiveChannelName) : "").Append("\",");
                 sb.Append("\"guildId\":\"").Append(DiscordInVoice ? "800001" : "").Append("\",");
+                sb.Append("\"guildName\":\"").Append(DiscordInVoice ? "Los Pibes" : "").Append("\",");
                 sb.Append("\"voiceMode\":\"VOICE_ACTIVITY\",");
                 sb.Append("\"inputVolume\":").Append(DiscordInputVol).Append(",");
                 sb.Append("\"outputVolume\":").Append(DiscordOutputVol).Append(",");
                 sb.Append("\"noiseSuppression\":").Append(DiscordNoise ? "true" : "false").Append(",");
                 sb.Append("\"frequentChannels\":[");
-                sb.Append("{\"id\":\"900001\",\"name\":\"Squad Noche\",\"guildId\":\"800001\"},");
-                sb.Append("{\"id\":\"900002\",\"name\":\"Ranked CS2\",\"guildId\":\"800001\"},");
-                sb.Append("{\"id\":\"900003\",\"name\":\"AFK / Chill\",\"guildId\":\"800001\"}");
+                sb.Append("{\"id\":\"900001\",\"name\":\"Squad Noche\",\"guildId\":\"800001\",\"guildName\":\"Los Pibes\"},");
+                sb.Append("{\"id\":\"900002\",\"name\":\"Ranked CS2\",\"guildId\":\"800001\",\"guildName\":\"Los Pibes\"},");
+                sb.Append("{\"id\":\"900003\",\"name\":\"AFK / Chill\",\"guildId\":\"800002\",\"guildName\":\"Gaming ARG\"}");
                 sb.Append("],");
                 sb.Append("\"participants\":[");
                 if (DiscordInVoice)
