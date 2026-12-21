@@ -13,10 +13,12 @@ namespace PCMonitor
     {
         private const int SampleIntervalSeconds = 300; // 5 minutes
         private const int MinStartupSkipMinutes = 4;
-        private const int MaxRecentSamples = 288;       // ~24 hours
-        private const int MaxActiveDays = 400;
-        private const int DailyViewCount = 30;
-        private const int WeeklyViewCount = 16;
+        private const int RecentRetentionDays = 7;      // Detailed 5-min samples kept 1 week
+        private const int MaxRecentSamples = 2016;      // 7 days * 288 samples/day
+        private const int RetentionDays = 730;          // 2 years of daily/weekly averages
+        private const int RetentionMonths = 24;         // 2 years of monthly averages
+        private const int DailyViewCount = 730;
+        private const int WeeklyViewCount = 105;
 
         private static readonly object DataLock = new object();
 
@@ -371,10 +373,6 @@ namespace PCMonitor
             lock (DataLock)
             {
                 Recent.Add(sample);
-                while (Recent.Count > MaxRecentSamples)
-                {
-                    Recent.RemoveAt(0);
-                }
 
                 DayRecord day;
                 if (!Days.TryGetValue(sample.Date, out day))
@@ -386,7 +384,7 @@ namespace PCMonitor
                 if (IsValidTemp(avgCpuTemp)) day.GetTier(cpuTier).AddCpuSample(avgCpuTemp);
                 if (IsValidTemp(avgGpuTemp)) day.GetTier(gpuTier).AddGpuSample(avgGpuTemp);
 
-                ArchiveOldDaysLocked();
+                PruneRetentionLocked(nowUtc, nowLocal);
                 LastSampleTsMs = sample.Ts;
                 LastLiveSample = sample;
                 SaveLocked();
@@ -395,35 +393,60 @@ namespace PCMonitor
             return sample;
         }
 
-        private static void ArchiveOldDaysLocked()
+        private static bool PruneRetentionLocked(DateTime nowUtc, DateTime nowLocal)
         {
-            if (Days.Count <= MaxActiveDays) return;
-            List<string> keys = new List<string>(Days.Keys);
-            keys.Sort(StringComparer.Ordinal);
-            while (keys.Count > MaxActiveDays)
+            bool changed = false;
+
+            // 1. Detailed 5-min samples: drop older than 7 days (cap at 2016)
+            long recentCutoffMs = ToUnixMs(nowUtc.AddDays(-RecentRetentionDays));
+            for (int i = Recent.Count - 1; i >= 0; i--)
             {
-                string oldKey = keys[0];
-                keys.RemoveAt(0);
-                DayRecord oldDay;
-                if (Days.TryGetValue(oldKey, out oldDay))
+                if (Recent[i].Ts < recentCutoffMs)
                 {
-                    string mKey = oldKey.Length >= 7 ? oldKey.Substring(0, 7) : "";
-                    if (mKey.Length == 7)
-                    {
-                        MonthArchiveRecord arch;
-                        if (!Months.TryGetValue(mKey, out arch))
-                        {
-                            arch = new MonthArchiveRecord();
-                            arch.MonthKey = mKey;
-                            Months[mKey] = arch;
-                        }
-                        arch.Idle.AddAggregateFromDay(oldDay.Idle);
-                        arch.Medium.AddAggregateFromDay(oldDay.Medium);
-                        arch.High.AddAggregateFromDay(oldDay.High);
-                    }
-                    Days.Remove(oldKey);
+                    Recent.RemoveAt(i);
+                    changed = true;
                 }
             }
+            while (Recent.Count > MaxRecentSamples)
+            {
+                Recent.RemoveAt(0);
+                changed = true;
+            }
+
+            // 2. Daily records (also feed weekly averages): drop older than 2 years (730 days)
+            string cutoffDayKey = nowLocal.Date.AddDays(-RetentionDays).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            List<string> oldDays = new List<string>();
+            foreach (KeyValuePair<string, DayRecord> kv in Days)
+            {
+                if (string.CompareOrdinal(kv.Key, cutoffDayKey) < 0)
+                {
+                    oldDays.Add(kv.Key);
+                }
+            }
+            for (int i = 0; i < oldDays.Count; i++)
+            {
+                Days.Remove(oldDays[i]);
+                changed = true;
+            }
+
+            // 3. Monthly archives: keep last 24 months (2 years)
+            DateTime firstKeepMonth = new DateTime(nowLocal.Year, nowLocal.Month, 1).AddMonths(-(RetentionMonths - 1));
+            string cutoffMonthKey = firstKeepMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            List<string> oldMonths = new List<string>();
+            foreach (KeyValuePair<string, MonthArchiveRecord> kv in Months)
+            {
+                if (string.CompareOrdinal(kv.Key, cutoffMonthKey) < 0)
+                {
+                    oldMonths.Add(kv.Key);
+                }
+            }
+            for (int i = 0; i < oldMonths.Count; i++)
+            {
+                Months.Remove(oldMonths[i]);
+                changed = true;
+            }
+
+            return changed;
         }
 
         public static string TakeSampleNowJson()
@@ -558,6 +581,10 @@ namespace PCMonitor
             Init();
             lock (DataLock)
             {
+                if (PruneRetentionLocked(DateTime.UtcNow, DateTime.Now))
+                {
+                    try { SaveLocked(); } catch { }
+                }
                 List<string> dayKeys = new List<string>(Days.Keys);
                 dayKeys.Sort(StringComparer.Ordinal);
 
@@ -654,11 +681,12 @@ namespace PCMonitor
 
                 List<string> monthKeys = new List<string>(monthMap.Keys);
                 monthKeys.Sort(StringComparer.Ordinal);
+                int mStart = monthKeys.Count > RetentionMonths ? monthKeys.Count - RetentionMonths : 0;
                 StringBuilder monthlySb = new StringBuilder();
                 monthlySb.Append("[");
-                for (int i = 0; i < monthKeys.Count; i++)
+                for (int i = mStart; i < monthKeys.Count; i++)
                 {
-                    if (i > 0) monthlySb.Append(",");
+                    if (i > mStart) monthlySb.Append(",");
                     MonthArchiveRecord m = monthMap[monthKeys[i]];
                     monthlySb.Append("{\"key\":\"").Append(Program.Esc(m.MonthKey)).Append("\",");
                     monthlySb.Append("\"label\":\"").Append(Program.Esc(FormatMonthLabel(m.MonthKey))).Append("\",");
@@ -930,6 +958,17 @@ namespace PCMonitor
                     m.Medium = ParseTierRaw(ExtractSubObject(o, "m"));
                     m.High = ParseTierRaw(ExtractSubObject(o, "h"));
                     Months[k] = m;
+                }
+
+                bool pruned = PruneRetentionLocked(DateTime.UtcNow, DateTime.Now);
+                if (Recent.Count > 0)
+                {
+                    LastLiveSample = Recent[Recent.Count - 1];
+                    if (LastSampleTsMs <= 0) LastSampleTsMs = LastLiveSample.Ts;
+                }
+                if (pruned)
+                {
+                    try { SaveLocked(); } catch { }
                 }
             }
             catch (Exception ex)

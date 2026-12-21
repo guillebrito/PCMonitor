@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Apk -Install -Run
 ## 6. Comportamientos e invariantes clave
 - **Stremio:** se abre en el monitor configurado (por defecto el principal), espera **3 s** y envía `F` para pantalla completa.
 - **SWGoH / EA:** el cierre automático de SWGoH/EA corre de forma **independiente** de si el botón de SWGoH está presente en la botonera.
-- **Historial térmico (`temp_history.json`):** muestrea cada **5 min** (288 muestras recientes = 24 h); botones de período ordenados **`5m / Día / Sem / Mes`**. Clasificación independiente por carga de CPU y GPU.
+- **Historial térmico (`temp_history.json`):** muestrea cada **5 min** (muestras detalladas retenidas **7 días** / máx. `2016`; promedios diarios, semanales y mensuales conservados **2 años** / `730` días y `24` meses); botones de período ordenados **`5m / Día / Sem / Mes`**. Clasificación independiente por carga de CPU y GPU.
 - **Escritura atómica:** `WriteFileAtomically` pasa `null` como ruta de backup (no genera archivos `.bak`).
 - **Slugs ESPN standalone (`ui/futbol.js`):** incluye `arg.copa_lpf` y `fifa.cwc` para igualar a `WidgetManager.cs`.
 - **Puente nativo offline:** al pulsar `phone_screenoff` sin PC se invoca `PCMonitorNative.enterStandbySleep()` además de la cortina negra; en `poll()` offline, si `!hasSavedServerUrl()` y no hay USB activo, se permite escaneo profundo LAN (`nativeDiscoverPcUrl(false)`).

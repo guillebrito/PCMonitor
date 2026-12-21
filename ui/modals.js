@@ -2464,12 +2464,21 @@
           svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#94a3b8" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
         });
 
+        const spansMultiDay = ordered.length > 1 && ordered[0].date && ordered[ordered.length - 1].date && ordered[0].date !== ordered[ordered.length - 1].date;
         const xStep = Math.max(1, Math.ceil(ordered.length / 8));
         ordered.forEach((s, i) => {
           if (i % xStep === 0 || i === ordered.length - 1) {
-            svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(s.time || '')}</text>`;
+            let lbl = s.time || '';
+            if (spansMultiDay && s.date && s.date.length >= 10) {
+              lbl = s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + ' ' + (s.time || '');
+            }
+            svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(lbl)}</text>`;
           }
         });
+
+        const dense = ordered.length > 80;
+        const dotStep = dense ? Math.max(1, Math.ceil(ordered.length / 80)) : 1;
+        const dotR = dense ? '2.4' : '4.2';
 
         const endLabels = [];
         const drawRecentSensor = (isGpu) => {
@@ -2488,7 +2497,9 @@
               const y = toY(v);
               const tierCol = (TH_TIER_META[tr] && TH_TIER_META[tr].color) || '#38bdf8';
               pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-              dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.5"/>`;
+              if (!dense || i % dotStep === 0 || i === ordered.length - 1) {
+                dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR}" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.3"/>`;
+              }
               lastPt = { x, y };
             }
           });
