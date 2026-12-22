@@ -55,6 +55,7 @@ namespace PCMonitor
             public string Icon;
             public string Monitor;  // "auto" | "primary" | "secondary"
             public string Color;    // Optional "#RRGGBB" tint
+            public bool CollapsedOnly;
 
             public CustomButtonConfig()
             {
@@ -66,14 +67,20 @@ namespace PCMonitor
                 Icon = "";
                 Monitor = "auto";
                 Color = "";
+                CollapsedOnly = false;
             }
 
             public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor)
-                : this(id, label, kind, target, enabled, icon, monitor, "")
+                : this(id, label, kind, target, enabled, icon, monitor, "", false)
             {
             }
 
             public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor, string color)
+                : this(id, label, kind, target, enabled, icon, monitor, color, false)
+            {
+            }
+
+            public CustomButtonConfig(string id, string label, string kind, string target, bool enabled, string icon, string monitor, string color, bool collapsedOnly)
             {
                 Id = id ?? "";
                 Label = label ?? "";
@@ -83,11 +90,12 @@ namespace PCMonitor
                 Icon = icon ?? "";
                 Monitor = string.IsNullOrEmpty(monitor) ? "auto" : monitor;
                 Color = color ?? "";
+                CollapsedOnly = collapsedOnly;
             }
 
             public CustomButtonConfig Clone()
             {
-                return new CustomButtonConfig(Id, Label, Kind, Target, Enabled, Icon, Monitor, Color);
+                return new CustomButtonConfig(Id, Label, Kind, Target, Enabled, Icon, Monitor, Color, CollapsedOnly);
             }
         }
 
@@ -100,18 +108,27 @@ namespace PCMonitor
         private static List<CustomButtonConfig> CreateDefaultButtons()
         {
             List<CustomButtonConfig> list = new List<CustomButtonConfig>();
-            list.Add(new CustomButtonConfig("games", "Juegos", "builtin", "", true, "games", "auto"));
-            list.Add(new CustomButtonConfig("free_1", "Libre", "free", "", true, "free", "auto"));
-            list.Add(new CustomButtonConfig("stremio", "Stremio", "builtin", "", true, "stremio", "primary"));
-            list.Add(new CustomButtonConfig("ytmusic", "YT Music", "builtin", "", true, "ytmusic", "auto"));
-            list.Add(new CustomButtonConfig("discord", "Discord", "builtin", "", true, "discord", "auto"));
-            list.Add(new CustomButtonConfig("free_2", "Libre", "free", "", true, "free", "auto"));
-            list.Add(new CustomButtonConfig("free_3", "Libre", "free", "", true, "free", "auto"));
-            list.Add(new CustomButtonConfig("mutemic", "Mute Mic", "builtin", "", true, "mutemic", "auto"));
-            list.Add(new CustomButtonConfig("taskmgr", "Tareas", "builtin", "", true, "taskmgr", "auto"));
-            list.Add(new CustomButtonConfig("audiohub", "Audio", "builtin", "", true, "audiohub", "auto"));
-            list.Add(new CustomButtonConfig("screenshot", "Captura", "builtin", "", true, "screenshot", "auto"));
-            list.Add(new CustomButtonConfig("power", "Energía", "builtin", "", true, "power", "auto"));
+            // Fila 1: Entretenimiento & Pantalla
+            list.Add(new CustomButtonConfig("games", "Juegos", "builtin", "", true, "games", "auto", "", false));
+            list.Add(new CustomButtonConfig("stremio", "Stremio", "builtin", "", true, "stremio", "primary", "", false));
+            list.Add(new CustomButtonConfig("ytmusic", "YT Music", "builtin", "", true, "ytmusic", "auto", "", false));
+            list.Add(new CustomButtonConfig("screenshot", "Captura", "builtin", "", true, "screenshot", "auto", "", false));
+            list.Add(new CustomButtonConfig("pip", "Vista Cine", "builtin", "", true, "pip", "auto", "", true));
+            list.Add(new CustomButtonConfig("phone_dim", "Modo Noche", "builtin", "", true, "phone_dim", "auto", "", true));
+            // Fila 2: Comunicación, Audio & Captura
+            list.Add(new CustomButtonConfig("discord", "Discord", "builtin", "", true, "discord", "auto", "", false));
+            list.Add(new CustomButtonConfig("mutemic", "Mute Mic", "builtin", "", true, "mutemic", "auto", "", false));
+            list.Add(new CustomButtonConfig("audiohub", "Audio", "builtin", "", true, "audiohub", "auto", "", false));
+            list.Add(new CustomButtonConfig("clipboard", "Portapapeles", "builtin", "", true, "clipboard", "auto", "", false));
+            list.Add(new CustomButtonConfig("switchaudio", "Cambiar Audio", "builtin", "", true, "switchaudio", "auto", "", true));
+            list.Add(new CustomButtonConfig("snip", "Recorte", "builtin", "", true, "snip", "auto", "", true));
+            // Fila 3: Sistema, Celular & Energía
+            list.Add(new CustomButtonConfig("phone_usbtether", "USB Internet", "builtin", "", true, "phone_usbtether", "auto", "", false));
+            list.Add(new CustomButtonConfig("settings", "Ajustes Win", "builtin", "", true, "settings", "auto", "", false));
+            list.Add(new CustomButtonConfig("taskmgr", "Tareas", "builtin", "", true, "taskmgr", "auto", "", false));
+            list.Add(new CustomButtonConfig("power", "Energía", "builtin", "", true, "power", "auto", "", false));
+            list.Add(new CustomButtonConfig("desktop", "Escritorio", "builtin", "", true, "desktop", "auto", "", true));
+            list.Add(new CustomButtonConfig("phone_flashlight", "Linterna", "builtin", "", true, "phone_flashlight", "auto", "", true));
             return list;
         }
 
@@ -235,7 +252,8 @@ namespace PCMonitor
                 string icon = ExtractJsonString(obj, "icon") ?? id;
                 string monitor = SanitizeMonitor(ExtractJsonString(obj, "monitor"));
                 string color = ExtractJsonString(obj, "color") ?? "";
-                list.Add(new CustomButtonConfig(id.Trim(), label.Trim(), kind, target.Trim(), enabled, icon.Trim(), monitor, color.Trim()));
+                bool collapsedOnly = ExtractJsonBool(obj, "collapsedOnly", false);
+                list.Add(new CustomButtonConfig(id.Trim(), label.Trim(), kind, target.Trim(), enabled, icon.Trim(), monitor, color.Trim(), collapsedOnly));
             }
             return list.Count > 0 ? list : null;
         }
@@ -418,7 +436,8 @@ namespace PCMonitor
                           .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
                           .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
                           .Append("\",\"color\":\"").Append(Program.Esc(b.Color ?? ""))
-                          .Append("\"}");
+                          .Append("\",\"collapsedOnly\":").Append(b.CollapsedOnly ? "true" : "false")
+                          .Append("}");
                         if (i < btns.Count - 1) sb.Append(",");
                         sb.AppendLine();
                     }
@@ -517,7 +536,8 @@ namespace PCMonitor
                   .Append(",\"icon\":\"").Append(Program.Esc(b.Icon))
                   .Append("\",\"monitor\":\"").Append(Program.Esc(SanitizeMonitor(b.Monitor)))
                   .Append("\",\"color\":\"").Append(Program.Esc(b.Color ?? ""))
-                  .Append("\"}");
+                  .Append("\",\"collapsedOnly\":").Append(b.CollapsedOnly ? "true" : "false")
+                  .Append("}");
             }
             sb.Append("]}");
             return sb.ToString();

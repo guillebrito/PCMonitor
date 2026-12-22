@@ -552,6 +552,14 @@
     };
     const builtinDeckNodes = {};
     let lastCustomButtonsSig = '';
+    let lastCustomButtonsList = [];
+
+    function renderDeckButtonsForCurrentMode() {
+      lastCustomButtonsSig = '';
+      if (Array.isArray(lastCustomButtonsList) && lastCustomButtonsList.length) {
+        applyCustomButtons(lastCustomButtonsList);
+      }
+    }
 
     (function cacheBuiltinDeckNodes() {
       Object.keys(DECK_BUILTIN_ID_MAP).forEach(key => {
@@ -768,15 +776,18 @@
 
     function applyCustomButtons(buttons) {
       if (!Array.isArray(buttons) || !buttons.length) return;
+      lastCustomButtonsList = buttons;
       const container = document.getElementById('deckButtons');
       if (!container) return;
-      const sig = buttons.map(b => [b.id, b.label, b.kind, b.target, b.enabled ? 1 : 0, b.icon || '', b.monitor || '', b.color || ''].join(':')).join('|');
+      const isCollapsed = (typeof playerCollapsed !== 'undefined' && !!playerCollapsed);
+      const sig = buttons.map(b => [b.id, b.label, b.kind, b.target, b.enabled ? 1 : 0, b.icon || '', b.monitor || '', b.color || '', b.collapsedOnly ? 1 : 0].join(':')).join('|') + '#' + (isCollapsed ? 'C' : 'E');
       if (sig === lastCustomButtonsSig) return;
       lastCustomButtonsSig = sig;
 
       const enabledList = buttons.filter(b => b && b.id && b.enabled !== false);
+      const visibleList = enabledList.filter(b => isCollapsed || !b.collapsedOnly);
       const frag = document.createDocumentFragment();
-      enabledList.forEach(b => {
+      visibleList.forEach(b => {
         const key = String(b.id);
         const kind = String(b.kind || '').toLowerCase();
         if (builtinDeckNodes[key] && kind !== 'free') {
@@ -822,8 +833,10 @@
 
       container.innerHTML = '';
       container.appendChild(frag);
-      // Adjust rows cleanly if user enables more than 12 buttons
-      const rows = Math.max(3, Math.ceil(enabledList.length / 4));
+      // Adjust grid cleanly for expanded (4 cols) vs collapsed rail (6 cols)
+      container.style.gridTemplateColumns = '';
+      const cols = isCollapsed ? 6 : 4;
+      const rows = Math.max(3, Math.ceil(visibleList.length / cols));
       container.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
       bindDiscordLongPress();
       if (lastStatsData && currentPageIdx === 1) renderPage1Stats(lastStatsData);
@@ -2145,7 +2158,8 @@
       UNWATCHED_AUTO_KEY,
       MD_SUBS_KEY,
       GEO_CACHE_KEY,
-      GAMES_FAV_KEY
+      GAMES_FAV_KEY,
+      'pcmon_player_collapsed_v1'
     ];
     const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
     let prefsBackupLoadedOnce = false;
@@ -2247,6 +2261,7 @@
                 const gm = document.getElementById('gamesModal');
                 if (gm && gm.classList.contains('open')) renderGamesView();
               }
+              if (typeof syncPlayerCollapsedFromStorage === 'function') syncPlayerCollapsedFromStorage();
               if (typeof syncMdWatchBtnUI === 'function') syncMdWatchBtnUI();
               if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
                 renderFutbolSection(lastWidgetsData);

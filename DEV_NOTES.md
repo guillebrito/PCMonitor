@@ -51,6 +51,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Apk -Install -Run
 - **Slugs ESPN standalone (`ui/futbol.js`):** incluye `arg.copa_lpf` y `fifa.cwc` para igualar a `WidgetManager.cs`.
 - **Puente nativo offline:** al pulsar `phone_screenoff` sin PC se invoca `PCMonitorNative.enterStandbySleep()` además de la cortina negra; en `poll()` offline, si `!hasSavedServerUrl()` y no hay USB activo, se permite escaneo profundo LAN (`nativeDiscoverPcUrl(false)`).
 - **Pronóstico horario/diario:** el marcador `"AHORA"` usa `w.weather.current.time` (zona horaria de la ciudad), con fallback a `new Date()`.
+- **Reproductor contraíble (Pantalla 2):** el estado se persiste en `localStorage` bajo `pcmon_player_collapsed_v1` (`'1'`/`'0'`) y está incluido en `PREFS_BACKUP_KEYS` (respaldo en `phone_prefs_backup.json`). En `customButtons`, cada botón admite el booleano `collapsedOnly` (default `false`): expandido muestra grilla `4×3` filtrando `collapsedOnly: true`; contraído (rail `54px`) muestra grilla `6×3` con todos los botones habilitados. `applyCustomButtons()` guarda `lastCustomButtonsList` y `renderDeckButtonsForCurrentMode()` fuerza re-render inmediato al alternar.
 
 ## 7. Reglas de Git
 - **NUNCA** ejecutar `git commit` ni `git push` automáticamente (solo si el usuario lo pide explícitamente).

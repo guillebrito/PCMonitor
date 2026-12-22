@@ -341,6 +341,29 @@
 
     let lastCoverVersion = -1;
     let initialUiVersion = null;
+    const PLAYER_COLLAPSED_KEY = 'pcmon_player_collapsed_v1';
+    let playerCollapsed = (function () {
+      try { return localStorage.getItem(PLAYER_COLLAPSED_KEY) === '1'; } catch (e) { return false; }
+    })();
+
+    function syncPlayerCollapsedFromStorage() {
+      try { playerCollapsed = (localStorage.getItem(PLAYER_COLLAPSED_KEY) === '1'); } catch (e) { playerCollapsed = false; }
+      applyPlayerCollapsedUI();
+    }
+
+    function applyPlayerCollapsedUI() {
+      const grid = document.getElementById('deckGrid');
+      if (grid) grid.classList.toggle('player-collapsed', !!playerCollapsed);
+      if (typeof renderDeckButtonsForCurrentMode === 'function') renderDeckButtonsForCurrentMode();
+    }
+
+    function togglePlayerCollapsed(forceState) {
+      playerCollapsed = (typeof forceState === 'boolean') ? forceState : !playerCollapsed;
+      try { localStorage.setItem(PLAYER_COLLAPSED_KEY, playerCollapsed ? '1' : '0'); } catch (e) {}
+      applyPlayerCollapsedUI();
+      if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
+    }
+    applyPlayerCollapsedUI();
     let appliedTheme = '';
     let currentPageIdx = 0;
     let lastStatsData = null;
@@ -580,9 +603,11 @@
     }
 
     function updateVolSliderFill(val) {
-      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      const pct = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
       const fill = document.getElementById('volFill');
       if (fill) fill.style.width = pct + '%';
+      const railVol = document.getElementById('railVolVal');
+      if (railVol) railVol.textContent = pct + '%';
     }
 
     async function stepVolume(delta) {
@@ -1099,8 +1124,17 @@
     }
 
     function updatePlayIcon(playing) {
-      document.getElementById('playIcon').style.display = playing ? 'none' : 'block';
-      document.getElementById('pauseIcon').style.display = playing ? 'block' : 'none';
+      const p = !!playing;
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      if (playIcon) playIcon.style.display = p ? 'none' : 'block';
+      if (pauseIcon) pauseIcon.style.display = p ? 'block' : 'none';
+      const railPlayIcon = document.getElementById('railPlayIcon');
+      const railPauseIcon = document.getElementById('railPauseIcon');
+      if (railPlayIcon) railPlayIcon.style.display = p ? 'none' : 'block';
+      if (railPauseIcon) railPauseIcon.style.display = p ? 'block' : 'none';
+      const playerCard = document.getElementById('playerCard');
+      if (playerCard) playerCard.classList.toggle('is-playing', p);
     }
 
     function updateMicUI(muted) {
@@ -1141,10 +1175,15 @@
     }
 
     function updateVolMuteUI(muted) {
+      const m = !!muted;
       const btn = document.getElementById('volMuteBtn');
-      btn.className = muted ? 'vol-btn muted' : 'vol-btn';
-      document.getElementById('volWave1').style.opacity = muted ? '0.15' : '1';
-      document.getElementById('volWave2').style.opacity = muted ? '0.15' : '1';
+      if (btn) btn.className = m ? 'vol-btn muted' : 'vol-btn';
+      const w1 = document.getElementById('volWave1');
+      const w2 = document.getElementById('volWave2');
+      if (w1) w1.style.opacity = m ? '0.15' : '1';
+      if (w2) w2.style.opacity = m ? '0.15' : '1';
+      const railMute = document.getElementById('railMuteBtn');
+      if (railMute) railMute.classList.toggle('muted', m);
     }
 
     function fmtTime(sec) {
@@ -1481,6 +1520,8 @@
           document.getElementById('volSlider').value = d.audio.volume;
           document.getElementById('volVal').textContent = d.audio.volume + '%';
           updateVolSliderFill(d.audio.volume);
+          const railVol = document.getElementById('railVolVal');
+          if (railVol) railVol.textContent = Math.max(0, Math.min(100, Math.round(Number(d.audio.volume) || 0))) + '%';
         }
         updateVolMuteUI(d.audio.muted);
         updateMicUI(d.audio.micMuted);
@@ -1489,6 +1530,20 @@
         const m = d.media;
         isPlayingState = !!m.playing;
         updatePlayIcon(isPlayingState);
+
+        const img = document.getElementById('coverImg');
+        const fb = document.getElementById('coverFallback');
+        const railImg = document.getElementById('railCoverImg');
+        const railFb = document.getElementById('railCoverFallback');
+        const backdrop = document.getElementById('coverBackdrop');
+
+        const setCoversVisible = (show) => {
+          if (img) img.style.display = show ? 'block' : 'none';
+          if (fb) fb.style.display = show ? 'none' : 'block';
+          if (railImg) railImg.style.display = show ? 'block' : 'none';
+          if (railFb) railFb.style.display = show ? 'none' : 'block';
+          if (backdrop) backdrop.classList.toggle('is-visible', !!show);
+        };
 
         if (m.active && m.title) {
           document.getElementById('trackTitle').textContent = m.title;
@@ -1499,20 +1554,37 @@
           const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
           document.getElementById('mediaBar').style.width = pct.toFixed(1) + '%';
 
-          const img = document.getElementById('coverImg');
-          const fb = document.getElementById('coverFallback');
           if (!m.hasCover) {
             lastCoverVersion = -1;
-            img.style.display = 'none';
-            fb.style.display = 'block';
+            setCoversVisible(false);
           } else if (m.coverVersion !== lastCoverVersion) {
             lastCoverVersion = m.coverVersion;
-            img.onload = () => { img.style.display = 'block'; fb.style.display = 'none'; };
-            img.onerror = () => { img.style.display = 'none'; fb.style.display = 'block'; };
-            img.src = apiUrl('/api/media/cover?v=' + m.coverVersion);
-          } else if (img.complete && img.naturalWidth > 0 && img.style.display !== 'block') {
-            img.style.display = 'block';
-            fb.style.display = 'none';
+            const coverUrl = safeHttpUrl(apiUrl('/api/media/cover?v=' + m.coverVersion));
+            if (coverUrl) {
+              if (img) {
+                img.onload = () => {
+                  setCoversVisible(true);
+                };
+                img.onerror = () => {
+                  setCoversVisible(false);
+                };
+                img.src = coverUrl;
+              }
+              if (railImg) {
+                railImg.onload = () => { railImg.style.display = 'block'; if (railFb) railFb.style.display = 'none'; };
+                railImg.onerror = () => { railImg.style.display = 'none'; if (railFb) railFb.style.display = 'block'; };
+                railImg.src = coverUrl;
+              }
+              if (backdrop) {
+                backdrop.onload = () => { backdrop.classList.add('is-visible'); };
+                backdrop.onerror = () => { backdrop.classList.remove('is-visible'); };
+                backdrop.src = coverUrl;
+              }
+            } else {
+              setCoversVisible(false);
+            }
+          } else if (img && img.complete && img.naturalWidth > 0 && img.style.display !== 'block') {
+            setCoversVisible(true);
           }
         } else {
           lastCoverVersion = -1;
@@ -1522,8 +1594,7 @@
           document.getElementById('mediaPos').textContent = '0:00';
           document.getElementById('mediaDur').textContent = '0:00';
           document.getElementById('mediaBar').style.width = '0%';
-          document.getElementById('coverImg').style.display = 'none';
-          document.getElementById('coverFallback').style.display = 'block';
+          setCoversVisible(false);
         }
       }
     }

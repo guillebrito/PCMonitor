@@ -65,6 +65,7 @@ namespace PCMonitor
         private Panel BtnColorSwatch;
         private Button BtnColorPick;
         private Button BtnColorClear;
+        private CheckBox BtnCollapsedOnlyCheck;
         private Label DeckFeedbackLbl;
         private CheckBox RuleStremioAudioCheck;
         private Button RuleStremioAudioRemoveBtn;
@@ -496,13 +497,13 @@ namespace PCMonitor
         // ==================== SUB-TAB 2: BOTONERA Y REGLAS ====================
         private void BuildSubDeckAndRules(Panel panel)
         {
-            CardPanel deckCard = MakeCard(panel, 12, 2, 568, 240, "BOTONES DE PANTALLA 2", false);
-            DeckFeedbackLbl = MakeMutedLabel(deckCard, "Marcá la casilla para activar/desactivar", 250, 7, 304, 15);
+            CardPanel deckCard = MakeCard(panel, 12, 2, 568, 251, "BOTONES DE PANTALLA 2", false);
+            DeckFeedbackLbl = MakeMutedLabel(deckCard, "Marcá la casilla para activar/desactivar", 180, 7, 374, 15);
             DeckFeedbackLbl.TextAlign = ContentAlignment.TopRight;
 
             Panel listFrame = new Panel();
             listFrame.Location = new Point(12, 26);
-            listFrame.Size = new Size(292, 170);
+            listFrame.Size = new Size(292, 187);
             listFrame.Padding = new Padding(1);
             deckCard.Controls.Add(listFrame);
             InputBorders.Add(listFrame);
@@ -518,39 +519,39 @@ namespace PCMonitor
             ButtonsListBox.MouseDown += ButtonsListBox_MouseDown;
             listFrame.Controls.Add(ButtonsListBox);
 
-            BtnMoveUp = MakeButton(deckCard, "Subir", 12, 203, 56, 28, "secondary");
+            BtnMoveUp = MakeButton(deckCard, "Subir", 12, 220, 56, 25, "secondary");
             BtnMoveUp.Click += delegate { MoveSelectedButton(-1); };
 
-            BtnMoveDown = MakeButton(deckCard, "Bajar", 72, 203, 56, 28, "secondary");
+            BtnMoveDown = MakeButton(deckCard, "Bajar", 72, 220, 56, 25, "secondary");
             BtnMoveDown.Click += delegate { MoveSelectedButton(1); };
 
-            BtnAdd = MakeButton(deckCard, "+ Agregar", 132, 203, 96, 28, "secondary");
+            BtnAdd = MakeButton(deckCard, "+ Agregar", 132, 220, 96, 25, "secondary");
             BtnAdd.Click += delegate { AddCustomButton(); };
 
-            BtnDelete = MakeButton(deckCard, "Eliminar", 232, 203, 72, 28, "danger");
+            BtnDelete = MakeButton(deckCard, "Eliminar", 232, 220, 72, 25, "danger");
             BtnDelete.Click += delegate { DeleteSelectedButton(); };
 
             // Right-side editor
-            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 26, 140);
+            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 24, 140);
             BtnEnabledCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
 
-            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 25, 92, 23, "secondary");
+            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 24, 92, 22, "secondary");
             BtnReplace.Click += delegate { ReplaceSelectedButton(); };
 
-            MakeMutedLabel(deckCard, "Etiqueta:", 316, 48, 120, 14);
+            MakeMutedLabel(deckCard, "Etiqueta:", 316, 47, 120, 15);
             BtnLabelBox = new TextBox();
             BtnLabelBox.BorderStyle = BorderStyle.FixedSingle;
-            BtnLabelBox.Location = new Point(316, 63);
-            BtnLabelBox.Size = new Size(238, 22);
+            BtnLabelBox.Location = new Point(316, 62);
+            BtnLabelBox.Size = new Size(238, 23);
             BtnLabelBox.TextChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnLabelBox);
             InputControls.Add(BtnLabelBox);
 
-            MakeMutedLabel(deckCard, "Tipo:", 316, 88, 100, 14);
+            MakeMutedLabel(deckCard, "Tipo:", 316, 87, 100, 15);
             BtnKindCombo = new ComboBox();
             BtnKindCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            BtnKindCombo.Location = new Point(316, 103);
-            BtnKindCombo.Size = new Size(122, 24);
+            BtnKindCombo.Location = new Point(316, 102);
+            BtnKindCombo.Size = new Size(122, 26);
             BtnKindCombo.Items.Add("Integrado");
             BtnKindCombo.Items.Add("Programa (.exe)");
             BtnKindCombo.Items.Add("Página Web");
@@ -560,11 +561,11 @@ namespace PCMonitor
             BtnKindCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnKindCombo);
 
-            MakeMutedLabel(deckCard, "Monitor:", 444, 88, 100, 14);
+            MakeMutedLabel(deckCard, "Monitor:", 444, 87, 100, 15);
             BtnMonitorCombo = new ComboBox();
             BtnMonitorCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            BtnMonitorCombo.Location = new Point(444, 103);
-            BtnMonitorCombo.Size = new Size(110, 24);
+            BtnMonitorCombo.Location = new Point(444, 102);
+            BtnMonitorCombo.Size = new Size(110, 26);
             BtnMonitorCombo.Items.Add("Automático");
             BtnMonitorCombo.Items.Add("Principal");
             BtnMonitorCombo.Items.Add("Secundario");
@@ -572,19 +573,19 @@ namespace PCMonitor
             BtnMonitorCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnMonitorCombo);
 
-            BtnTargetLbl = MakeMutedLabel(deckCard, "Destino (.exe o URL):", 316, 130, 238, 14);
+            BtnTargetLbl = MakeMutedLabel(deckCard, "Destino (.exe o URL):", 316, 130, 238, 15);
             BtnTargetBox = new TextBox();
             BtnTargetBox.BorderStyle = BorderStyle.FixedSingle;
             BtnTargetBox.Location = new Point(316, 145);
-            BtnTargetBox.Size = new Size(200, 22);
+            BtnTargetBox.Size = new Size(200, 23);
             BtnTargetBox.TextChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnTargetBox);
             InputControls.Add(BtnTargetBox);
 
-            BtnBrowse = MakeButton(deckCard, "...", 520, 144, 34, 24, "secondary");
+            BtnBrowse = MakeButton(deckCard, "...", 520, 145, 34, 23, "secondary");
             BtnBrowse.Click += delegate { BrowseButtonTarget(); };
 
-            BtnConfigureFree = MakeButton(deckCard, "Elegir botón...", 316, 144, 238, 24, "primary");
+            BtnConfigureFree = MakeButton(deckCard, "Elegir botón...", 316, 145, 238, 23, "primary");
             BtnConfigureFree.Visible = false;
             BtnConfigureFree.Click += delegate { ReplaceSelectedButton(); };
 
@@ -592,40 +593,43 @@ namespace PCMonitor
             MakeMutedLabel(deckCard, "Ícono:", 316, 175, 42, 15);
             BtnIconBox = new TextBox();
             BtnIconBox.BorderStyle = BorderStyle.FixedSingle;
-            BtnIconBox.Location = new Point(358, 172);
-            BtnIconBox.Size = new Size(64, 22);
+            BtnIconBox.Location = new Point(358, 171);
+            BtnIconBox.Size = new Size(64, 23);
             BtnIconBox.TextChanged += delegate { ApplyEditorToSelected(); };
             deckCard.Controls.Add(BtnIconBox);
             InputControls.Add(BtnIconBox);
 
             MakeMutedLabel(deckCard, "Color:", 428, 175, 38, 15);
             BtnColorSwatch = new Panel();
-            BtnColorSwatch.Location = new Point(468, 172);
-            BtnColorSwatch.Size = new Size(24, 22);
+            BtnColorSwatch.Location = new Point(468, 171);
+            BtnColorSwatch.Size = new Size(24, 23);
             BtnColorSwatch.BorderStyle = BorderStyle.FixedSingle;
             BtnColorSwatch.Cursor = Cursors.Hand;
             BtnColorSwatch.Click += delegate { PickButtonColor(); };
             deckCard.Controls.Add(BtnColorSwatch);
 
-            BtnColorPick = MakeButton(deckCard, "🎨", 495, 171, 34, 24, "secondary");
+            BtnColorPick = MakeButton(deckCard, "🎨", 495, 170, 34, 24, "secondary");
             BtnColorPick.Click += delegate { PickButtonColor(); };
 
-            BtnColorClear = MakeButton(deckCard, "×", 532, 171, 22, 24, "secondary");
+            BtnColorClear = MakeButton(deckCard, "×", 532, 170, 22, 24, "secondary");
             BtnColorClear.Click += delegate { ClearButtonColor(); };
 
-            BtnRestoreDefaults = MakeButton(deckCard, "Restaurar pred.", 316, 203, 108, 28, "secondary");
+            BtnCollapsedOnlyCheck = MakeCheck(deckCard, "Solo al contraer reproductor (+Extra)", 316, 196, 238);
+            BtnCollapsedOnlyCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
+
+            BtnRestoreDefaults = MakeButton(deckCard, "Restaurar pred.", 316, 220, 108, 25, "secondary");
             BtnRestoreDefaults.Click += delegate { RestoreDefaultButtons(); };
 
-            BtnSaveDeck = MakeButton(deckCard, "Guardar botonera", 430, 203, 124, 28, "primary");
+            BtnSaveDeck = MakeButton(deckCard, "Guardar botonera", 430, 220, 124, 25, "primary");
             BtnSaveDeck.Click += delegate { SaveButtonsToConfig(); };
 
             // Highlighted special rules card
-            CardPanel rulesCard = MakeCard(panel, 12, 248, 568, 108, "REGLAS ESPECIALES CONFIGURADAS (A PEDIDO)", true);
-            RulesFeedbackLbl = MakeMutedLabel(rulesCard, "", 354, 8, 200, 14);
+            CardPanel rulesCard = MakeCard(panel, 12, 257, 568, 101, "REGLAS ESPECIALES CONFIGURADAS (A PEDIDO)", true);
+            RulesFeedbackLbl = MakeMutedLabel(rulesCard, "", 310, 8, 244, 15);
             RulesFeedbackLbl.TextAlign = ContentAlignment.TopRight;
 
             string audioDev = GetStremioAudioDeviceLabel();
-            RuleStremioAudioCheck = MakeCheck(rulesCard, "Stremio: cambiar audio a " + audioDev + " al abrir y restaurar al cerrar", 14, 26, 434);
+            RuleStremioAudioCheck = MakeCheck(rulesCard, "Stremio: cambiar audio a " + audioDev + " al abrir y restaurar al cerrar", 14, 25, 434);
             RuleStremioAudioCheck.CheckedChanged += delegate
             {
                 if (SuppressRuleEvents) return;
@@ -640,14 +644,14 @@ namespace PCMonitor
                 SaveRules("Regla quitada");
             };
 
-            RuleStremioMon2Check = MakeCheck(rulesCard, "Stremio: abrir en su monitor configurado y presionar F (pantalla completa)", 14, 52, 434);
+            RuleStremioMon2Check = MakeCheck(rulesCard, "Stremio: abrir en su monitor configurado y presionar F (pantalla completa)", 14, 49, 434);
             RuleStremioMon2Check.CheckedChanged += delegate
             {
                 if (SuppressRuleEvents) return;
                 AppConfig.StremioMonitor2Fullscreen = RuleStremioMon2Check.Checked;
                 SaveRules("Monitor 2 Stremio: " + (AppConfig.StremioMonitor2Fullscreen ? "activa" : "desactivada"));
             };
-            RuleStremioMon2RemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 51, 98, 22, "danger");
+            RuleStremioMon2RemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 49, 98, 22, "danger");
             RuleStremioMon2RemoveBtn.Click += delegate
             {
                 AppConfig.StremioMonitor2Fullscreen = false;
@@ -655,14 +659,14 @@ namespace PCMonitor
                 SaveRules("Regla quitada");
             };
 
-            RuleSwgohEaCheck = MakeCheck(rulesCard, "SWGoH: ocultar automáticamente EA Desktop al cerrar el juego", 14, 78, 434);
+            RuleSwgohEaCheck = MakeCheck(rulesCard, "SWGoH: ocultar automáticamente EA Desktop al cerrar el juego", 14, 73, 434);
             RuleSwgohEaCheck.CheckedChanged += delegate
             {
                 if (SuppressRuleEvents) return;
                 AppConfig.SwgohHideEaApp = RuleSwgohEaCheck.Checked;
                 SaveRules("Ocultar EA Desktop: " + (AppConfig.SwgohHideEaApp ? "activa" : "desactivada"));
             };
-            RuleSwgohEaRemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 77, 98, 22, "danger");
+            RuleSwgohEaRemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 73, 98, 22, "danger");
             RuleSwgohEaRemoveBtn.Click += delegate
             {
                 AppConfig.SwgohHideEaApp = false;
@@ -757,14 +761,45 @@ namespace PCMonitor
                     meta = meta + " · " + tgt;
                 }
             }
-            TextRenderer.DrawText(
-                e.Graphics,
-                meta,
-                (isFree || isMacro) ? ListMetaBoldFont : ListMetaRegFont,
-                new Rectangle(e.Bounds.X + 136, e.Bounds.Y, e.Bounds.Width - 140, e.Bounds.Height),
-                isFree ? Palette.Accent2 : (isMacro ? Palette.Accent : (selected ? Palette.Accent2 : Palette.Muted)),
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
-            );
+            int metaRight = e.Bounds.Right - 4;
+            if (btn.CollapsedOnly)
+            {
+                int badgeW = 54;
+                int badgeH = Math.Max(13, e.Bounds.Height - 8);
+                int badgeX = e.Bounds.Right - badgeW - 4;
+                int badgeY = e.Bounds.Y + (e.Bounds.Height - badgeH) / 2;
+                Rectangle badgeRect = new Rectangle(badgeX, badgeY, badgeW, badgeH);
+                using (SolidBrush bbg = new SolidBrush(Color.FromArgb(32, Palette.Accent2)))
+                {
+                    e.Graphics.FillRectangle(bbg, badgeRect);
+                }
+                using (Pen bpen = new Pen(Color.FromArgb(140, Palette.Accent2), 1))
+                {
+                    e.Graphics.DrawRectangle(bpen, badgeRect);
+                }
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    "[+EXTRA]",
+                    ListMetaBoldFont,
+                    badgeRect,
+                    Palette.Accent2,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding
+                );
+                metaRight = badgeX - 4;
+            }
+            int metaX = e.Bounds.X + 136;
+            int metaW = metaRight - metaX;
+            if (metaW > 4)
+            {
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    meta,
+                    (isFree || isMacro) ? ListMetaBoldFont : ListMetaRegFont,
+                    new Rectangle(metaX, e.Bounds.Y, metaW, e.Bounds.Height),
+                    isFree ? Palette.Accent2 : (isMacro ? Palette.Accent : (selected ? Palette.Accent2 : Palette.Muted)),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+                );
+            }
 
             using (Pen div = new Pen(Color.FromArgb(40, Palette.Border), 1))
             {
@@ -783,15 +818,34 @@ namespace PCMonitor
                 ButtonsListBox.SelectedIndex = idx;
                 LoadSelectedButtonIntoEditor();
                 ButtonsListBox.Invalidate();
-                DeckFeedbackLbl.Text = "Cambios sin guardar";
+                UpdateDeckCountText("Sin guardar");
             }
+        }
+
+        private void UpdateDeckCountText(string extraStatus)
+        {
+            if (DeckFeedbackLbl == null) return;
+            int normalCount = 0;
+            int collapsedCount = 0;
+            for (int i = 0; i < WorkingButtons.Count; i++)
+            {
+                if (!WorkingButtons[i].Enabled) continue;
+                collapsedCount++;
+                if (!WorkingButtons[i].CollapsedOnly) normalCount++;
+            }
+            string text = "Normal: " + normalCount + " · Contraído: " + collapsedCount;
+            if (!string.IsNullOrEmpty(extraStatus))
+            {
+                text = text + " · " + extraStatus;
+            }
+            DeckFeedbackLbl.Text = text;
         }
 
         private void LoadButtonsFromConfig()
         {
             WorkingButtons = AppConfig.GetCustomButtonsSnapshot();
             RefreshButtonsList(WorkingButtons.Count > 0 ? 0 : -1);
-            DeckFeedbackLbl.Text = WorkingButtons.Count + " botones cargados";
+            UpdateDeckCountText("");
         }
 
         private void RefreshButtonsList(int selectIdx)
@@ -829,6 +883,7 @@ namespace PCMonitor
                 BtnColorPick.Enabled = has;
                 BtnColorClear.Enabled = has;
                 BtnColorSwatch.Enabled = has;
+                BtnCollapsedOnlyCheck.Enabled = has;
                 BtnMoveUp.Enabled = has && idx > 0;
                 BtnMoveDown.Enabled = has && idx < WorkingButtons.Count - 1;
 
@@ -837,7 +892,7 @@ namespace PCMonitor
                     BtnKindCombo.Enabled = false;
                     BtnTargetBox.Enabled = false;
                     BtnTargetBox.Visible = true;
-                    BtnTargetBox.Size = new Size(200, 22);
+                    BtnTargetBox.Size = new Size(200, 23);
                     BtnBrowse.Enabled = false;
                     BtnBrowse.Visible = true;
                     BtnConfigureFree.Visible = false;
@@ -846,6 +901,7 @@ namespace PCMonitor
                     BtnLabelBox.Text = "";
                     BtnTargetBox.Text = "";
                     BtnIconBox.Text = "";
+                    BtnCollapsedOnlyCheck.Checked = false;
                     UpdateColorSwatchPreview();
                     return;
                 }
@@ -857,6 +913,7 @@ namespace PCMonitor
                 bool isMacro = (kind == "macro");
 
                 BtnEnabledCheck.Checked = b.Enabled;
+                BtnCollapsedOnlyCheck.Checked = b.CollapsedOnly;
                 BtnLabelBox.Text = b.Label ?? "";
                 BtnTargetBox.Text = b.Target ?? "";
                 BtnIconBox.Text = b.Icon ?? "";
@@ -902,14 +959,14 @@ namespace PCMonitor
                 BtnBrowse.Enabled = false;
                 BtnTargetBox.Visible = true;
                 BtnTargetBox.Enabled = true;
-                BtnTargetBox.Size = new Size(238, 22);
+                BtnTargetBox.Size = new Size(238, 23);
             }
             else
             {
                 BtnTargetLbl.Text = "Destino (.exe o URL):";
                 BtnConfigureFree.Visible = false;
                 BtnTargetBox.Visible = true;
-                BtnTargetBox.Size = new Size(200, 22);
+                BtnTargetBox.Size = new Size(200, 23);
                 BtnBrowse.Visible = true;
                 BtnTargetBox.Enabled = !isBuiltin;
                 BtnBrowse.Enabled = !isBuiltin;
@@ -944,7 +1001,7 @@ namespace PCMonitor
                     WorkingButtons[idx].Color = UiPalette.ToHex(cd.Color);
                     UpdateColorSwatchPreview();
                     ButtonsListBox.Invalidate();
-                    DeckFeedbackLbl.Text = "Color asignado (sin guardar)";
+                    UpdateDeckCountText("Color sin guardar");
                 }
             }
         }
@@ -956,7 +1013,7 @@ namespace PCMonitor
             WorkingButtons[idx].Color = "";
             UpdateColorSwatchPreview();
             ButtonsListBox.Invalidate();
-            DeckFeedbackLbl.Text = "Color quitado (sin guardar)";
+            UpdateDeckCountText("Color quitado (sin guardar)");
         }
 
         private void ApplyEditorToSelected()
@@ -991,6 +1048,7 @@ namespace PCMonitor
             }
 
             b.Enabled = BtnEnabledCheck.Checked;
+            b.CollapsedOnly = BtnCollapsedOnlyCheck.Checked;
             b.Label = BtnLabelBox.Text.Trim();
             b.Icon = BtnIconBox.Text.Trim();
 
@@ -1059,7 +1117,7 @@ namespace PCMonitor
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
             ButtonsListBox.Invalidate();
-            DeckFeedbackLbl.Text = "Cambios sin guardar";
+            UpdateDeckCountText("Sin guardar");
         }
 
         private void ReplaceSelectedButton()
@@ -1079,7 +1137,7 @@ namespace PCMonitor
             WorkingButtons[idx] = WorkingButtons[target];
             WorkingButtons[target] = tmp;
             RefreshButtonsList(target);
-            DeckFeedbackLbl.Text = "Orden modificado (sin guardar)";
+            UpdateDeckCountText("Orden sin guardar");
         }
 
         private void AddCustomButton()
@@ -1090,6 +1148,7 @@ namespace PCMonitor
         private void ApplyPresetDialogResult(int replaceIdx)
         {
             bool isReplace = (replaceIdx >= 0 && replaceIdx < WorkingButtons.Count);
+            bool keepCollapsedOnly = isReplace && WorkingButtons[replaceIdx].CollapsedOnly;
             using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
             {
                 dlg.Text = isReplace ? "Cambiar botón por..." : "Agregar botón a la Botonera";
@@ -1099,6 +1158,7 @@ namespace PCMonitor
                 {
                     string id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Macro", "macro", "CTRL+ALT+F10", true, "macro", "auto", "");
+                    b.CollapsedOnly = keepCollapsedOnly;
                     int targetIdx;
                     if (isReplace)
                     {
@@ -1111,7 +1171,7 @@ namespace PCMonitor
                         targetIdx = WorkingButtons.Count - 1;
                     }
                     RefreshButtonsList(targetIdx);
-                    DeckFeedbackLbl.Text = isReplace ? "Macro lista (ajustá atajo y guardá)" : "Macro creada (ajustá atajo y guardá)";
+                    UpdateDeckCountText(isReplace ? "Macro lista (sin guardar)" : "Macro creada (sin guardar)");
                     BtnTargetBox.Focus();
                     BtnTargetBox.SelectAll();
                     return;
@@ -1121,6 +1181,7 @@ namespace PCMonitor
                 {
                     string id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Nuevo acceso", "app", "", true, "", "auto", "");
+                    b.CollapsedOnly = keepCollapsedOnly;
                     int targetIdx;
                     if (isReplace)
                     {
@@ -1133,7 +1194,7 @@ namespace PCMonitor
                         targetIdx = WorkingButtons.Count - 1;
                     }
                     RefreshButtonsList(targetIdx);
-                    DeckFeedbackLbl.Text = isReplace ? "Espacio listo (completá ruta/URL y guardá)" : "Acceso creado (completá ruta o URL y guardá)";
+                    UpdateDeckCountText(isReplace ? "Completá ruta/URL (sin guardar)" : "Acceso creado (sin guardar)");
                     BtnLabelBox.Focus();
                     BtnLabelBox.SelectAll();
                     return;
@@ -1154,6 +1215,7 @@ namespace PCMonitor
                         freeId = "free_" + Guid.NewGuid().ToString("N").Substring(0, 6);
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(freeId, "Libre", "free", "", true, "free", "auto", "");
+                    b.CollapsedOnly = keepCollapsedOnly;
                     int targetIdx;
                     if (isReplace)
                     {
@@ -1166,7 +1228,7 @@ namespace PCMonitor
                         targetIdx = WorkingButtons.Count - 1;
                     }
                     RefreshButtonsList(targetIdx);
-                    DeckFeedbackLbl.Text = isReplace ? "Espacio dejado libre (sin guardar)" : "Espacio libre agregado (sin guardar)";
+                    UpdateDeckCountText(isReplace ? "Espacio libre (sin guardar)" : "Libre agregado (sin guardar)");
                     return;
                 }
 
@@ -1178,12 +1240,13 @@ namespace PCMonitor
                         {
                             WorkingButtons[i].Enabled = true;
                             RefreshButtonsList(i);
-                            DeckFeedbackLbl.Text = "'" + preset.Label + "' ya estaba en la lista (habilitado)";
+                            UpdateDeckCountText("'" + preset.Label + "' ya estaba (habilitado)");
                             return;
                         }
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         preset.Id, preset.Label, "builtin", "", true, preset.Icon, "auto", "");
+                    b.CollapsedOnly = keepCollapsedOnly;
                     int targetIdx;
                     if (isReplace)
                     {
@@ -1196,9 +1259,7 @@ namespace PCMonitor
                         targetIdx = WorkingButtons.Count - 1;
                     }
                     RefreshButtonsList(targetIdx);
-                    DeckFeedbackLbl.Text = isReplace
-                        ? ("Espacio reemplazado por '" + preset.Label + "' (sin guardar)")
-                        : ("'" + preset.Label + "' agregado (sin guardar)");
+                    UpdateDeckCountText(isReplace ? "Reemplazado (sin guardar)" : "Agregado (sin guardar)");
                 }
                 else
                 {
@@ -1218,6 +1279,7 @@ namespace PCMonitor
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         newId, preset.Label, preset.Kind, preset.Target, true, preset.Icon, "auto", "");
+                    b.CollapsedOnly = keepCollapsedOnly;
                     int targetIdx;
                     if (isReplace)
                     {
@@ -1230,9 +1292,7 @@ namespace PCMonitor
                         targetIdx = WorkingButtons.Count - 1;
                     }
                     RefreshButtonsList(targetIdx);
-                    DeckFeedbackLbl.Text = isReplace
-                        ? ("Espacio reemplazado por '" + preset.Label + "' (sin guardar)")
-                        : ("'" + preset.Label + "' agregado (sin guardar)");
+                    UpdateDeckCountText(isReplace ? "Reemplazado (sin guardar)" : "Agregado (sin guardar)");
                 }
             }
         }
@@ -1252,7 +1312,7 @@ namespace PCMonitor
             if (res != DialogResult.Yes) return;
             WorkingButtons.RemoveAt(idx);
             RefreshButtonsList(Math.Max(0, idx - 1));
-            DeckFeedbackLbl.Text = "Botón eliminado (sin guardar)";
+            UpdateDeckCountText("Eliminado (sin guardar)");
         }
 
         private void BrowseButtonTarget()
@@ -1296,7 +1356,7 @@ namespace PCMonitor
                         SuppressBtnEdit = false;
                     }
                     ButtonsListBox.Invalidate();
-                    DeckFeedbackLbl.Text = "Ejecutable asignado (sin guardar)";
+                    UpdateDeckCountText("Ejecutable sin guardar");
                 }
             }
         }
@@ -1305,7 +1365,7 @@ namespace PCMonitor
         {
             DialogResult res = MessageBox.Show(
                 this,
-                "¿Restaurar los 12 botones predeterminados de la botonera? Se quitarán los botones personalizados.",
+                "¿Restaurar los 18 botones predeterminados (12 normales + 6 al contraer)? Se quitarán los botones personalizados.",
                 "Restaurar botonera",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question
@@ -1315,7 +1375,7 @@ namespace PCMonitor
             AppConfig.Save(Program.BaseDir);
             Program.InvalidateStatsCache();
             LoadButtonsFromConfig();
-            DeckFeedbackLbl.Text = "Predeterminados restaurados y guardados";
+            UpdateDeckCountText("Predeterminados guardados");
         }
 
         private static bool HasSupportedUrlScheme(string target)
@@ -1380,7 +1440,7 @@ namespace PCMonitor
             if (AppConfig.Save(Program.BaseDir))
             {
                 Program.InvalidateStatsCache();
-                DeckFeedbackLbl.Text = "Botonera guardada (" + toSave.Count + " botones)";
+                UpdateDeckCountText("Guardado");
                 ButtonsListBox.Invalidate();
             }
             else
