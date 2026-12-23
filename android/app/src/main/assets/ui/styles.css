@@ -6387,3 +6387,150 @@ body.app-hidden .game-running-pill::before {
   box-shadow: 0 0 16px rgba(0, 229, 255, 0.55), inset 0 0 12px rgba(0, 229, 255, 0.25) !important;
   border-color: rgba(0, 229, 255, 0.85) !important;
 }
+
+/* AC Timer modal (autonomous AlarmManager on Android) */
+.ac-timer-modal-bg {
+  z-index: 91;
+}
+.power-modal-box.ac-timer-box {
+  width: min(92vw, 480px);
+  max-width: 480px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ac-timer-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  color: #cffafe;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ac-timer-cancel-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 92, 114, 0.55);
+  background: rgba(255, 92, 114, 0.16);
+  color: #ffe4e6;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ac-timer-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ac-timer-act-btn {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.045);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.ac-timer-act-btn:active { transform: scale(0.96); }
+.ac-timer-act-btn.is-off.active {
+  border-color: rgba(255, 92, 114, 0.65);
+  background: rgba(255, 92, 114, 0.18);
+  color: #ffe4e6;
+}
+.ac-timer-act-btn.is-on.active {
+  border-color: rgba(0, 229, 255, 0.65);
+  background: rgba(0, 229, 255, 0.18);
+  color: #cffafe;
+}
+.ac-timer-stepper {
+  display: grid;
+  grid-template-columns: 74px 1fr 74px;
+  gap: 8px;
+  align-items: stretch;
+  background: rgba(2, 6, 23, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 6px;
+}
+.ac-timer-step-btn {
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 10px 0;
+}
+.ac-timer-step-btn:active {
+  transform: scale(0.95);
+  background: rgba(0, 229, 255, 0.22);
+}
+.ac-timer-step-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.ac-timer-dur {
+  font-size: 21px;
+  font-weight: 900;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+.ac-timer-eta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ac-timer-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ac-timer-presets .ir-chip-btn {
+  padding: 8px 4px;
+  font-size: 11.5px;
+}
+.ac-timer-confirm {
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(0, 229, 255, 0.65);
+  background: rgba(0, 229, 255, 0.18);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.ac-timer-confirm.is-off {
+  border-color: rgba(255, 92, 114, 0.65);
+  background: rgba(255, 92, 114, 0.20);
+  color: #ffe4e6;
+}
+.ac-timer-confirm:active { transform: scale(0.97); }
+#acTimerOpenBtn.is-armed-off {
+  border-color: rgba(255, 92, 114, 0.72);
+  background: rgba(255, 92, 114, 0.20);
+  color: #ffe4e6;
+  box-shadow: 0 0 10px rgba(255, 92, 114, 0.22);
+}
+#acTimerOpenBtn.is-armed-on {
+  border-color: rgba(0, 229, 255, 0.72);
+  background: rgba(0, 229, 255, 0.20);
+  color: #cffafe;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
+}

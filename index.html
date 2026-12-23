@@ -164,11 +164,47 @@
           <div class="ir-ac-grid4">
             <button class="ir-chip-btn" data-ac-flag="swing" onclick="toggleIrAcFlag('swing', this)">↕ Swing</button>
             <button class="ir-chip-btn" data-ac-flag="turbo" onclick="toggleIrAcFlag('turbo', this)">⚡ Turbo</button>
-            <button class="ir-chip-btn" data-ac-flag="sleep" onclick="toggleIrAcFlag('sleep', this)">🌙 Sleep</button>
+            <button class="ir-chip-btn" id="acTimerOpenBtn" onclick="openAcTimerModal()">⏱ Timer</button>
             <button class="ir-chip-btn" data-ac-flag="light" onclick="toggleIrAcFlag('light', this)">💡 Luz</button>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-bg ac-timer-modal-bg" id="acTimerModal" onclick="if(event.target===this) closeAcTimerModal()">
+    <div class="power-modal-box ac-timer-box">
+      <div class="ir-remote-head">
+        <span class="tag" style="color:var(--cyan); font-size:13.5px;">⏱ Temporizador del Aire</span>
+        <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:15px; line-height:1;" onclick="closeAcTimerModal()" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="ac-timer-banner" id="acTimerActiveBanner" style="display:none;">
+        <span id="acTimerActiveText">--</span>
+        <button class="ac-timer-cancel-btn" onclick="cancelAcTimerUi()">Cancelar</button>
+      </div>
+      <div class="ac-timer-action-row">
+        <button class="ac-timer-act-btn is-off active" data-timer-act="off" onclick="setAcTimerAction('off', this)">Apagar aire</button>
+        <button class="ac-timer-act-btn is-on" data-timer-act="on" onclick="setAcTimerAction('on', this)">Encender aire</button>
+      </div>
+      <div class="ac-timer-stepper">
+        <button class="ac-timer-step-btn" onclick="stepAcTimerMinutes(-15)">&minus;15m</button>
+        <div class="ac-timer-step-center">
+          <span class="ac-timer-dur" id="acTimerDurLabel">1h 00m</span>
+          <span class="ac-timer-eta" id="acTimerTargetTime">&rarr; --:--</span>
+        </div>
+        <button class="ac-timer-step-btn" onclick="stepAcTimerMinutes(15)">+15m</button>
+      </div>
+      <div class="ac-timer-presets">
+        <button class="ir-chip-btn" data-timer-min="15" onclick="setAcTimerMinutes(15)">15m</button>
+        <button class="ir-chip-btn" data-timer-min="30" onclick="setAcTimerMinutes(30)">30m</button>
+        <button class="ir-chip-btn" data-timer-min="45" onclick="setAcTimerMinutes(45)">45m</button>
+        <button class="ir-chip-btn" data-timer-min="60" onclick="setAcTimerMinutes(60)">1h</button>
+        <button class="ir-chip-btn" data-timer-min="90" onclick="setAcTimerMinutes(90)">1h 30m</button>
+        <button class="ir-chip-btn" data-timer-min="120" onclick="setAcTimerMinutes(120)">2h</button>
+        <button class="ir-chip-btn" data-timer-min="180" onclick="setAcTimerMinutes(180)">3h</button>
+        <button class="ir-chip-btn" data-timer-min="240" onclick="setAcTimerMinutes(240)">4h</button>
+      </div>
+      <button class="ac-timer-confirm" id="acTimerConfirmBtn" onclick="confirmAcTimer()">Programar apagado (1h 00m)</button>
     </div>
   </div>
 

@@ -648,7 +648,7 @@
       phone_screenoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
       phone_screenshot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
       phone_notifs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
-      phone_tv_power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><path d="M12 7.5v3.5"/><path d="M9.6 8.9a3.5 3.5 0 1 0 4.8 0"/></svg>'
+      phone_tv_power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.2a5.5 5.5 0 0 1 7 0"/><path d="M6.2 2.8a9 9 0 0 1 11.6 0"/><rect x="7" y="7.5" width="10" height="14.5" rx="2.5"/><circle cx="12" cy="11.2" r="1.25"/><line x1="10" y1="15" x2="14" y2="15"/><line x1="10" y1="18.2" x2="14" y2="18.2"/></svg>'
     };
 
     const APP_FALLBACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>';
@@ -716,16 +716,192 @@
       });
     }
 
+    let acTimerAction = 'off';
+    let acTimerMinutes = 60;
+    let acTimerUiInterval = null;
+
+    function fmtAcTimerDuration(mins) {
+      const m = Math.max(0, Math.round(mins));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      if (h <= 0) return r + 'm';
+      if (r === 0) return h + 'h 00m';
+      return h + 'h ' + (r < 10 ? '0' : '') + r + 'm';
+    }
+
+    function fmtAcTimerCountdown(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+      return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+    }
+
+    function fmtAcClock(ts) {
+      const d = new Date(ts);
+      const hh = d.getHours();
+      const mm = d.getMinutes();
+      return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+
+    function readNativeAcTimerState() {
+      if (!IS_NATIVE_APK || typeof window.PCMonitorNative.getAcTimerState !== 'function') {
+        return { active: false };
+      }
+      try {
+        const raw = window.PCMonitorNative.getAcTimerState();
+        const st = JSON.parse(raw || '{}');
+        return (st && st.active) ? st : { active: false };
+      } catch (e) {
+        return { active: false };
+      }
+    }
+
+    function refreshAcTimerBadge() {
+      const btn = document.getElementById('acTimerOpenBtn');
+      const st = readNativeAcTimerState();
+      if (btn) {
+        btn.classList.remove('is-armed-off', 'is-armed-on');
+        if (st.active) {
+          const isOff = st.action !== 'on';
+          btn.classList.add(isOff ? 'is-armed-off' : 'is-armed-on');
+          const minsLeft = Math.max(1, Math.ceil((st.remainingSec || 0) / 60));
+          const shortLbl = minsLeft >= 60 ? (Math.floor(minsLeft / 60) + 'h' + (minsLeft % 60 > 0 ? (minsLeft % 60) : '')) : (minsLeft + 'm');
+          btn.textContent = '⏱ ' + (isOff ? 'Off ' : 'On ') + shortLbl;
+        } else {
+          btn.textContent = '⏱ Timer';
+        }
+      }
+      const banner = document.getElementById('acTimerActiveBanner');
+      const txt = document.getElementById('acTimerActiveText');
+      if (banner && txt) {
+        if (st.active) {
+          const verb = st.action === 'on' ? 'Encender' : 'Apagar';
+          txt.textContent = verb + ' en ' + fmtAcTimerCountdown(st.remainingSec) + ' · ' + fmtAcClock(st.triggerAt);
+          banner.style.display = 'flex';
+        } else {
+          banner.style.display = 'none';
+        }
+      }
+    }
+
+    function startAcTimerUiTick() {
+      clearInterval(acTimerUiInterval);
+      acTimerUiInterval = setInterval(() => {
+        const irOpen = document.getElementById('irRemoteModal')?.classList.contains('open');
+        const tmOpen = document.getElementById('acTimerModal')?.classList.contains('open');
+        if (!irOpen && !tmOpen) {
+          clearInterval(acTimerUiInterval);
+          acTimerUiInterval = null;
+          return;
+        }
+        refreshAcTimerBadge();
+        if (tmOpen) {
+          const eta = document.getElementById('acTimerTargetTime');
+          if (eta) eta.textContent = '→ ' + fmtAcClock(Date.now() + acTimerMinutes * 60000);
+        }
+      }, 1000);
+    }
+
+    function renderAcTimerModal() {
+      document.querySelectorAll('#acTimerModal [data-timer-act]').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-timer-act') === acTimerAction);
+      });
+      document.querySelectorAll('#acTimerModal [data-timer-min]').forEach(el => {
+        el.classList.toggle('is-active', Number(el.getAttribute('data-timer-min')) === acTimerMinutes);
+      });
+      const dur = document.getElementById('acTimerDurLabel');
+      const eta = document.getElementById('acTimerTargetTime');
+      const confirmBtn = document.getElementById('acTimerConfirmBtn');
+      const durTxt = fmtAcTimerDuration(acTimerMinutes);
+      if (dur) dur.textContent = durTxt;
+      if (eta) eta.textContent = '→ ' + fmtAcClock(Date.now() + acTimerMinutes * 60000);
+      if (confirmBtn) {
+        confirmBtn.classList.toggle('is-off', acTimerAction === 'off');
+        confirmBtn.textContent = (acTimerAction === 'off' ? 'Programar apagado (' : 'Programar encendido (') + durTxt + ')';
+      }
+      refreshAcTimerBadge();
+    }
+
+    function openAcTimerModal() {
+      renderAcTimerModal();
+      const modal = document.getElementById('acTimerModal');
+      if (modal) modal.classList.add('open');
+      startAcTimerUiTick();
+    }
+
+    function closeAcTimerModal() {
+      const modal = document.getElementById('acTimerModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function setAcTimerAction(action) {
+      acTimerAction = (action === 'on') ? 'on' : 'off';
+      renderAcTimerModal();
+    }
+
+    function stepAcTimerMinutes(delta) {
+      acTimerMinutes = Math.max(15, Math.min(720, acTimerMinutes + delta));
+      renderAcTimerModal();
+    }
+
+    function setAcTimerMinutes(mins) {
+      acTimerMinutes = Math.max(15, Math.min(720, Number(mins) || 60));
+      renderAcTimerModal();
+    }
+
+    function confirmAcTimer() {
+      if (!IS_NATIVE_APK || typeof window.PCMonitorNative.setAcTimer !== 'function') {
+        showToast('Disponible solo en la App Android (IR)');
+        return;
+      }
+      try {
+        const raw = window.PCMonitorNative.setAcTimer(
+          acTimerAction, acTimerMinutes,
+          acState.mode, acState.temp, acState.fan,
+          !!acState.swing, !!acState.turbo, !!acState.light, !!acState.xfan
+        );
+        const res = JSON.parse(raw || '{}');
+        if (res && res.ok) {
+          nativeVibrate('default', [35]);
+          const verb = acTimerAction === 'on' ? 'Encender' : 'Apagar';
+          showToast('Timer: ' + verb + ' aire a las ' + fmtAcClock(res.triggerAt));
+          closeAcTimerModal();
+          refreshAcTimerBadge();
+        } else {
+          showToast((res && res.message) ? res.message : 'No se pudo programar el timer');
+        }
+      } catch (e) {
+        showToast('Error al programar el temporizador');
+      }
+    }
+
+    function cancelAcTimerUi() {
+      if (!IS_NATIVE_APK || typeof window.PCMonitorNative.cancelAcTimer !== 'function') return;
+      try {
+        window.PCMonitorNative.cancelAcTimer();
+        nativeVibrate('default', [25]);
+        showToast('Temporizador cancelado');
+        renderAcTimerModal();
+      } catch (e) {}
+    }
+
     function openIrRemoteModal() {
       acState = loadAcState();
       renderAcRemoteUI();
+      refreshAcTimerBadge();
       const modal = document.getElementById('irRemoteModal');
       if (modal) modal.classList.add('open');
+      startAcTimerUiTick();
     }
 
     function closeIrRemoteModal() {
+      closeAcTimerModal();
       const modal = document.getElementById('irRemoteModal');
       if (modal) modal.classList.remove('open');
+      clearInterval(acTimerUiInterval);
+      acTimerUiInterval = null;
     }
 
     function pulseIrBtn(btnEl) {

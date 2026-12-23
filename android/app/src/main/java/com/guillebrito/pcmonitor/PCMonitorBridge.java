@@ -1,6 +1,8 @@
 package com.guillebrito.pcmonitor;
 
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -63,12 +65,22 @@ import java.util.zip.GZIPInputStream;
  */
 public class PCMonitorBridge {
 
-    private static final String PREFS_NAME = "pcmonitor_prefs";
+    static final String PREFS_NAME = "pcmonitor_prefs";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_BRIGHTNESS = "screen_brightness";
     private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
     private static final String KEY_TV_AUTO_OFF_PENDING_WAKE = "tv_auto_off_pending_wake";
     private static final String KEY_TV_SUPPRESS_OFF = "tv_suppress_off_until_reconnect";
+    static final String KEY_AC_TIMER_TRIGGER = "ac_timer_trigger_ms";
+    static final String KEY_AC_TIMER_ACTION = "ac_timer_action";
+    static final String KEY_AC_TIMER_MODE = "ac_timer_mode";
+    static final String KEY_AC_TIMER_TEMP = "ac_timer_temp";
+    static final String KEY_AC_TIMER_FAN = "ac_timer_fan";
+    static final String KEY_AC_TIMER_SWING = "ac_timer_swing";
+    static final String KEY_AC_TIMER_TURBO = "ac_timer_turbo";
+    static final String KEY_AC_TIMER_LIGHT = "ac_timer_light";
+    static final String KEY_AC_TIMER_XFAN = "ac_timer_xfan";
+    private static final int AC_TIMER_REQ_CODE = 4071;
     private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final int MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -1016,6 +1028,48 @@ public class PCMonitorBridge {
         return sendAcGreeFull(powerOn, mode, tempC, fan, false, false, false, light, false);
     }
 
+    static int[] buildKelvinator128Pattern(
+            boolean powerOn,
+            int mode,
+            int tempC,
+            int fan,
+            boolean swing,
+            boolean turbo,
+            boolean sleep,
+            boolean light,
+            boolean xfan) {
+        int m = Math.max(0, Math.min(4, mode));
+        int t = Math.max(16, Math.min(30, tempC));
+        int f = Math.max(0, Math.min(3, fan));
+        boolean turboOk = turbo && (m == 1 || m == 4);
+        boolean xfanOk = xfan && (m == 1 || m == 2);
+
+        int[] b1 = new int[8];
+        b1[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4) | (swing ? 0x40 : 0x00) | (sleep ? 0x80 : 0x00);
+        b1[1] = (t - 16) & 0x0F;
+        b1[2] = (turboOk ? 0x10 : 0x00) | (light ? 0x20 : 0x00) | (xfanOk ? 0x80 : 0x00);
+        b1[3] = 0x50;
+        b1[4] = swing ? 0x01 : 0x00;
+        b1[5] = 0x00;
+        b1[6] = 0x00;
+        b1[7] = calcGreeChecksum(b1);
+
+        int[] b2 = new int[8];
+        b2[0] = b1[0];
+        b2[1] = b1[1];
+        b2[2] = b1[2];
+        b2[3] = 0x70;
+        b2[4] = 0x00;
+        b2[5] = 0x00;
+        b2[6] = (f & 0x07) << 4;
+        b2[7] = calcGreeChecksum(b2);
+
+        List<Integer> segs = new ArrayList<Integer>(300);
+        appendGreeBlock(segs, b1, 9010, 4505, 680, 1530, 510, 19975, 39950);
+        appendGreeBlock(segs, b2, 9010, 4505, 680, 1530, 510, 19975, 39950);
+        return toIntArray(segs);
+    }
+
     @JavascriptInterface
     public synchronized boolean sendAcGreeFull(
             boolean powerOn,
@@ -1030,42 +1084,115 @@ public class PCMonitorBridge {
         try {
             ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
             if (ir == null || !ir.hasIrEmitter()) return false;
-
-            int m = Math.max(0, Math.min(4, mode));
-            int t = Math.max(16, Math.min(30, tempC));
-            int f = Math.max(0, Math.min(3, fan));
-            boolean turboOk = turbo && (m == 1 || m == 4);
-            boolean xfanOk = xfan && (m == 1 || m == 2);
-
-            int[] b1 = new int[8];
-            b1[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4) | (swing ? 0x40 : 0x00) | (sleep ? 0x80 : 0x00);
-            b1[1] = (t - 16) & 0x0F;
-            b1[2] = (turboOk ? 0x10 : 0x00) | (light ? 0x20 : 0x00) | (xfanOk ? 0x80 : 0x00);
-            b1[3] = 0x50;
-            b1[4] = swing ? 0x01 : 0x00;
-            b1[5] = 0x00;
-            b1[6] = 0x00;
-            b1[7] = calcGreeChecksum(b1);
-
-            int[] b2 = new int[8];
-            b2[0] = b1[0];
-            b2[1] = b1[1];
-            b2[2] = b1[2];
-            b2[3] = 0x70;
-            b2[4] = 0x00;
-            b2[5] = 0x00;
-            b2[6] = (f & 0x07) << 4;
-            b2[7] = calcGreeChecksum(b2);
-
-            List<Integer> segs = new ArrayList<Integer>(300);
-            appendGreeBlock(segs, b1, 9010, 4505, 680, 1530, 510, 19975, 39950);
-            appendGreeBlock(segs, b2, 9010, 4505, 680, 1530, 510, 19975, 39950);
-
-            ir.transmit(38000, toIntArray(segs));
+            int[] pattern = buildKelvinator128Pattern(powerOn, mode, tempC, fan, swing, turbo, sleep, light, xfan);
+            ir.transmit(38000, pattern);
             return true;
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    private PendingIntent buildAcTimerPendingIntent() {
+        Intent intent = new Intent(appContext, AcTimerReceiver.class);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getBroadcast(appContext, AC_TIMER_REQ_CODE, intent, flags);
+    }
+
+    @JavascriptInterface
+    public String setAcTimer(
+            String action,
+            int minutes,
+            int mode,
+            int tempC,
+            int fan,
+            boolean swing,
+            boolean turbo,
+            boolean light,
+            boolean xfan) {
+        try {
+            String act = (action != null && "on".equalsIgnoreCase(action.trim())) ? "on" : "off";
+            int mins = Math.max(1, Math.min(720, minutes));
+            if (!hasIrEmitter()) {
+                return "{\"ok\":false,\"message\":\"Sin emisor IR disponible\"}";
+            }
+            AlarmManager am = (AlarmManager) appContext.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) {
+                return "{\"ok\":false,\"message\":\"AlarmManager no disponible\"}";
+            }
+
+            long triggerAt = System.currentTimeMillis() + (mins * 60000L);
+            prefs.edit()
+                    .putLong(KEY_AC_TIMER_TRIGGER, triggerAt)
+                    .putString(KEY_AC_TIMER_ACTION, act)
+                    .putInt(KEY_AC_TIMER_MODE, Math.max(0, Math.min(4, mode)))
+                    .putInt(KEY_AC_TIMER_TEMP, Math.max(16, Math.min(30, tempC)))
+                    .putInt(KEY_AC_TIMER_FAN, Math.max(0, Math.min(3, fan)))
+                    .putBoolean(KEY_AC_TIMER_SWING, swing)
+                    .putBoolean(KEY_AC_TIMER_TURBO, turbo)
+                    .putBoolean(KEY_AC_TIMER_LIGHT, light)
+                    .putBoolean(KEY_AC_TIMER_XFAN, xfan)
+                    .commit();
+
+            PendingIntent pi = buildAcTimerPendingIntent();
+            try {
+                Intent showIntent = new Intent(appContext, MainActivity.class);
+                int showFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    showFlags |= PendingIntent.FLAG_IMMUTABLE;
+                }
+                PendingIntent showPi = PendingIntent.getActivity(appContext, AC_TIMER_REQ_CODE + 1, showIntent, showFlags);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
+            } catch (SecurityException se) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+            }
+
+            long remSec = Math.max(0L, (triggerAt - System.currentTimeMillis()) / 1000L);
+            return "{\"ok\":true,\"active\":true,\"action\":\"" + act
+                    + "\",\"triggerAt\":" + triggerAt
+                    + ",\"remainingSec\":" + remSec + "}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"message\":\"No se pudo programar el temporizador\"}";
+        }
+    }
+
+    @JavascriptInterface
+    public String cancelAcTimer() {
+        try {
+            AlarmManager am = (AlarmManager) appContext.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) {
+                am.cancel(buildAcTimerPendingIntent());
+            }
+            prefs.edit().putLong(KEY_AC_TIMER_TRIGGER, 0L).commit();
+            return "{\"ok\":true,\"active\":false}";
+        } catch (Exception ignored) {
+            return "{\"ok\":false,\"active\":false}";
+        }
+    }
+
+    @JavascriptInterface
+    public String getAcTimerState() {
+        try {
+            long triggerAt = prefs.getLong(KEY_AC_TIMER_TRIGGER, 0L);
+            long now = System.currentTimeMillis();
+            if (triggerAt > now) {
+                String act = prefs.getString(KEY_AC_TIMER_ACTION, "off");
+                long remSec = Math.max(0L, (triggerAt - now) / 1000L);
+                return "{\"active\":true,\"action\":\"" + ("on".equalsIgnoreCase(act) ? "on" : "off")
+                        + "\",\"triggerAt\":" + triggerAt
+                        + ",\"remainingSec\":" + remSec + "}";
+            } else if (triggerAt != 0L) {
+                prefs.edit().putLong(KEY_AC_TIMER_TRIGGER, 0L).apply();
+            }
+        } catch (Exception ignored) {
+        }
+        return "{\"active\":false}";
     }
 
     private static int calcGreeChecksum(int[] b) {
