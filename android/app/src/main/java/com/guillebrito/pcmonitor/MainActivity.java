@@ -201,19 +201,25 @@ public class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         String autoIr = handleTvAutoIrIntent(intent);
-        if (!"off".equalsIgnoreCase(autoIr)) {
+        if (!"off".equalsIgnoreCase(autoIr) && !"suppress".equalsIgnoreCase(autoIr)) {
             wakeScreenForConnection();
         }
     }
 
     private String handleTvAutoIrIntent(Intent intent) {
         if (intent == null || bridge == null) return null;
+        String suppress = intent.getStringExtra("tv_suppress_off");
+        if (suppress != null && !suppress.trim().isEmpty()) {
+            intent.removeExtra("tv_suppress_off");
+            bridge.suppressTvAutoOff();
+            return "suppress";
+        }
         String autoIr = intent.getStringExtra("tv_auto_ir");
         if (autoIr != null) {
             String norm = autoIr.trim().toLowerCase();
             if ("off".equals(norm) || "on".equals(norm)) {
                 intent.removeExtra("tv_auto_ir");
-                bridge.sendTvAutoPower(norm);
+                bridge.sendTvAutoPower(norm, true);
                 return norm;
             }
         }

@@ -658,22 +658,65 @@
       ['--bc', '--bc-border', '--bc-text', '--bc-bg', '--bc-glow'].forEach(p => el.style.removeProperty(p));
     }
 
+    function openIrRemoteModal() {
+      const modal = document.getElementById('irRemoteModal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function closeIrRemoteModal() {
+      const modal = document.getElementById('irRemoteModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function pulseIrBtn(btnEl) {
+      if (!btnEl) return;
+      btnEl.classList.remove('ir-pulse');
+      void btnEl.offsetWidth;
+      btnEl.classList.add('ir-pulse');
+      clearTimeout(btnEl._irPulseTimer);
+      btnEl._irPulseTimer = setTimeout(() => btnEl.classList.remove('ir-pulse'), 240);
+    }
+
+    function sendIrTvCmd(cmd, btnEl) {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendTvIr === 'function') {
+        try {
+          const ok = !!window.PCMonitorNative.sendTvIr(cmd);
+          if (ok) {
+            nativeVibrate('default', [25]);
+            pulseIrBtn(btnEl);
+            if (cmd === 'toggle') showToast('TV: Encender / Apagar');
+            else if (cmd === 'tv_mute') showToast('TV: Silenciar');
+            else if (cmd === 'tv_source') showToast('TV: Fuente / HDMI');
+          } else {
+            showToast('Sin emisor IR disponible en este celular');
+          }
+        } catch (e) { showToast('No se pudo enviar la señal IR'); }
+      } else {
+        showToast('Disponible solo en la App Android (IR)');
+      }
+    }
+
+    function sendIrAcPower(powerOn, btnEl) {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendAcGree === 'function') {
+        try {
+          const ok = !!window.PCMonitorNative.sendAcGree(!!powerOn, 1, 24, 0, true);
+          if (ok) {
+            nativeVibrate('default', [35]);
+            pulseIrBtn(btnEl);
+            showToast(powerOn ? 'Aire: Encender (Frío 24°C)' : 'Aire: Apagar');
+          } else {
+            showToast('Sin emisor IR disponible en este celular');
+          }
+        } catch (e) { showToast('No se pudo enviar la señal IR del aire'); }
+      } else {
+        showToast('Disponible solo en la App Android (IR)');
+      }
+    }
+
     async function handlePhoneDeckAction(key, btnEl) {
       if (btnEl) flashBtn(btnEl);
       if (key === 'phone_tv_power') {
-        if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendTvIr === 'function') {
-          try {
-            const ok = !!window.PCMonitorNative.sendTvIr('toggle');
-            if (ok) {
-              nativeVibrate('default', [35]);
-              showToast('TV: señal IR enviada');
-            } else {
-              showToast('Sin emisor IR disponible en este celular');
-            }
-          } catch (e) { showToast('No se pudo enviar la señal IR'); }
-        } else {
-          showToast('Disponible solo en la App Android (IR)');
-        }
+        openIrRemoteModal();
         return;
       }
       if (key === 'phone_flashlight') {

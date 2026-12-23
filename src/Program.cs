@@ -25,6 +25,7 @@ namespace PCMonitor
         public static string BaseDir;
         public static volatile bool Running = true;
         public static volatile bool AllowExit = false;
+        public static volatile bool SystemShutdownInProgress = false;
 
         private static TcpListener Listener;
         private static readonly DateTime StartedUtc = DateTime.UtcNow;
@@ -417,6 +418,7 @@ namespace PCMonitor
 
                 sessionEndingHandler = delegate(object sender, SessionEndingEventArgs e)
                 {
+                    SystemShutdownInProgress = true;
                     try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
                     try
                     {

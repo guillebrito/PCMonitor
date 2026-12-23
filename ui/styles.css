@@ -6093,3 +6093,204 @@ body.app-hidden .game-running-pill::before {
 #btn-games.is-open[data-running-plat="epic"] { color: #f5f5f5; border-color: #f5f5f5; background: rgba(245, 245, 245, 0.18); box-shadow: 0 0 18px rgba(245, 245, 245, 0.4), inset 0 0 12px rgba(245, 245, 245, 0.14); }
 #btn-games.is-open[data-running-plat="ea"] { color: #ff5c5c; border-color: #ff5c5c; background: rgba(255, 92, 92, 0.22); box-shadow: 0 0 18px rgba(255, 92, 92, 0.48), inset 0 0 12px rgba(255, 92, 92, 0.18); }
 #btn-games.is-open[data-running-plat="ubisoft"] { color: #38bdf8; border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), inset 0 0 12px rgba(56, 189, 248, 0.18); }
+
+/* Unified IR Remote Modal (TV Philips + Aire Philco/Gree) */
+.ir-remote-box {
+  width: min(94vw, 660px);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ir-remote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ir-remote-cols {
+  display: grid;
+  grid-template-columns: 1.55fr 0.78fr;
+  gap: 11px;
+}
+.ir-col {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 13px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ir-col-head {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  text-align: center;
+}
+.ir-col-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  margin-top: -5px;
+}
+.ir-top-row,
+.ir-nav-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.ir-power-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 92, 114, 0.5);
+  background: rgba(255, 92, 114, 0.13);
+  color: #ffe4e6;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.ir-power-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ir-power-btn:active { transform: scale(0.95); }
+.ir-util-btn {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dbeafe;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.ir-util-btn:active {
+  transform: scale(0.95);
+  background: rgba(0, 229, 255, 0.18);
+}
+.ir-tv-body {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 10px;
+  align-items: center;
+}
+.ir-rockers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.ir-rocker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ir-rocker-btn {
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+.ir-rocker-btn:active {
+  background: rgba(0, 229, 255, 0.22);
+  transform: scale(0.95);
+}
+.ir-rocker-lbl {
+  text-align: center;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 2px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ir-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 30px);
+  gap: 5px;
+}
+.ir-dpad-btn {
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(2, 6, 23, 0.72);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.ir-dpad-btn:active {
+  transform: scale(0.93);
+  background: rgba(0, 229, 255, 0.22);
+}
+.ir-dpad-ok {
+  border-color: rgba(0, 229, 255, 0.45);
+  background: rgba(0, 229, 255, 0.14);
+  color: #cffafe;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.ir-ac-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+  justify-content: center;
+}
+.ir-ac-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 15px 8px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.ir-ac-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+.ir-ac-btn:active { transform: scale(0.96); }
+.ir-ac-btn.is-on {
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  background: rgba(0, 229, 255, 0.14);
+  color: #cffafe;
+}
+.ir-ac-btn.is-off {
+  border: 1px solid rgba(255, 92, 114, 0.45);
+  background: rgba(255, 92, 114, 0.12);
+  color: #ffe4e6;
+}
+.ir-hint {
+  font-size: 9.5px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.25;
+  opacity: 0.85;
+}
+.ir-pulse {
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.55), inset 0 0 12px rgba(0, 229, 255, 0.25) !important;
+  border-color: rgba(0, 229, 255, 0.85) !important;
+}

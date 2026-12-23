@@ -58,6 +58,17 @@ if (Test-Path $TrophiesSrc) {
 Write-Host '[3/4] Compilando PCMonitor.exe desde src\*.cs...' -ForegroundColor Cyan
 $RunningProcs = Get-Process PCMonitor -ErrorAction SilentlyContinue
 if ($RunningProcs) {
+    try {
+        $AdbPreCmd = Get-Command adb -ErrorAction SilentlyContinue
+        $AdbPre = if ($AdbPreCmd) { $AdbPreCmd.Source } else { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' }
+        if (-not (Test-Path $AdbPre)) { $AdbPre = 'C:\Android\Sdk\platform-tools\adb.exe' }
+        if (Test-Path $AdbPre) {
+            $AdbPreArgs = @()
+            if ($Device) { $AdbPreArgs += '-s', $Device }
+            & $AdbPre @AdbPreArgs shell am start -n com.guillebrito.pcmonitor/.MainActivity --es tv_suppress_off 1 2>$null | Out-Null
+            Start-Sleep -Milliseconds 180
+        }
+    } catch { }
     $RunningProcs | Stop-Process -Force
     $RunningProcs | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400

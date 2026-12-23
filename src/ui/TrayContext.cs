@@ -149,6 +149,10 @@ namespace PCMonitor
             if (Exiting) return;
             Exiting = true;
             Program.AllowExit = true;
+            if (!Program.SystemShutdownInProgress)
+            {
+                try { UsbPhoneWatcher.NotifyPhoneSuppressTvOff(); } catch { }
+            }
             if (TrayIcon != null)
             {
                 try { TrayIcon.Visible = false; } catch { }

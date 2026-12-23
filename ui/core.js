@@ -1656,6 +1656,9 @@
         if (connText2) connText2.textContent = 'USB LIVE';
 
         if (IS_NATIVE_APK) {
+          if (typeof window.PCMonitorNative.clearTvAutoOffSuppression === 'function') {
+            try { window.PCMonitorNative.clearTvAutoOffSuppression(); } catch (e) {}
+          }
           if (wasOffline || tvAutoOffSentForCurrentOutage) {
             tvAutoOffSentForCurrentOutage = false;
             pcWasConnectedOnceForTv = true;

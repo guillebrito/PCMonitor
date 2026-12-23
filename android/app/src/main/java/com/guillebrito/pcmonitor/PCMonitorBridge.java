@@ -68,6 +68,7 @@ public class PCMonitorBridge {
     private static final String KEY_BRIGHTNESS = "screen_brightness";
     private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
     private static final String KEY_TV_AUTO_OFF_PENDING_WAKE = "tv_auto_off_pending_wake";
+    private static final String KEY_TV_SUPPRESS_OFF = "tv_suppress_off_until_reconnect";
     private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final int MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -784,11 +785,54 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
+    public void suppressTvAutoOff() {
+        try {
+            prefs.edit()
+                    .putBoolean(KEY_TV_SUPPRESS_OFF, true)
+                    .putBoolean(KEY_TV_AUTO_OFF_PENDING_WAKE, false)
+                    .apply();
+        } catch (Exception ignored) {
+        }
+        irBurstGen.incrementAndGet();
+        synchronized (irAutoLock) {
+            lastAutoIrAction = "";
+            lastAutoIrElapsedMs = 0L;
+        }
+    }
+
+    @JavascriptInterface
+    public void clearTvAutoOffSuppression() {
+        try {
+            if (prefs.getBoolean(KEY_TV_SUPPRESS_OFF, false)) {
+                prefs.edit().putBoolean(KEY_TV_SUPPRESS_OFF, false).apply();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
     public boolean sendTvAutoPower(String action) {
+        return sendTvAutoPower(action, false);
+    }
+
+    public boolean sendTvAutoPower(String action, boolean forceExplicit) {
         if (destroyed || action == null) return false;
         final String act = action.trim().toLowerCase();
         if (!"off".equals(act) && !"on".equals(act)) return false;
         if (!hasIrEmitter()) return false;
+
+        if ("off".equals(act)) {
+            if (!forceExplicit) {
+                try {
+                    if (prefs.getBoolean(KEY_TV_SUPPRESS_OFF, false)) return false;
+                } catch (Exception ignored) {
+                }
+            } else {
+                clearTvAutoOffSuppression();
+            }
+        } else {
+            clearTvAutoOffSuppression();
+        }
 
         long now = SystemClock.elapsedRealtime();
         synchronized (irAutoLock) {
@@ -877,6 +921,34 @@ public class PCMonitorBridge {
                 int addr = parseIrByte(parts[1]);
                 int cmd = parseIrByte(parts[2]);
                 pattern = buildRc5Pattern(addr, cmd, tvIrToggle);
+            } else if ("vol_up".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x10, tvIrToggle, 1);
+            } else if ("vol_down".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x11, tvIrToggle, 1);
+            } else if ("tv_mute".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x0D, tvIrToggle, 1);
+            } else if ("ch_up".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x20, tvIrToggle, 1);
+            } else if ("ch_down".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x21, tvIrToggle, 1);
+            } else if ("tv_source".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x38, tvIrToggle, 1);
+            } else if ("tv_home".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x54, tvIrToggle, 1);
+            } else if ("tv_back".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x0A, tvIrToggle, 1);
+            } else if ("tv_options".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x40, tvIrToggle, 1);
+            } else if ("tv_up".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x58, tvIrToggle, 1);
+            } else if ("tv_down".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x59, tvIrToggle, 1);
+            } else if ("tv_left".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x5A, tvIrToggle, 1);
+            } else if ("tv_right".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x5B, tvIrToggle, 1);
+            } else if ("tv_ok".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x5C, tvIrToggle, 1);
             } else if ("off".equals(m)) {
                 pattern = buildRc5Pattern(0x00, 0x3D, tvIrToggle);
             } else if ("on".equals(m)) {
@@ -937,10 +1009,165 @@ public class PCMonitorBridge {
         return out;
     }
 
+    @JavascriptInterface
+    public synchronized boolean sendAcGree(boolean powerOn, int mode, int tempC, int fan, boolean light) {
+        return sendAcGreeVariant("kelvinator", powerOn, mode, tempC, fan, light);
+    }
+
+    private static int calcGreeChecksum(int[] b) {
+        int sum = 10;
+        for (int i = 0; i < 4; i++) sum += (b[i] & 0x0F);
+        for (int i = 4; i < 7; i++) sum += ((b[i] >> 4) & 0x0F);
+        return (sum & 0x0F) << 4;
+    }
+
+    private static void appendGreeBlock(
+            List<Integer> segs,
+            int[] block8,
+            int hdrM,
+            int hdrS,
+            int bitM,
+            int oneS,
+            int zeroS,
+            int midGap,
+            int endGap) {
+        segs.add(hdrM);
+        segs.add(hdrS);
+        for (int i = 0; i < 4; i++) {
+            int val = block8[i] & 0xFF;
+            for (int b = 0; b < 8; b++) {
+                segs.add(bitM);
+                segs.add(((val >> b) & 1) != 0 ? oneS : zeroS);
+            }
+        }
+        int midFooter = 0b010;
+        for (int b = 0; b < 3; b++) {
+            segs.add(bitM);
+            segs.add(((midFooter >> b) & 1) != 0 ? oneS : zeroS);
+        }
+        segs.add(bitM);
+        segs.add(midGap);
+        for (int i = 4; i < 8; i++) {
+            int val = block8[i] & 0xFF;
+            for (int b = 0; b < 8; b++) {
+                segs.add(bitM);
+                segs.add(((val >> b) & 1) != 0 ? oneS : zeroS);
+            }
+        }
+        segs.add(bitM);
+        segs.add(endGap);
+    }
+
+    @JavascriptInterface
+    public synchronized boolean sendAcGreeVariant(String variant, boolean powerOn, int mode, int tempC, int fan, boolean light) {
+        try {
+            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+            if (ir == null || !ir.hasIrEmitter()) return false;
+
+            String v = (variant != null) ? variant.trim().toLowerCase() : "kelvinator";
+            int m = Math.max(0, Math.min(4, mode));
+            int t = Math.max(16, Math.min(30, tempC));
+            int f = Math.max(0, Math.min(3, fan));
+
+            List<Integer> segs = new ArrayList<Integer>(300);
+
+            if ("kelvinator".equals(v)) {
+                int[] b1 = new int[8];
+                b1[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
+                b1[1] = (t - 16) & 0x0F;
+                b1[2] = light ? 0x20 : 0x00;
+                b1[3] = 0x50;
+                b1[4] = 0x00;
+                b1[5] = 0x00;
+                b1[6] = 0x00;
+                b1[7] = calcGreeChecksum(b1);
+
+                int[] b2 = new int[8];
+                b2[0] = b1[0];
+                b2[1] = b1[1];
+                b2[2] = b1[2];
+                b2[3] = 0x70;
+                b2[4] = 0x00;
+                b2[5] = 0x00;
+                b2[6] = 0x00;
+                b2[7] = calcGreeChecksum(b2);
+
+                appendGreeBlock(segs, b1, 9010, 4505, 680, 1530, 510, 19975, 39950);
+                appendGreeBlock(segs, b2, 9010, 4505, 680, 1530, 510, 19975, 39950);
+            } else if ("yaw1f".equals(v)) {
+                int[] b = new int[8];
+                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
+                b[1] = (t - 16) & 0x0F;
+                b[2] = (light ? 0x20 : 0x00) | (powerOn ? 0x40 : 0x00);
+                b[3] = 0x50;
+                b[4] = 0x00;
+                b[5] = 0x20;
+                b[6] = 0x00;
+                b[7] = calcGreeChecksum(b);
+                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
+            } else if ("gree_s5_0".equals(v)) {
+                int[] b = new int[8];
+                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
+                b[1] = (t - 16) & 0x0F;
+                b[2] = light ? 0x20 : 0x00;
+                b[3] = 0x50;
+                b[4] = 0x00;
+                b[5] = 0x00;
+                b[6] = 0x00;
+                b[7] = calcGreeChecksum(b);
+                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
+            } else if ("gree35".equals(v)) {
+                int[] b = new int[4];
+                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
+                b[1] = (t - 16) & 0x0F;
+                b[2] = light ? 0x20 : 0x00;
+                b[3] = 0x50;
+                segs.add(9000);
+                segs.add(4500);
+                for (int i = 0; i < 4; i++) {
+                    int val = b[i] & 0xFF;
+                    for (int bit = 0; bit < 8; bit++) {
+                        segs.add(620);
+                        segs.add(((val >> bit) & 1) != 0 ? 1600 : 540);
+                    }
+                }
+                int midFooter = 0b010;
+                for (int bit = 0; bit < 3; bit++) {
+                    segs.add(620);
+                    segs.add(((midFooter >> bit) & 1) != 0 ? 1600 : 540);
+                }
+                segs.add(620);
+                segs.add(19980);
+            } else {
+                // Default: ybofb (64-bit, state[5]=0x20)
+                int[] b = new int[8];
+                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
+                b[1] = (t - 16) & 0x0F;
+                b[2] = light ? 0x20 : 0x00;
+                b[3] = 0x50;
+                b[4] = 0x00;
+                b[5] = 0x20;
+                b[6] = 0x00;
+                b[7] = calcGreeChecksum(b);
+                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
+            }
+
+            ir.transmit(38000, toIntArray(segs));
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private static int[] buildRc6Mode0Pattern(int address, int command, boolean toggle) {
+        return buildRc6Mode0Pattern(address, command, toggle, 2);
+    }
+
+    private static int[] buildRc6Mode0Pattern(int address, int command, boolean toggle, int frames) {
         final int T = 444;
-        List<Integer> segs = new ArrayList<Integer>(96);
-        for (int frame = 0; frame < 2; frame++) {
+        int nFrames = Math.max(1, frames);
+        List<Integer> segs = new ArrayList<Integer>(48 * nFrames);
+        for (int frame = 0; frame < nFrames; frame++) {
             // Leader: 6T mark, 2T space
             appendIrSegment(segs, true, 6 * T);
             appendIrSegment(segs, false, 2 * T);
@@ -973,7 +1200,7 @@ public class PCMonitorBridge {
                 appendIrSegment(segs, !one, T);
             }
             // Frame gap / trailing silence
-            appendIrSegment(segs, false, (frame == 0) ? 75000 : (6 * T));
+            appendIrSegment(segs, false, (frame < nFrames - 1) ? 75000 : (6 * T));
         }
         return toIntArray(segs);
     }

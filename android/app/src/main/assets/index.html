@@ -80,6 +80,73 @@
     <span>●</span><span>DEMO</span>
   </div>
 
+  <div class="modal-bg" id="irRemoteModal" onclick="if(event.target===this) closeIrRemoteModal()">
+    <div class="power-modal-box ir-remote-box">
+      <div class="ir-remote-head">
+        <span class="tag" style="color:var(--cyan); font-size:13.5px;">Control IR · TV &amp; Aire</span>
+        <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:14px; line-height:1;" onclick="closeIrRemoteModal()" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="ir-remote-cols">
+        <div class="ir-col">
+          <div class="ir-col-head">TV Philips</div>
+          <div class="ir-top-row">
+            <button class="ir-power-btn" onclick="sendIrTvCmd('toggle', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+              <span>Power</span>
+            </button>
+            <button class="ir-util-btn" onclick="sendIrTvCmd('tv_source', this)">Fuente / HDMI</button>
+            <button class="ir-util-btn" onclick="sendIrTvCmd('tv_mute', this)">Mute</button>
+          </div>
+          <div class="ir-tv-body">
+            <div class="ir-rockers">
+              <div class="ir-rocker">
+                <button class="ir-rocker-btn" onclick="sendIrTvCmd('vol_up', this)" aria-label="Subir volumen">+</button>
+                <span class="ir-rocker-lbl">VOL</span>
+                <button class="ir-rocker-btn" onclick="sendIrTvCmd('vol_down', this)" aria-label="Bajar volumen">&minus;</button>
+              </div>
+              <div class="ir-rocker">
+                <button class="ir-rocker-btn" onclick="sendIrTvCmd('ch_up', this)" aria-label="Subir canal">&#9650;</button>
+                <span class="ir-rocker-lbl">CH</span>
+                <button class="ir-rocker-btn" onclick="sendIrTvCmd('ch_down', this)" aria-label="Bajar canal">&#9660;</button>
+              </div>
+            </div>
+            <div class="ir-dpad">
+              <span></span>
+              <button class="ir-dpad-btn" onclick="sendIrTvCmd('tv_up', this)" aria-label="Arriba">&#9650;</button>
+              <span></span>
+              <button class="ir-dpad-btn" onclick="sendIrTvCmd('tv_left', this)" aria-label="Izquierda">&#9664;</button>
+              <button class="ir-dpad-btn ir-dpad-ok" onclick="sendIrTvCmd('tv_ok', this)">OK</button>
+              <button class="ir-dpad-btn" onclick="sendIrTvCmd('tv_right', this)" aria-label="Derecha">&#9654;</button>
+              <span></span>
+              <button class="ir-dpad-btn" onclick="sendIrTvCmd('tv_down', this)" aria-label="Abajo">&#9660;</button>
+              <span></span>
+            </div>
+          </div>
+          <div class="ir-nav-row">
+            <button class="ir-util-btn" onclick="sendIrTvCmd('tv_back', this)">Atrás</button>
+            <button class="ir-util-btn" onclick="sendIrTvCmd('tv_home', this)">Home</button>
+            <button class="ir-util-btn" onclick="sendIrTvCmd('tv_options', this)">Opciones</button>
+          </div>
+        </div>
+        <div class="ir-col">
+          <div class="ir-col-head">Aire Philco</div>
+          <div class="ir-col-sub">Frío 24°C · Fan Auto</div>
+          <div class="ir-ac-actions">
+            <button class="ir-ac-btn is-on" onclick="sendIrAcPower(true, this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+              <span>Encender Aire</span>
+            </button>
+            <button class="ir-ac-btn is-off" onclick="sendIrAcPower(false, this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+              <span>Apagar Aire</span>
+            </button>
+          </div>
+          <div class="ir-hint">Señal IR directa · funciona con PC apagada</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-bg" id="powerModal" onclick="if(event.target===this) closePowerModal()">
     <div class="power-modal-box">
       <div class="audio-modal-head">

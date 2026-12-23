@@ -203,6 +203,17 @@ namespace PCMonitor
             });
         }
 
+        public static void NotifyPhoneSuppressTvOff()
+        {
+            if (!AppConfig.AutoUsbAdb || string.IsNullOrEmpty(AppConfig.AdbPath) || !File.Exists(AppConfig.AdbPath))
+            {
+                return;
+            }
+            string ser = ConnectedPhoneSerial;
+            if (string.IsNullOrEmpty(ser)) return;
+            RunAdbCommand("-s " + ser + " shell am start -n com.guillebrito.pcmonitor/.MainActivity --es tv_suppress_off 1", 1500);
+        }
+
         public static void NotifyPhoneTvPower(string action, bool blockingQuick)
         {
             if (!AppConfig.AutoUsbAdb || string.IsNullOrEmpty(AppConfig.AdbPath) || !File.Exists(AppConfig.AdbPath))
