@@ -658,7 +658,67 @@
       ['--bc', '--bc-border', '--bc-text', '--bc-bg', '--bc-glow'].forEach(p => el.style.removeProperty(p));
     }
 
+    const AC_STATE_KEY = 'pcmon_ac_state_v1';
+    const AC_MODE_NAMES = { 0: 'Auto', 1: 'Frío', 2: 'Seco', 3: 'Vent', 4: 'Calor' };
+    const AC_FAN_NAMES = { 0: 'Auto', 1: 'Bajo', 2: 'Medio', 3: 'Alto' };
+
+    function loadAcState() {
+      const def = { temp: 24, mode: 1, fan: 0, swing: false, turbo: false, sleep: false, light: true, xfan: false };
+      try {
+        const raw = localStorage.getItem(AC_STATE_KEY);
+        if (!raw) return def;
+        const p = JSON.parse(raw);
+        if (!p || typeof p !== 'object') return def;
+        return {
+          temp: Math.max(16, Math.min(30, parseInt(p.temp, 10) || 24)),
+          mode: [0, 1, 2, 3, 4].includes(Number(p.mode)) ? Number(p.mode) : 1,
+          fan: [0, 1, 2, 3].includes(Number(p.fan)) ? Number(p.fan) : 0,
+          swing: !!p.swing,
+          turbo: !!p.turbo,
+          sleep: !!p.sleep,
+          light: (p.light !== undefined) ? !!p.light : true,
+          xfan: !!p.xfan
+        };
+      } catch (e) {
+        return def;
+      }
+    }
+
+    let acState = loadAcState();
+
+    function saveAcState() {
+      try { localStorage.setItem(AC_STATE_KEY, JSON.stringify(acState)); } catch (e) {}
+      if (typeof schedulePrefsBackupUpload === 'function') schedulePrefsBackupUpload();
+    }
+
+    function renderAcRemoteUI() {
+      const tempEl = document.getElementById('acTempDisplay');
+      const subEl = document.getElementById('acModeLabel');
+      const rowEl = document.getElementById('acTempRow');
+      if (tempEl) tempEl.textContent = acState.temp + '°C';
+      if (subEl) subEl.textContent = (AC_MODE_NAMES[acState.mode] || 'Frío') + ' · Fan ' + (AC_FAN_NAMES[acState.fan] || 'Auto');
+      if (rowEl) {
+        rowEl.classList.remove('mode-cool', 'mode-heat', 'mode-dry', 'mode-fan');
+        if (acState.mode === 4) rowEl.classList.add('mode-heat');
+        else if (acState.mode === 2) rowEl.classList.add('mode-dry');
+        else if (acState.mode === 3) rowEl.classList.add('mode-fan');
+        else rowEl.classList.add('mode-cool');
+      }
+      document.querySelectorAll('#irRemoteModal [data-ac-mode]').forEach(el => {
+        el.classList.toggle('is-active', Number(el.getAttribute('data-ac-mode')) === acState.mode);
+      });
+      document.querySelectorAll('#irRemoteModal [data-ac-fan]').forEach(el => {
+        el.classList.toggle('is-active', Number(el.getAttribute('data-ac-fan')) === acState.fan);
+      });
+      document.querySelectorAll('#irRemoteModal [data-ac-flag]').forEach(el => {
+        const flag = el.getAttribute('data-ac-flag');
+        el.classList.toggle('is-active', !!acState[flag]);
+      });
+    }
+
     function openIrRemoteModal() {
+      acState = loadAcState();
+      renderAcRemoteUI();
       const modal = document.getElementById('irRemoteModal');
       if (modal) modal.classList.add('open');
     }
@@ -696,21 +756,77 @@
       }
     }
 
-    function sendIrAcPower(powerOn, btnEl) {
-      if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendAcGree === 'function') {
+    function transmitAcState(powerOn, btnEl, toastText) {
+      if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendAcGreeFull === 'function') {
         try {
-          const ok = !!window.PCMonitorNative.sendAcGree(!!powerOn, 1, 24, 0, true);
+          const ok = !!window.PCMonitorNative.sendAcGreeFull(
+            !!powerOn, acState.mode, acState.temp, acState.fan,
+            !!acState.swing, !!acState.turbo, !!acState.sleep, !!acState.light, !!acState.xfan
+          );
           if (ok) {
-            nativeVibrate('default', [35]);
+            nativeVibrate('default', [30]);
             pulseIrBtn(btnEl);
-            showToast(powerOn ? 'Aire: Encender (Frío 24°C)' : 'Aire: Apagar');
+            if (toastText) showToast(toastText);
           } else {
             showToast('Sin emisor IR disponible en este celular');
           }
         } catch (e) { showToast('No se pudo enviar la señal IR del aire'); }
+      } else if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendAcGree === 'function') {
+        try {
+          const ok = !!window.PCMonitorNative.sendAcGree(!!powerOn, acState.mode, acState.temp, acState.fan, !!acState.light);
+          if (ok) {
+            nativeVibrate('default', [30]);
+            pulseIrBtn(btnEl);
+            if (toastText) showToast(toastText);
+          }
+        } catch (e) {}
       } else {
         showToast('Disponible solo en la App Android (IR)');
       }
+    }
+
+    function sendIrAcPower(powerOn, btnEl) {
+      transmitAcState(
+        powerOn,
+        btnEl,
+        powerOn ? ('Aire ON · ' + (AC_MODE_NAMES[acState.mode] || 'Frío') + ' ' + acState.temp + '°C') : 'Aire: Apagar'
+      );
+    }
+
+    function stepIrAcTemp(delta, btnEl) {
+      const next = Math.max(16, Math.min(30, acState.temp + delta));
+      acState.temp = next;
+      saveAcState();
+      renderAcRemoteUI();
+      transmitAcState(true, btnEl, '');
+    }
+
+    function setIrAcMode(mode, btnEl) {
+      acState.mode = mode;
+      if (mode !== 1 && mode !== 4) acState.turbo = false;
+      saveAcState();
+      renderAcRemoteUI();
+      transmitAcState(true, btnEl, 'Aire: ' + (AC_MODE_NAMES[mode] || 'Frío') + ' ' + acState.temp + '°C');
+    }
+
+    function setIrAcFan(fan, btnEl) {
+      acState.fan = fan;
+      acState.turbo = false;
+      saveAcState();
+      renderAcRemoteUI();
+      transmitAcState(true, btnEl, 'Aire Fan: ' + (AC_FAN_NAMES[fan] || 'Auto'));
+    }
+
+    function toggleIrAcFlag(flag, btnEl) {
+      const next = !acState[flag];
+      acState[flag] = next;
+      if (flag === 'turbo' && next && acState.mode !== 1 && acState.mode !== 4) {
+        acState.mode = 1;
+      }
+      saveAcState();
+      renderAcRemoteUI();
+      const labels = { swing: 'Swing', turbo: 'Turbo', sleep: 'Sleep', light: 'Luz' };
+      transmitAcState(true, btnEl, 'Aire ' + (labels[flag] || flag) + ': ' + (next ? 'ON' : 'OFF'));
     }
 
     async function handlePhoneDeckAction(key, btnEl) {
@@ -2219,6 +2335,7 @@
       MD_SUBS_KEY,
       GEO_CACHE_KEY,
       GAMES_FAV_KEY,
+      AC_STATE_KEY,
       'pcmon_player_collapsed_v1'
     ];
     const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
@@ -2290,6 +2407,8 @@
               configuredFavTeams = loadConfiguredFavTeams();
               configuredFavTeamsNorm = configuredFavTeams.map(normTeamText).filter(Boolean);
               hiddenMatchesByTab = loadHiddenMatchesByTab();
+              acState = loadAcState();
+              renderAcRemoteUI();
               try {
                 const rawTab = localStorage.getItem(FUTBOL_TAB_KEY);
                 const validTabs = (typeof ALL_FUTBOL_TABS !== 'undefined' && Array.isArray(ALL_FUTBOL_TABS))

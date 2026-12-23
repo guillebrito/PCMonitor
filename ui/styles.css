@@ -6095,11 +6095,13 @@ body.app-hidden .game-running-pill::before {
 #btn-games.is-open[data-running-plat="ubisoft"] { color: #38bdf8; border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), inset 0 0 12px rgba(56, 189, 248, 0.18); }
 
 /* Unified IR Remote Modal (TV Philips + Aire Philco/Gree) */
-.ir-remote-box {
-  width: min(94vw, 660px);
-  max-height: 92vh;
-  overflow-y: auto;
-  padding: 11px 13px;
+.power-modal-box.ir-remote-box {
+  width: min(96vw, 880px);
+  max-width: 880px;
+  height: min(92vh, 430px);
+  max-height: 94vh;
+  overflow: hidden;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -6109,66 +6111,71 @@ body.app-hidden .game-running-pill::before {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-shrink: 0;
 }
 .ir-remote-cols {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 1.55fr 0.78fr;
-  gap: 11px;
+  grid-template-columns: 0.96fr 1.04fr;
+  gap: 10px;
 }
 .ir-col {
+  height: 100%;
+  min-height: 0;
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 13px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 .ir-col-head {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: #cbd5e1;
   text-align: center;
-}
-.ir-col-sub {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted);
-  text-align: center;
-  margin-top: -5px;
+  flex-shrink: 0;
 }
 .ir-top-row,
 .ir-nav-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 7px;
+  flex-shrink: 0;
+}
+.ir-top-row.is-four {
+  grid-template-columns: 1.15fr 1fr 1fr 0.85fr;
 }
 .ir-power-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 6px;
+  gap: 5px;
+  min-height: 38px;
+  padding: 6px 6px;
   border-radius: 10px;
   border: 1px solid rgba(255, 92, 114, 0.5);
-  background: rgba(255, 92, 114, 0.13);
+  background: rgba(255, 92, 114, 0.14);
   color: #ffe4e6;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.08s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.ir-power-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ir-power-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 .ir-power-btn:active { transform: scale(0.95); }
 .ir-util-btn {
-  padding: 8px 6px;
+  min-height: 38px;
+  padding: 6px 6px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: #dbeafe;
-  font-size: 11px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #e2e8f0;
+  font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -6179,31 +6186,36 @@ body.app-hidden .game-running-pill::before {
   background: rgba(0, 229, 255, 0.18);
 }
 .ir-tv-body {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1.05fr;
-  gap: 10px;
-  align-items: center;
+  grid-template-columns: 0.94fr 1.06fr;
+  gap: 9px;
+  align-items: stretch;
 }
 .ir-rockers {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
+  min-height: 0;
 }
 .ir-rocker {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  background: rgba(2, 6, 23, 0.65);
+  background: rgba(2, 6, 23, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   overflow: hidden;
+  min-height: 0;
 }
 .ir-rocker-btn {
-  height: 36px;
+  flex: 1;
+  min-height: 40px;
   border: none;
   background: transparent;
   color: #e2e8f0;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 900;
   cursor: pointer;
   transition: background 0.12s ease, transform 0.08s ease;
@@ -6214,26 +6226,29 @@ body.app-hidden .game-running-pill::before {
 }
 .ir-rocker-lbl {
   text-align: center;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--muted);
-  padding: 2px 0;
+  padding: 3px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
 }
 .ir-dpad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 30px);
+  grid-template-rows: repeat(3, 1fr);
   gap: 5px;
+  height: 100%;
+  min-height: 0;
 }
 .ir-dpad-btn {
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
   background: rgba(2, 6, 23, 0.72);
   color: #e2e8f0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 900;
   cursor: pointer;
   display: flex;
@@ -6246,26 +6261,26 @@ body.app-hidden .game-running-pill::before {
   background: rgba(0, 229, 255, 0.22);
 }
 .ir-dpad-ok {
-  border-color: rgba(0, 229, 255, 0.45);
-  background: rgba(0, 229, 255, 0.14);
+  border-color: rgba(0, 229, 255, 0.5);
+  background: rgba(0, 229, 255, 0.15);
   color: #cffafe;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
 }
-.ir-ac-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  flex: 1;
-  justify-content: center;
+.ir-ac-power-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  flex-shrink: 0;
 }
 .ir-ac-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 15px 8px;
-  border-radius: 12px;
+  min-height: 40px;
+  padding: 8px 8px;
+  border-radius: 11px;
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -6283,12 +6298,90 @@ body.app-hidden .game-running-pill::before {
   background: rgba(255, 92, 114, 0.12);
   color: #ffe4e6;
 }
-.ir-hint {
-  font-size: 9.5px;
+.ir-temp-row {
+  flex: 1.25;
+  min-height: 54px;
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  gap: 8px;
+  align-items: stretch;
+  background: rgba(2, 6, 23, 0.68);
+  border: 1px solid rgba(0, 229, 255, 0.30);
+  border-radius: 13px;
+  padding: 6px;
+}
+.ir-temp-row.mode-cool { border-color: rgba(0, 229, 255, 0.45); }
+.ir-temp-row.mode-heat { border-color: rgba(251, 146, 60, 0.55); }
+.ir-temp-row.mode-dry  { border-color: rgba(96, 165, 250, 0.45); }
+.ir-temp-row.mode-fan  { border-color: rgba(203, 213, 225, 0.35); }
+.ir-temp-btn {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 24px;
+  font-weight: 900;
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.ir-temp-btn:active {
+  transform: scale(0.93);
+  background: rgba(0, 229, 255, 0.22);
+}
+.ir-temp-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.ir-temp-val {
+  font-size: clamp(22px, 6.4vh, 32px);
+  font-weight: 900;
+  line-height: 1;
+  color: #e0f2fe;
+  font-variant-numeric: tabular-nums;
+}
+.ir-temp-row.mode-heat .ir-temp-val { color: #fed7aa; }
+.ir-temp-row.mode-dry  .ir-temp-val { color: #bfdbfe; }
+.ir-temp-row.mode-fan  .ir-temp-val { color: #e2e8f0; }
+.ir-temp-sub {
+  font-size: 10.5px;
+  font-weight: 700;
   color: var(--muted);
-  text-align: center;
-  line-height: 1.25;
-  opacity: 0.85;
+}
+.ir-ac-grid4 {
+  flex: 0.72;
+  min-height: 36px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ir-chip-btn {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 4px 4px;
+  white-space: nowrap;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.ir-chip-btn:active { transform: scale(0.94); }
+.ir-chip-btn.is-active {
+  border-color: rgba(0, 229, 255, 0.65);
+  background: rgba(0, 229, 255, 0.18);
+  color: #cffafe;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.18);
+}
+.ir-chip-btn[data-ac-mode="4"].is-active {
+  border-color: rgba(251, 146, 60, 0.7);
+  background: rgba(251, 146, 60, 0.20);
+  color: #ffedd5;
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.20);
 }
 .ir-pulse {
   box-shadow: 0 0 16px rgba(0, 229, 255, 0.55), inset 0 0 12px rgba(0, 229, 255, 0.25) !important;

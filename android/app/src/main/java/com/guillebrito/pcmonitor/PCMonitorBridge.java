@@ -949,6 +949,8 @@ public class PCMonitorBridge {
                 pattern = buildRc6Mode0Pattern(0x00, 0x5B, tvIrToggle, 1);
             } else if ("tv_ok".equals(m)) {
                 pattern = buildRc6Mode0Pattern(0x00, 0x5C, tvIrToggle, 1);
+            } else if ("tv_info".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x0F, tvIrToggle, 1);
             } else if ("off".equals(m)) {
                 pattern = buildRc5Pattern(0x00, 0x3D, tvIrToggle);
             } else if ("on".equals(m)) {
@@ -1011,7 +1013,59 @@ public class PCMonitorBridge {
 
     @JavascriptInterface
     public synchronized boolean sendAcGree(boolean powerOn, int mode, int tempC, int fan, boolean light) {
-        return sendAcGreeVariant("kelvinator", powerOn, mode, tempC, fan, light);
+        return sendAcGreeFull(powerOn, mode, tempC, fan, false, false, false, light, false);
+    }
+
+    @JavascriptInterface
+    public synchronized boolean sendAcGreeFull(
+            boolean powerOn,
+            int mode,
+            int tempC,
+            int fan,
+            boolean swing,
+            boolean turbo,
+            boolean sleep,
+            boolean light,
+            boolean xfan) {
+        try {
+            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+            if (ir == null || !ir.hasIrEmitter()) return false;
+
+            int m = Math.max(0, Math.min(4, mode));
+            int t = Math.max(16, Math.min(30, tempC));
+            int f = Math.max(0, Math.min(3, fan));
+            boolean turboOk = turbo && (m == 1 || m == 4);
+            boolean xfanOk = xfan && (m == 1 || m == 2);
+
+            int[] b1 = new int[8];
+            b1[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4) | (swing ? 0x40 : 0x00) | (sleep ? 0x80 : 0x00);
+            b1[1] = (t - 16) & 0x0F;
+            b1[2] = (turboOk ? 0x10 : 0x00) | (light ? 0x20 : 0x00) | (xfanOk ? 0x80 : 0x00);
+            b1[3] = 0x50;
+            b1[4] = swing ? 0x01 : 0x00;
+            b1[5] = 0x00;
+            b1[6] = 0x00;
+            b1[7] = calcGreeChecksum(b1);
+
+            int[] b2 = new int[8];
+            b2[0] = b1[0];
+            b2[1] = b1[1];
+            b2[2] = b1[2];
+            b2[3] = 0x70;
+            b2[4] = 0x00;
+            b2[5] = 0x00;
+            b2[6] = (f & 0x07) << 4;
+            b2[7] = calcGreeChecksum(b2);
+
+            List<Integer> segs = new ArrayList<Integer>(300);
+            appendGreeBlock(segs, b1, 9010, 4505, 680, 1530, 510, 19975, 39950);
+            appendGreeBlock(segs, b2, 9010, 4505, 680, 1530, 510, 19975, 39950);
+
+            ir.transmit(38000, toIntArray(segs));
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static int calcGreeChecksum(int[] b) {

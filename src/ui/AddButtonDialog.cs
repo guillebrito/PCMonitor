@@ -388,7 +388,7 @@ namespace PCMonitor
         private void BuildPresets()
         {
             // Celular
-            AllPresets.Add(new ButtonPreset("phone_tv_power", "TV / AC", "Celular", "Abre el control IR para TV Philips (Power, Fuente, Vol, Canal, D-Pad, Menús) y Aire Philco (On/Off)", "builtin", "", "phone_tv_power"));
+            AllPresets.Add(new ButtonPreset("phone_tv_power", "TV / AC", "Celular", "Abre el control IR completo para TV Philips y Aire Philco (temp, modos, fan, swing, turbo, sleep, luz)", "builtin", "", "phone_tv_power"));
             AllPresets.Add(new ButtonPreset("phone_usbtether", "USB Internet", "Celular", "Activa/desactiva compartir internet del celular por USB a la PC", "builtin", "", "phone_usbtether"));
             AllPresets.Add(new ButtonPreset("phone_wifi", "Wi-Fi Cel", "Celular", "Activa o desactiva el Wi-Fi del celular vía ADB", "builtin", "", "phone_wifi"));
             AllPresets.Add(new ButtonPreset("phone_data", "Datos Móv.", "Celular", "Activa o desactiva los datos móviles del celular", "builtin", "", "phone_data"));
