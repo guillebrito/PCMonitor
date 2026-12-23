@@ -658,40 +658,22 @@
       ['--bc', '--bc-border', '--bc-text', '--bc-bg', '--bc-glow'].forEach(p => el.style.removeProperty(p));
     }
 
-    function openTvIrTestModal() {
-      const modal = document.getElementById('tvIrTestModal');
-      if (modal) modal.classList.add('open');
-    }
-
-    function closeTvIrTestModal() {
-      const modal = document.getElementById('tvIrTestModal');
-      if (modal) modal.classList.remove('open');
-    }
-
-    function sendTvIrTest(code, btnEl) {
-      if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendTvIr === 'function') {
-        try {
-          const ok = !!window.PCMonitorNative.sendTvIr(code);
-          const lbl = document.getElementById('tvIrLastSent');
-          if (lbl) lbl.textContent = ok ? ('Último: ' + code) : 'Error IR';
-          document.querySelectorAll('#tvIrTestModal .tv-ir-btn.last-sent').forEach(el => el.classList.remove('last-sent'));
-          if (ok && btnEl) btnEl.classList.add('last-sent');
-          if (ok) {
-            nativeVibrate('default', [35]);
-            showToast('IR enviado: ' + code);
-          } else {
-            showToast('Sin emisor IR disponible en este celular');
-          }
-        } catch (e) { showToast('No se pudo enviar la señal IR'); }
-      } else {
-        showToast('Disponible solo en la App Android (IR)');
-      }
-    }
-
     async function handlePhoneDeckAction(key, btnEl) {
       if (btnEl) flashBtn(btnEl);
       if (key === 'phone_tv_power') {
-        openTvIrTestModal();
+        if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendTvIr === 'function') {
+          try {
+            const ok = !!window.PCMonitorNative.sendTvIr('toggle');
+            if (ok) {
+              nativeVibrate('default', [35]);
+              showToast('TV: señal IR enviada');
+            } else {
+              showToast('Sin emisor IR disponible en este celular');
+            }
+          } catch (e) { showToast('No se pudo enviar la señal IR'); }
+        } else {
+          showToast('Disponible solo en la App Android (IR)');
+        }
         return;
       }
       if (key === 'phone_flashlight') {

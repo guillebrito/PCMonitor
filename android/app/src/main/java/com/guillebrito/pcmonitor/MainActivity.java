@@ -25,7 +25,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
@@ -137,7 +136,7 @@ public class MainActivity extends AppCompatActivity {
 
         bridge = new PCMonitorBridge(this, webView);
         bridge.applySavedBrightness();
-        handleTestIrIntent(getIntent());
+        handleTvAutoIrIntent(getIntent());
         webView.addJavascriptInterface(bridge, "PCMonitorNative");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -201,23 +200,24 @@ public class MainActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        wakeScreenForConnection();
-        handleTestIrIntent(intent);
+        String autoIr = handleTvAutoIrIntent(intent);
+        if (!"off".equalsIgnoreCase(autoIr)) {
+            wakeScreenForConnection();
+        }
     }
 
-    private void handleTestIrIntent(Intent intent) {
-        if (intent == null || bridge == null) return;
-        final String testIr = intent.getStringExtra("test_ir_mode");
-        if (testIr != null && !testIr.trim().isEmpty()) {
-            intent.removeExtra("test_ir_mode");
-            final boolean ok = bridge.sendTvIr(testIr);
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    Toast.makeText(MainActivity.this, "IR: " + testIr + (ok ? " OK" : " ERR"), Toast.LENGTH_SHORT).show();
-                }
-            });
+    private String handleTvAutoIrIntent(Intent intent) {
+        if (intent == null || bridge == null) return null;
+        String autoIr = intent.getStringExtra("tv_auto_ir");
+        if (autoIr != null) {
+            String norm = autoIr.trim().toLowerCase();
+            if ("off".equals(norm) || "on".equals(norm)) {
+                intent.removeExtra("tv_auto_ir");
+                bridge.sendTvAutoPower(norm);
+                return norm;
+            }
         }
+        return null;
     }
 
     @SuppressWarnings("deprecation")
@@ -246,6 +246,9 @@ public class MainActivity extends AppCompatActivity {
         cancelDisconnectSleepInternal(false);
         inStandbyBlackout = false;
         restoreScreenOffTimeout();
+        if (bridge != null) {
+            bridge.consumePendingTvWake();
+        }
 
         runOnUiThread(new Runnable() {
             @Override
@@ -326,6 +329,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (bridge != null) {
             bridge.notifyStandbyBlackout(true);
+            bridge.sendTvAutoPower("off");
         }
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {

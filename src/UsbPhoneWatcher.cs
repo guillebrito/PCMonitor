@@ -203,6 +203,69 @@ namespace PCMonitor
             });
         }
 
+        public static void NotifyPhoneTvPower(string action, bool blockingQuick)
+        {
+            if (!AppConfig.AutoUsbAdb || string.IsNullOrEmpty(AppConfig.AdbPath) || !File.Exists(AppConfig.AdbPath))
+            {
+                return;
+            }
+            string act = (action ?? "").Trim().ToLowerInvariant();
+            if (act != "off" && act != "on") return;
+
+            if (act == "off")
+            {
+                string ser = ConnectedPhoneSerial;
+                if (string.IsNullOrEmpty(ser)) return;
+                string cmd = "-s " + ser + " shell am start -n com.guillebrito.pcmonitor/.MainActivity --es tv_auto_ir off";
+                if (blockingQuick)
+                {
+                    RunAdbCommand(cmd, 1800);
+                }
+                else
+                {
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        RunAdbCommand(cmd, 2500);
+                    });
+                }
+                return;
+            }
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    Thread.Sleep(1400);
+                    string ser = ConnectedPhoneSerial;
+                    if (string.IsNullOrEmpty(ser))
+                    {
+                        List<string> serials;
+                        if (QueryAdbDevicesViaTcp(out serials) && serials.Count > 0)
+                        {
+                            ser = serials[0];
+                            PhoneUsbConnected = true;
+                            ConnectedPhoneSerial = ser;
+                        }
+                    }
+                    if (string.IsNullOrEmpty(ser)) return;
+
+                    lock (StateLock)
+                    {
+                        LastAuthorizedSerials.Clear();
+                        LastAuthorizedSerials.Add(ser);
+                    }
+                    ApplyReverse(ser);
+                    RunAdbCommand("-s " + ser + " shell input keyevent KEYCODE_WAKEUP", 5000);
+                    RunAdbCommand("-s " + ser + " shell am start -n com.guillebrito.pcmonitor/.MainActivity --es tv_auto_ir on", 5000);
+                    Program.TouchClient();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError("UsbPhoneWatcher.NotifyPhoneTvPower", ex);
+                }
+            });
+        }
+
         public static bool IsUsbTetheringActiveOnWindows()
         {
             try

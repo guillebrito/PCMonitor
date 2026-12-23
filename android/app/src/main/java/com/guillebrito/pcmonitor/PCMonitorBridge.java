@@ -17,6 +17,8 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -53,6 +55,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -64,6 +67,7 @@ public class PCMonitorBridge {
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_BRIGHTNESS = "screen_brightness";
     private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
+    private static final String KEY_TV_AUTO_OFF_PENDING_WAKE = "tv_auto_off_pending_wake";
     private static final String DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
     private static final String USER_AGENT = "PCMonitor-Android/1.0";
     private static final int MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -91,6 +95,11 @@ public class PCMonitorBridge {
     private final SharedPreferences prefs;
     private final ThreadPoolExecutor httpPool;
     private final ExecutorService discoverPool = Executors.newSingleThreadExecutor();
+    private final ExecutorService irPool = Executors.newSingleThreadExecutor();
+    private final AtomicInteger irBurstGen = new AtomicInteger(0);
+    private final Object irAutoLock = new Object();
+    private String lastAutoIrAction = "";
+    private long lastAutoIrElapsedMs = 0L;
     private volatile boolean destroyed = false;
     private volatile boolean flashlightOn = false;
     private boolean tvIrToggle = false;
@@ -143,6 +152,8 @@ public class PCMonitorBridge {
         }
         httpPool.shutdownNow();
         discoverPool.shutdownNow();
+        irBurstGen.incrementAndGet();
+        irPool.shutdownNow();
     }
 
     @JavascriptInterface
@@ -770,6 +781,80 @@ public class PCMonitorBridge {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    @JavascriptInterface
+    public boolean sendTvAutoPower(String action) {
+        if (destroyed || action == null) return false;
+        final String act = action.trim().toLowerCase();
+        if (!"off".equals(act) && !"on".equals(act)) return false;
+        if (!hasIrEmitter()) return false;
+
+        long now = SystemClock.elapsedRealtime();
+        synchronized (irAutoLock) {
+            if (act.equals(lastAutoIrAction) && (now - lastAutoIrElapsedMs) < 12000L) {
+                return true;
+            }
+            lastAutoIrAction = act;
+            lastAutoIrElapsedMs = now;
+        }
+
+        try {
+            prefs.edit().putBoolean(KEY_TV_AUTO_OFF_PENDING_WAKE, "off".equals(act)).apply();
+        } catch (Exception ignored) {
+        }
+
+        final String irMode = "off".equals(act) ? "rc6_off" : "on";
+        final int count = "off".equals(act) ? 3 : 4;
+        final long intervalMs = "off".equals(act) ? 650L : 700L;
+        final int gen = irBurstGen.incrementAndGet();
+
+        try {
+            irPool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    PowerManager.WakeLock wl = null;
+                    try {
+                        PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
+                        if (pm != null) {
+                            wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pcmonitor:tv_ir_burst");
+                            wl.setReferenceCounted(false);
+                            wl.acquire(6500L);
+                        }
+                        for (int i = 0; i < count; i++) {
+                            if (destroyed || irBurstGen.get() != gen) break;
+                            sendTvIr(irMode);
+                            if (i < count - 1) {
+                                try {
+                                    Thread.sleep(intervalMs);
+                                } catch (InterruptedException ie) {
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        if (wl != null && wl.isHeld()) {
+                            try { wl.release(); } catch (Exception ignored) {}
+                        }
+                    }
+                }
+            });
+            return true;
+        } catch (RejectedExecutionException ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean consumePendingTvWake() {
+        try {
+            if (prefs.getBoolean(KEY_TV_AUTO_OFF_PENDING_WAKE, false)) {
+                return sendTvAutoPower("on");
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     @JavascriptInterface

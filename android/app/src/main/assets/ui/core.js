@@ -58,6 +58,8 @@
     let pcOfflineInitialJumpDone = false;
     let pcSuccessOnce = false;
     let lastDiscoverAttemptTs = 0;
+    let tvAutoOffSentForCurrentOutage = false;
+    let pcWasConnectedOnceForTv = false;
 
     function getNativeServerUrl() {
       if (!IS_NATIVE_APK || typeof window.PCMonitorNative.getServerUrl !== 'function') return '';
@@ -1609,7 +1611,7 @@
         let fetchOpts = { cache: 'no-store' };
         if (typeof AbortController !== 'undefined') {
           const ac = new AbortController();
-          const abortMs = (IS_NATIVE_APK && pcOfflineMode) ? 1200 : 6000;
+          const abortMs = (IS_NATIVE_APK && (pcOfflineMode || pcConsecutiveFailures >= 1)) ? 1800 : 6000;
           statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
           fetchOpts.signal = ac.signal;
         }
@@ -1653,9 +1655,23 @@
         const connText2 = document.getElementById('connText2');
         if (connText2) connText2.textContent = 'USB LIVE';
 
-        if (IS_NATIVE_APK && wasOffline) {
-          syncSwgohIconSrc(true);
-          if (typeof pollWidgets === 'function') pollWidgets();
+        if (IS_NATIVE_APK) {
+          if (wasOffline || tvAutoOffSentForCurrentOutage) {
+            tvAutoOffSentForCurrentOutage = false;
+            pcWasConnectedOnceForTv = true;
+            if (typeof window.PCMonitorNative.sendTvAutoPower === 'function') {
+              try { window.PCMonitorNative.sendTvAutoPower('on'); } catch (e) {}
+            }
+          } else if (!pcWasConnectedOnceForTv) {
+            pcWasConnectedOnceForTv = true;
+            if (typeof window.PCMonitorNative.consumePendingTvWake === 'function') {
+              try { window.PCMonitorNative.consumePendingTvWake(); } catch (e) {}
+            }
+          }
+          if (wasOffline) {
+            syncSwgohIconSrc(true);
+            if (typeof pollWidgets === 'function') pollWidgets();
+          }
         }
 
         // Track rolling telemetry histories even while on another screen
@@ -1727,6 +1743,12 @@
             ? !!window.PCMonitorNative.hasSavedServerUrl()
             : !noUrl;
           const allowDeepScan = noUrl || (!hasSavedUrl && !usbConnectedState);
+          if (pcSuccessOnce && pcConsecutiveFailures >= 3 && !tvAutoOffSentForCurrentOutage) {
+            tvAutoOffSentForCurrentOutage = true;
+            if (typeof window.PCMonitorNative.sendTvAutoPower === 'function') {
+              try { window.PCMonitorNative.sendTvAutoPower('off'); } catch (e) {}
+            }
+          }
           if (pcConsecutiveFailures >= 2 || noUrl) {
             const enteringOffline = !pcOfflineMode;
             pcOfflineMode = true;

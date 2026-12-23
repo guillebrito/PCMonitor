@@ -378,6 +378,7 @@ namespace PCMonitor
             }
 
             SessionEndingEventHandler sessionEndingHandler = null;
+            PowerModeChangedEventHandler powerModeHandler = null;
             try
             {
                 Application.EnableVisualStyles();
@@ -416,6 +417,7 @@ namespace PCMonitor
 
                 sessionEndingHandler = delegate(object sender, SessionEndingEventArgs e)
                 {
+                    try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
                     try
                     {
                         MonitorAppContext ctx = MonitorAppContext.ActiveInstance;
@@ -429,10 +431,31 @@ namespace PCMonitor
                 };
                 SystemEvents.SessionEnding += sessionEndingHandler;
 
+                powerModeHandler = delegate(object sender, PowerModeChangedEventArgs e)
+                {
+                    try
+                    {
+                        if (e.Mode == PowerModes.Suspend)
+                        {
+                            UsbPhoneWatcher.NotifyPhoneTvPower("off", true);
+                        }
+                        else if (e.Mode == PowerModes.Resume)
+                        {
+                            UsbPhoneWatcher.NotifyPhoneTvPower("on", false);
+                        }
+                    }
+                    catch { }
+                };
+                SystemEvents.PowerModeChanged += powerModeHandler;
+
                 Application.Run(new MonitorAppContext(startMinimized));
             }
             finally
             {
+                if (powerModeHandler != null)
+                {
+                    try { SystemEvents.PowerModeChanged -= powerModeHandler; } catch { }
+                }
                 if (sessionEndingHandler != null)
                 {
                     try { SystemEvents.SessionEnding -= sessionEndingHandler; } catch { }
@@ -1502,6 +1525,7 @@ namespace PCMonitor
                 {
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
                         Thread.Sleep(400);
                         try { Application.SetSuspendState(PowerState.Suspend, false, false); } catch { }
                     });
@@ -1520,6 +1544,7 @@ namespace PCMonitor
                 {
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
                         Thread.Sleep(400);
                         try { StartDetached(new ProcessStartInfo("shutdown", "/s /t 0")); } catch { }
                     });
