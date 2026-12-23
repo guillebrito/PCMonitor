@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.hardware.ConsumerIrManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.net.ConnectivityManager;
@@ -92,6 +93,7 @@ public class PCMonitorBridge {
     private final ExecutorService discoverPool = Executors.newSingleThreadExecutor();
     private volatile boolean destroyed = false;
     private volatile boolean flashlightOn = false;
+    private boolean tvIrToggle = false;
     private CameraManager cameraManager;
     private String torchCameraId;
     private boolean torchCallbackRegistered = false;
@@ -758,6 +760,159 @@ public class PCMonitorBridge {
         } catch (Exception ignored) {
         }
         return flashlightOn;
+    }
+
+    @JavascriptInterface
+    public boolean hasIrEmitter() {
+        try {
+            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+            return ir != null && ir.hasIrEmitter();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized boolean sendTvIr(String mode) {
+        try {
+            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+            if (ir == null || !ir.hasIrEmitter()) return false;
+
+            String m = (mode != null) ? mode.trim().toLowerCase() : "toggle";
+            int[] pattern;
+            if (m.startsWith("rc6:")) {
+                String[] parts = m.split(":");
+                if (parts.length != 3) return false;
+                int addr = parseIrByte(parts[1]);
+                int cmd = parseIrByte(parts[2]);
+                pattern = buildRc6Mode0Pattern(addr, cmd, tvIrToggle);
+            } else if (m.startsWith("rc5:")) {
+                String[] parts = m.split(":");
+                if (parts.length != 3) return false;
+                int addr = parseIrByte(parts[1]);
+                int cmd = parseIrByte(parts[2]);
+                pattern = buildRc5Pattern(addr, cmd, tvIrToggle);
+            } else if ("off".equals(m)) {
+                pattern = buildRc5Pattern(0x00, 0x3D, tvIrToggle);
+            } else if ("on".equals(m)) {
+                pattern = buildRc5Pattern(0x00, 0x3F, tvIrToggle);
+            } else if ("rc6_off".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x3D, tvIrToggle);
+            } else if ("rc6_on".equals(m)) {
+                pattern = buildRc6Mode0Pattern(0x00, 0x3F, tvIrToggle);
+            } else if ("rc5_toggle".equals(m)) {
+                pattern = buildRc5Pattern(0x00, 0x0C, tvIrToggle);
+            } else {
+                pattern = buildRc6Mode0Pattern(0x00, 0x0C, tvIrToggle);
+            }
+
+            ir.transmit(36000, pattern);
+            tvIrToggle = !tvIrToggle;
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static int parseIrByte(String s) {
+        if (s == null) throw new IllegalArgumentException("empty");
+        String t = s.trim().toLowerCase();
+        if (t.startsWith("0x")) {
+            return Integer.parseInt(t.substring(2), 16) & 0xFF;
+        }
+        boolean hasHex = false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c >= 'a' && c <= 'f') { hasHex = true; break; }
+        }
+        return Integer.parseInt(t, hasHex ? 16 : 10) & 0xFF;
+    }
+
+    private static void appendIrSegment(List<Integer> list, boolean mark, int us) {
+        if (us <= 0) return;
+        if (list.isEmpty()) {
+            if (!mark) return;
+            list.add(us);
+            return;
+        }
+        boolean lastIsMark = (list.size() % 2 == 1);
+        if (lastIsMark == mark) {
+            int lastIdx = list.size() - 1;
+            list.set(lastIdx, list.get(lastIdx) + us);
+        } else {
+            list.add(us);
+        }
+    }
+
+    private static int[] toIntArray(List<Integer> list) {
+        int[] out = new int[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            out[i] = list.get(i);
+        }
+        return out;
+    }
+
+    private static int[] buildRc6Mode0Pattern(int address, int command, boolean toggle) {
+        final int T = 444;
+        List<Integer> segs = new ArrayList<Integer>(96);
+        for (int frame = 0; frame < 2; frame++) {
+            // Leader: 6T mark, 2T space
+            appendIrSegment(segs, true, 6 * T);
+            appendIrSegment(segs, false, 2 * T);
+            // Start bit (1): mark, space
+            appendIrSegment(segs, true, T);
+            appendIrSegment(segs, false, T);
+            // Mode bits (0, 0, 0): 3x space, mark
+            for (int i = 0; i < 3; i++) {
+                appendIrSegment(segs, false, T);
+                appendIrSegment(segs, true, T);
+            }
+            // Trailer / Toggle bit (double width 2T)
+            if (toggle) {
+                appendIrSegment(segs, true, 2 * T);
+                appendIrSegment(segs, false, 2 * T);
+            } else {
+                appendIrSegment(segs, false, 2 * T);
+                appendIrSegment(segs, true, 2 * T);
+            }
+            // Address (8 bits MSB -> LSB)
+            for (int b = 7; b >= 0; b--) {
+                boolean one = ((address >> b) & 1) != 0;
+                appendIrSegment(segs, one, T);
+                appendIrSegment(segs, !one, T);
+            }
+            // Command (8 bits MSB -> LSB)
+            for (int b = 7; b >= 0; b--) {
+                boolean one = ((command >> b) & 1) != 0;
+                appendIrSegment(segs, one, T);
+                appendIrSegment(segs, !one, T);
+            }
+            // Frame gap / trailing silence
+            appendIrSegment(segs, false, (frame == 0) ? 75000 : (6 * T));
+        }
+        return toIntArray(segs);
+    }
+
+    private static int[] buildRc5Pattern(int address, int command, boolean toggle) {
+        final int T = 889;
+        List<Integer> segs = new ArrayList<Integer>(64);
+        int s2 = (command < 64) ? 1 : 0;
+        int t = toggle ? 1 : 0;
+        int data = (1 << 13) | (s2 << 12) | (t << 11) | ((address & 0x1F) << 6) | (command & 0x3F);
+        for (int frame = 0; frame < 2; frame++) {
+            for (int b = 13; b >= 0; b--) {
+                boolean one = ((data >> b) & 1) != 0;
+                if (one) {
+                    appendIrSegment(segs, false, T);
+                    appendIrSegment(segs, true, T);
+                } else {
+                    appendIrSegment(segs, true, T);
+                    appendIrSegment(segs, false, T);
+                }
+            }
+            appendIrSegment(segs, false, (frame == 0) ? 89000 : (6 * T));
+        }
+        return toIntArray(segs);
     }
 
     @JavascriptInterface

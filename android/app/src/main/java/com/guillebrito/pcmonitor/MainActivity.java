@@ -25,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
@@ -136,6 +137,7 @@ public class MainActivity extends AppCompatActivity {
 
         bridge = new PCMonitorBridge(this, webView);
         bridge.applySavedBrightness();
+        handleTestIrIntent(getIntent());
         webView.addJavascriptInterface(bridge, "PCMonitorNative");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -200,6 +202,22 @@ public class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         wakeScreenForConnection();
+        handleTestIrIntent(intent);
+    }
+
+    private void handleTestIrIntent(Intent intent) {
+        if (intent == null || bridge == null) return;
+        final String testIr = intent.getStringExtra("test_ir_mode");
+        if (testIr != null && !testIr.trim().isEmpty()) {
+            intent.removeExtra("test_ir_mode");
+            final boolean ok = bridge.sendTvIr(testIr);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Toast.makeText(MainActivity.this, "IR: " + testIr + (ok ? " OK" : " ERR"), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     @SuppressWarnings("deprecation")
