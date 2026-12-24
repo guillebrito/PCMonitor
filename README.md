@@ -17,7 +17,8 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 ### 🎛️ Stream Deck + Reproductor OLED contraíble
 - **12 botones en vista normal (`4×3`)** o **18 botones (`6×3`)** al contraer el reproductor a una barra lateral minimalista.
 - Reproductor moderno con fondo difuminado, ecualizador animado, carátula y control de volumen integrado.
-- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps, webs, macros de teclado, acciones del celular y botones exclusivos para vista contraída.
+- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps (con **ícono original automático**), webs, macros de teclado, acciones del celular, **panel rápido de Bluetooth de Windows 11** y botones exclusivos para vista contraída.
+- **Estética Stealth OLED:** paleta de colores sutil por botón con brillo activo suave pensado para uso nocturno.
 - **Lanzador de juegos unificado** (Steam, Xbox, Epic, EA y Ubisoft) con favoritos y detección del juego abierto.
 - **Hub de Audio & Mezclador** y controles de energía seguros (*mantener para confirmar*).
 

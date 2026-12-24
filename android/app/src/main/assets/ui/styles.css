@@ -2527,14 +2527,15 @@
       height: clamp(22px, 6.6vh, 31px);
       border-radius: 7px;
       object-fit: contain;
-      filter: grayscale(100%) brightness(0.92) contrast(1.08);
-      opacity: 0.85;
+      filter: saturate(0.92) brightness(0.90);
+      opacity: 0.90;
       transition: filter 0.22s ease, opacity 0.22s ease;
       flex-shrink: 0;
     }
 
-    .sd-btn.is-open img.sd-app-icon {
-      filter: none;
+    .sd-btn.is-open img.sd-app-icon,
+    .sd-btn.flash img.sd-app-icon {
+      filter: saturate(1) brightness(0.98);
       opacity: 1;
     }
 
@@ -2553,7 +2554,7 @@
 
     .sd-btn.is-open span,
     .sd-btn.active-mute span {
-      color: #ffffff;
+      color: #e8f0fa;
     }
 
     .sd-btn.is-open::after {
@@ -2561,92 +2562,128 @@
       position: absolute;
       top: 6px;
       right: 6px;
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: currentColor;
-      box-shadow: 0 0 8px currentColor;
+      opacity: 0.80;
+      box-shadow: 0 0 5px currentColor;
     }
 
-    /* Idle subtle accent ONLY for Energía (Stealth Option 2) */
-    .sd-power {
-      border-color: rgba(255, 61, 87, 0.26);
-      background: linear-gradient(160deg, #140b0e 0%, #090507 100%);
-      color: #ff5c72;
+    /* ==================== STEALTH OLED IDLE PALETTE (per button) ==================== */
+    .sd-games:not(.has-color), #btn-games:not(.has-color) {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.26);
+      background: linear-gradient(160deg, #0b121c 0%, #05080d 100%);
     }
-    .sd-power span { color: #d9a3ac; }
+    .sd-games:not(.has-color) span, #btn-games:not(.has-color) span { color: #bcd5f6; }
 
-    /* Brand-matched neon glow ONLY when open / active */
-    .sd-steam.is-open {
+    .sd-stremio:not(.has-color), #btn-stremio:not(.has-color) {
+      color: #a78bfa;
+      border-color: rgba(167, 139, 250, 0.26);
+      background: linear-gradient(160deg, #110d1b 0%, #07050c 100%);
+    }
+    .sd-stremio:not(.has-color) span, #btn-stremio:not(.has-color) span { color: #d1c4f5; }
+
+    .sd-ytmusic:not(.has-color), #btn-ytmusic:not(.has-color) {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.26);
+      background: linear-gradient(160deg, #180b0d 0%, #0a0506 100%);
+    }
+    .sd-ytmusic:not(.has-color) span, #btn-ytmusic:not(.has-color) span { color: #eabebe; }
+
+    #btn-macro_61d6979f:not(.has-color) {
+      color: #fb923c;
+      border-color: rgba(251, 146, 60, 0.26);
+      background: linear-gradient(160deg, #181008 0%, #0a0604 100%);
+    }
+    #btn-macro_61d6979f:not(.has-color) span { color: #ebd0b5; }
+
+    #btn-pip:not(.has-color) {
+      color: #c084fc;
+      border-color: rgba(192, 132, 252, 0.25);
+      background: linear-gradient(160deg, #130c1a 0%, #08050b 100%);
+    }
+    #btn-pip:not(.has-color) span { color: #d8c1f0; }
+
+    #btn-phone_dim:not(.has-color) {
+      color: #818cf8;
+      border-color: rgba(129, 140, 248, 0.25);
+      background: linear-gradient(160deg, #0d0e1a 0%, #05060b 100%);
+    }
+    #btn-phone_dim:not(.has-color) span { color: #c4c8ef; }
+
+    .sd-discord:not(.has-color), #btn-discord:not(.has-color) {
+      color: #7c8cff;
+      border-color: rgba(124, 140, 255, 0.26);
+      background: linear-gradient(160deg, #0c0f1d 0%, #05060c 100%);
+    }
+    .sd-discord:not(.has-color) span, #btn-discord:not(.has-color) span { color: #c5cbf5; }
+
+    .sd-mic:not(.has-color), #micBtn:not(.has-color) {
+      color: #2dd4bf;
+      border-color: rgba(45, 212, 191, 0.25);
+      background: linear-gradient(160deg, #071413 0%, #040909 100%);
+    }
+    .sd-mic:not(.has-color) span, #micBtn:not(.has-color) span { color: #b5e4dc; }
+
+    #btn-switchaudio:not(.has-color) {
+      color: #fcd34d;
+      border-color: rgba(252, 211, 77, 0.25);
+      background: linear-gradient(160deg, #161209 0%, #090704 100%);
+    }
+    #btn-switchaudio:not(.has-color) span { color: #e8dbb3; }
+
+    #btn-snip:not(.has-color) {
       color: #38bdf8;
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.20);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.42), inset 0 0 14px rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.25);
+      background: linear-gradient(160deg, #09131a 0%, #04080c 100%);
     }
+    #btn-snip:not(.has-color) span { color: #bae0f2; }
 
-    .sd-swgoh.is-open {
-      color: var(--swgoh-accent, #38bdf8);
-      border-color: var(--swgoh-accent, #38bdf8);
-      background: var(--swgoh-bg, rgba(56, 189, 248, 0.20));
-      box-shadow: 0 0 18px var(--swgoh-glow, rgba(56, 189, 248, 0.42)), inset 0 0 14px var(--swgoh-bg, rgba(56, 189, 248, 0.18));
+    #btn-custom_antigravity:not(.has-color) {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.26);
+      background: linear-gradient(160deg, #0a111c 0%, #04070d 100%);
     }
+    #btn-custom_antigravity:not(.has-color) span { color: #bed5f5; }
 
-    .sd-stremio.is-open {
-      color: #a855f7;
-      border-color: #a855f7;
-      background: rgba(168, 85, 247, 0.22);
-      box-shadow: 0 0 18px rgba(168, 85, 247, 0.45), inset 0 0 14px rgba(168, 85, 247, 0.20);
+    .sd-task:not(.has-color), #btn-taskmgr:not(.has-color) {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.25);
+      background: linear-gradient(160deg, #071510 0%, #040907 100%);
     }
+    .sd-task:not(.has-color) span, #btn-taskmgr:not(.has-color) span { color: #b5e4d1; }
 
-    .sd-ytmusic.is-open {
-      color: #ff2e55;
-      border-color: #ff2e55;
-      background: rgba(255, 46, 85, 0.22);
-      box-shadow: 0 0 18px rgba(255, 46, 85, 0.45), inset 0 0 14px rgba(255, 46, 85, 0.20);
+    #btn-bluetooth:not(.has-color) {
+      color: #3b82f6;
+      border-color: rgba(59, 130, 246, 0.28);
+      background: linear-gradient(160deg, #081220 0%, #04080e 100%);
     }
+    #btn-bluetooth:not(.has-color) span { color: #b8d3f7; }
 
-    .sd-discord.is-open {
-      color: #5865f2;
-      border-color: #6c77ff;
-      background: rgba(88, 101, 242, 0.24);
-      box-shadow: 0 0 18px rgba(88, 101, 242, 0.48), inset 0 0 14px rgba(88, 101, 242, 0.22);
+    #btn-phone_flashlight:not(.has-color) {
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.25);
+      background: linear-gradient(160deg, #161408 0%, #090803 100%);
     }
+    #btn-phone_flashlight:not(.has-color) span { color: #ece3b0; }
 
-    .sd-discord.is-voice {
-      color: #00e676;
-      border-color: #00e676;
-      background: rgba(0, 230, 118, 0.20);
-      box-shadow: 0 0 18px rgba(0, 230, 118, 0.48), inset 0 0 14px rgba(0, 230, 118, 0.20);
+    #btn-phone_tv_power:not(.has-color) {
+      color: #22d3ee;
+      border-color: rgba(34, 211, 238, 0.28);
+      background: linear-gradient(160deg, #081418 0%, #04090c 100%);
     }
+    #btn-phone_tv_power:not(.has-color) span { color: #b2e6f0; }
+    #btn-phone_tv_power:not(.has-color) svg { color: #22d3ee; }
 
-    .sd-discord.is-voice-deaf {
-      color: #ff3d57;
-      border-color: #ff3d57;
-      background: rgba(255, 61, 87, 0.24);
-      box-shadow: 0 0 18px rgba(255, 61, 87, 0.52), inset 0 0 14px rgba(255, 61, 87, 0.22);
+    #btn-phone_usbtether:not(.has-color) {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.26);
+      background: linear-gradient(160deg, #08150d 0%, #040906 100%);
     }
+    #btn-phone_usbtether:not(.has-color) span { color: #bbe8cb; }
 
-    .sd-task.is-open {
-      color: #00e5ff;
-      border-color: #00e5ff;
-      background: rgba(0, 229, 255, 0.18);
-      box-shadow: 0 0 18px rgba(0, 229, 255, 0.38), inset 0 0 14px rgba(0, 229, 255, 0.16);
-    }
-
-    .sd-mic.active-mute {
-      color: #ff3d57;
-      border-color: #ff3d57;
-      background: rgba(255, 61, 87, 0.26);
-      box-shadow: 0 0 18px rgba(255, 61, 87, 0.48), inset 0 0 14px rgba(255, 61, 87, 0.22);
-    }
-
-    /* Tactile flash pulse */
-    .sd-audio-hub.flash {
-      color: #fbbf24;
-      border-color: #fbbf24;
-      background: rgba(245, 158, 11, 0.28);
-      box-shadow: 0 0 20px rgba(245, 158, 11, 0.50), inset 0 0 14px rgba(245, 158, 11, 0.22);
-    }
     .sd-audio-hub {
       color: #fbbf24;
       border-color: rgba(245, 158, 11, 0.28);
@@ -2654,28 +2691,206 @@
     }
     .sd-audio-hub span { color: #e5d2a1; }
     .sd-audio-hub svg { color: #fbbf24; }
+
     .sd-screenshot {
       color: #38bdf8;
       border-color: rgba(56, 189, 248, 0.24);
       background: linear-gradient(160deg, #0b1218 0%, #05090d 100%);
     }
     .sd-screenshot span { color: #bfd9eb; }
+
+    .sd-power {
+      border-color: rgba(255, 61, 87, 0.26);
+      background: linear-gradient(160deg, #140b0e 0%, #090507 100%);
+      color: #ff5c72;
+    }
+    .sd-power span { color: #d9a3ac; }
+
+    #btn-desktop:not(.has-color) {
+      color: #7dd3fc;
+      border-color: rgba(125, 211, 252, 0.24);
+      background: linear-gradient(160deg, #0a131a 0%, #04080c 100%);
+    }
+    #btn-desktop:not(.has-color) span { color: #c7e4f5; }
+
+    #btn-settings:not(.has-color) {
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.24);
+      background: linear-gradient(160deg, #0b121b 0%, #05080d 100%);
+    }
+    #btn-settings:not(.has-color) span { color: #c6dcf7; }
+
+    #btn-preset_whatsapp:not(.has-color) {
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.26);
+      background: linear-gradient(160deg, #07150c 0%, #030905 100%);
+    }
+    #btn-preset_whatsapp:not(.has-color) span { color: #b5e6c5; }
+
+    #btn-clipboard:not(.has-color) {
+      color: #a5b4fc;
+      border-color: rgba(165, 180, 252, 0.24);
+      background: linear-gradient(160deg, #0e101b 0%, #06070c 100%);
+    }
+    #btn-clipboard:not(.has-color) span { color: #cfd6f7; }
+
+    #btn-phone_bright:not(.has-color) {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.25);
+      background: linear-gradient(160deg, #161209 0%, #090704 100%);
+    }
+    #btn-phone_bright:not(.has-color) span { color: #e8d6a8; }
+
+    #btn-volmute:not(.has-color) {
+      color: #fb7185;
+      border-color: rgba(251, 113, 133, 0.25);
+      background: linear-gradient(160deg, #170b0f 0%, #0a0507 100%);
+    }
+    #btn-volmute:not(.has-color) span { color: #ecc0c8; }
+
+    /* Softer brand-matched glow when open / active / pressed */
+    .sd-steam.is-open, #btn-games.is-open {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.62);
+      background: rgba(96, 165, 250, 0.11);
+      box-shadow: 0 0 10px rgba(96, 165, 250, 0.22), inset 0 0 8px rgba(96, 165, 250, 0.10);
+    }
+
+    .sd-swgoh.is-open {
+      color: var(--swgoh-accent, #38bdf8);
+      border-color: var(--swgoh-accent, #38bdf8);
+      background: var(--swgoh-bg, rgba(56, 189, 248, 0.11));
+      box-shadow: 0 0 10px var(--swgoh-glow, rgba(56, 189, 248, 0.22)), inset 0 0 8px var(--swgoh-bg, rgba(56, 189, 248, 0.10));
+    }
+
+    .sd-stremio.is-open, #btn-stremio.is-open {
+      color: #a78bfa;
+      border-color: rgba(167, 139, 250, 0.62);
+      background: rgba(167, 139, 250, 0.12);
+      box-shadow: 0 0 10px rgba(167, 139, 250, 0.22), inset 0 0 8px rgba(167, 139, 250, 0.10);
+    }
+
+    .sd-ytmusic.is-open, #btn-ytmusic.is-open {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.62);
+      background: rgba(248, 113, 113, 0.12);
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.22), inset 0 0 8px rgba(248, 113, 113, 0.10);
+    }
+
+    .sd-discord.is-open, #btn-discord.is-open {
+      color: #7c8cff;
+      border-color: rgba(124, 140, 255, 0.64);
+      background: rgba(124, 140, 255, 0.12);
+      box-shadow: 0 0 10px rgba(124, 140, 255, 0.23), inset 0 0 8px rgba(124, 140, 255, 0.10);
+    }
+
+    .sd-discord.is-voice, #btn-discord.is-voice {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.62);
+      background: rgba(52, 211, 153, 0.11);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.22), inset 0 0 8px rgba(52, 211, 153, 0.10);
+    }
+
+    .sd-discord.is-voice-deaf, #btn-discord.is-voice-deaf {
+      color: #ff5c72;
+      border-color: rgba(255, 92, 114, 0.64);
+      background: rgba(255, 92, 114, 0.12);
+      box-shadow: 0 0 10px rgba(255, 92, 114, 0.24), inset 0 0 8px rgba(255, 92, 114, 0.10);
+    }
+
+    .sd-task.is-open, #btn-taskmgr.is-open {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.60);
+      background: rgba(52, 211, 153, 0.11);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.20), inset 0 0 8px rgba(52, 211, 153, 0.09);
+    }
+
+    .sd-mic.active-mute, #micBtn.active-mute {
+      color: #ff5c72;
+      border-color: rgba(255, 92, 114, 0.64);
+      background: rgba(255, 92, 114, 0.13);
+      box-shadow: 0 0 10px rgba(255, 92, 114, 0.23), inset 0 0 8px rgba(255, 92, 114, 0.10);
+    }
+
+    #btn-phone_usbtether:not(.has-color).is-open {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.62);
+      background: rgba(74, 222, 128, 0.11);
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.22), inset 0 0 8px rgba(74, 222, 128, 0.10);
+    }
+    #btn-phone_dim:not(.has-color).is-open {
+      color: #818cf8;
+      border-color: rgba(129, 140, 248, 0.62);
+      background: rgba(129, 140, 248, 0.12);
+      box-shadow: 0 0 10px rgba(129, 140, 248, 0.22), inset 0 0 8px rgba(129, 140, 248, 0.10);
+    }
+    #btn-phone_flashlight:not(.has-color).is-open {
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.60);
+      background: rgba(253, 224, 71, 0.11);
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.22), inset 0 0 8px rgba(253, 224, 71, 0.09);
+    }
+    #btn-bluetooth:not(.has-color).flash {
+      color: #3b82f6;
+      border-color: rgba(59, 130, 246, 0.64);
+      background: rgba(59, 130, 246, 0.13);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.23), inset 0 0 8px rgba(59, 130, 246, 0.10);
+    }
+
+    /* Softer tactile flash pulse */
+    .sd-audio-hub.flash {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.64);
+      background: rgba(245, 158, 11, 0.13);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.24), inset 0 0 8px rgba(245, 158, 11, 0.10);
+    }
     .sd-screenshot.flash {
       color: #38bdf8;
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.26);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), inset 0 0 14px rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.62);
+      background: rgba(56, 189, 248, 0.12);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.22), inset 0 0 8px rgba(56, 189, 248, 0.10);
+    }
+    .sd-power.flash {
+      color: #ff5c72;
+      border-color: rgba(255, 92, 114, 0.62);
+      background: rgba(255, 92, 114, 0.12);
+      box-shadow: 0 0 10px rgba(255, 92, 114, 0.22), inset 0 0 8px rgba(255, 92, 114, 0.10);
+    }
+    #btn-phone_tv_power:not(.has-color).flash {
+      color: #22d3ee;
+      border-color: rgba(34, 211, 238, 0.64);
+      background: rgba(34, 211, 238, 0.13);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.23), inset 0 0 8px rgba(34, 211, 238, 0.10);
+    }
+    #btn-custom_antigravity:not(.has-color).is-open,
+    #btn-custom_antigravity:not(.has-color).flash {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.62);
+      background: rgba(96, 165, 250, 0.12);
+      box-shadow: 0 0 10px rgba(96, 165, 250, 0.22), inset 0 0 8px rgba(96, 165, 250, 0.10);
+    }
+    #btn-macro_61d6979f:not(.has-color).flash {
+      color: #fb923c;
+      border-color: rgba(251, 146, 60, 0.62);
+      background: rgba(251, 146, 60, 0.12);
+      box-shadow: 0 0 10px rgba(251, 146, 60, 0.22), inset 0 0 8px rgba(251, 146, 60, 0.10);
+    }
+    #btn-preset_whatsapp:not(.has-color).flash {
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.62);
+      background: rgba(34, 197, 94, 0.12);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.22), inset 0 0 8px rgba(34, 197, 94, 0.10);
     }
     .sd-custom.is-open {
       color: var(--cyan);
-      border-color: var(--cyan);
-      background: rgba(0, 229, 255, 0.16);
-      box-shadow: 0 0 16px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.14);
+      border-color: rgba(0, 229, 255, 0.58);
+      background: rgba(0, 229, 255, 0.10);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.20), inset 0 0 8px rgba(0, 229, 255, 0.09);
     }
     .sd-custom.flash {
-      color: #ffffff;
-      border-color: var(--cyan);
-      background: rgba(0, 229, 255, 0.26);
+      color: #e8f0fa;
+      border-color: rgba(0, 229, 255, 0.60);
+      background: rgba(0, 229, 255, 0.13);
     }
     .sd-free {
       border: 1.5px dashed rgba(255, 255, 255, 0.22);
@@ -2687,7 +2902,7 @@
       border-color: rgba(255, 255, 255, 0.4);
       background: rgba(255, 255, 255, 0.06);
     }
-    .sd-btn.flash span { color: #ffffff; }
+    .sd-btn.flash span { color: #e8f0fa; }
 
     /* Power Modal */
     .power-modal-box {
@@ -5816,9 +6031,9 @@
 .sd-custom.has-color.is-open {
   border-color: var(--bc);
   background: var(--bc-bg);
-  box-shadow: 0 0 16px var(--bc-glow), inset 0 0 12px var(--bc-bg);
+  box-shadow: 0 0 10px var(--bc-glow), inset 0 0 8px var(--bc-bg);
 }
-.sd-custom img.sd-app-icon { filter: none; opacity: 0.92; }
+.sd-custom img.sd-app-icon { filter: saturate(0.92) brightness(0.90); opacity: 0.90; }
 
 .stadium-events-drawer {
   position: absolute;
@@ -6088,11 +6303,11 @@
 body.app-hidden .game-running-pill::before {
   animation-play-state: paused !important;
 }
-#btn-games.is-open[data-running-plat="steam"] { color: #66c0f4; border-color: #66c0f4; background: rgba(102, 192, 244, 0.2); box-shadow: 0 0 18px rgba(102, 192, 244, 0.45), inset 0 0 12px rgba(102, 192, 244, 0.16); }
-#btn-games.is-open[data-running-plat="xbox"] { color: #4ade80; border-color: #4ade80; background: rgba(74, 222, 128, 0.2); box-shadow: 0 0 18px rgba(74, 222, 128, 0.45), inset 0 0 12px rgba(74, 222, 128, 0.16); }
-#btn-games.is-open[data-running-plat="epic"] { color: #f5f5f5; border-color: #f5f5f5; background: rgba(245, 245, 245, 0.18); box-shadow: 0 0 18px rgba(245, 245, 245, 0.4), inset 0 0 12px rgba(245, 245, 245, 0.14); }
-#btn-games.is-open[data-running-plat="ea"] { color: #ff5c5c; border-color: #ff5c5c; background: rgba(255, 92, 92, 0.22); box-shadow: 0 0 18px rgba(255, 92, 92, 0.48), inset 0 0 12px rgba(255, 92, 92, 0.18); }
-#btn-games.is-open[data-running-plat="ubisoft"] { color: #38bdf8; border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), inset 0 0 12px rgba(56, 189, 248, 0.18); }
+#btn-games.is-open[data-running-plat="steam"] { color: #66c0f4; border-color: rgba(102, 192, 244, 0.64); background: rgba(102, 192, 244, 0.11); box-shadow: 0 0 10px rgba(102, 192, 244, 0.22), inset 0 0 8px rgba(102, 192, 244, 0.10); }
+#btn-games.is-open[data-running-plat="xbox"] { color: #4ade80; border-color: rgba(74, 222, 128, 0.64); background: rgba(74, 222, 128, 0.11); box-shadow: 0 0 10px rgba(74, 222, 128, 0.22), inset 0 0 8px rgba(74, 222, 128, 0.10); }
+#btn-games.is-open[data-running-plat="epic"] { color: #e2e8f0; border-color: rgba(226, 232, 240, 0.60); background: rgba(226, 232, 240, 0.10); box-shadow: 0 0 10px rgba(226, 232, 240, 0.20), inset 0 0 8px rgba(226, 232, 240, 0.09); }
+#btn-games.is-open[data-running-plat="ea"] { color: #ff5c5c; border-color: rgba(255, 92, 92, 0.64); background: rgba(255, 92, 92, 0.12); box-shadow: 0 0 10px rgba(255, 92, 92, 0.23), inset 0 0 8px rgba(255, 92, 92, 0.10); }
+#btn-games.is-open[data-running-plat="ubisoft"] { color: #38bdf8; border-color: rgba(56, 189, 248, 0.64); background: rgba(56, 189, 248, 0.12); box-shadow: 0 0 10px rgba(56, 189, 248, 0.23), inset 0 0 8px rgba(56, 189, 248, 0.10); }
 
 /* Unified IR Remote Modal (TV Philips + Aire Philco/Gree) */
 .power-modal-box.ir-remote-box {

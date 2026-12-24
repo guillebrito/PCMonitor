@@ -418,6 +418,7 @@ namespace PCMonitor
             AllPresets.Add(new ButtonPreset("calc", "Calculadora", "Sistema", "Abre la Calculadora de Windows", "builtin", "", "calc"));
             AllPresets.Add(new ButtonPreset("notepad", "Bloc de Notas", "Sistema", "Abre el Bloc de notas", "builtin", "", "notepad"));
             AllPresets.Add(new ButtonPreset("settings", "Ajustes Win", "Sistema", "Abre la Configuración de Windows", "builtin", "", "settings"));
+            AllPresets.Add(new ButtonPreset("bluetooth", "Bluetooth", "Sistema", "Abre el panel rápido de Bluetooth de Windows 11", "builtin", "", "bluetooth"));
 
             // Audio
             AllPresets.Add(new ButtonPreset("audiohub", "Audio", "Audio", "Abre el Hub de Salidas de Audio y Mezclador", "builtin", "", "audiohub"));

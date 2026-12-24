@@ -648,7 +648,8 @@
       phone_screenoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
       phone_screenshot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
       phone_notifs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
-      phone_tv_power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.2a5.5 5.5 0 0 1 7 0"/><path d="M6.2 2.8a9 9 0 0 1 11.6 0"/><rect x="7" y="7.5" width="10" height="14.5" rx="2.5"/><circle cx="12" cy="11.2" r="1.25"/><line x1="10" y1="15" x2="14" y2="15"/><line x1="10" y1="18.2" x2="14" y2="18.2"/></svg>'
+      phone_tv_power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.2a5.5 5.5 0 0 1 7 0"/><path d="M6.2 2.8a9 9 0 0 1 11.6 0"/><rect x="7" y="7.5" width="10" height="14.5" rx="2.5"/><circle cx="12" cy="11.2" r="1.25"/><line x1="10" y1="15" x2="14" y2="15"/><line x1="10" y1="18.2" x2="14" y2="18.2"/></svg>',
+      bluetooth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>'
     };
 
     const APP_FALLBACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>';
@@ -1082,6 +1083,38 @@
       runAction(key);
     }
 
+    const BUILTIN_NATIVE_ICON_IDS = new Set(['stremio', 'ytmusic', 'discord', 'taskmgr', 'explorer', 'calc', 'notepad']);
+
+    function ensureBuiltinNativeIcon(el, key) {
+      if (!el || !BUILTIN_NATIVE_ICON_IDS.has(key)) return;
+      const existingImg = el.querySelector('img.sd-builtin-icon');
+      const svg = el.querySelector('svg');
+      if (existingImg) {
+        if (existingImg.complete && existingImg.naturalWidth > 0) {
+          existingImg.style.display = '';
+          if (svg) svg.style.display = 'none';
+        }
+        return;
+      }
+      const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(key)));
+      if (!src) return;
+      const img = document.createElement('img');
+      img.className = 'sd-app-icon sd-builtin-icon';
+      img.setAttribute('data-icon-id', key);
+      img.alt = '';
+      img.style.display = 'none';
+      img.onload = function () {
+        img.style.display = '';
+        if (svg) svg.style.display = 'none';
+      };
+      img.onerror = function () {
+        img.style.display = 'none';
+        if (svg) svg.style.display = '';
+      };
+      img.src = src;
+      el.insertBefore(img, svg || el.firstChild);
+    }
+
     function applyButtonColor(el, hex) {
       const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
       if (!m) return;
@@ -1090,16 +1123,24 @@
       const lr = Math.round(r + (255 - r) * 0.45), lg = Math.round(g + (255 - g) * 0.45), lb = Math.round(b + (255 - b) * 0.45);
       el.classList.add('has-color');
       el.style.setProperty('--bc', `rgb(${r}, ${g}, ${b})`);
-      el.style.setProperty('--bc-border', `rgba(${r}, ${g}, ${b}, 0.55)`);
+      el.style.setProperty('--bc-border', `rgba(${r}, ${g}, ${b}, 0.38)`);
       el.style.setProperty('--bc-text', `rgb(${lr}, ${lg}, ${lb})`);
-      el.style.setProperty('--bc-bg', `rgba(${r}, ${g}, ${b}, 0.2)`);
-      el.style.setProperty('--bc-glow', `rgba(${r}, ${g}, ${b}, 0.45)`);
+      el.style.setProperty('--bc-bg', `rgba(${r}, ${g}, ${b}, 0.12)`);
+      el.style.setProperty('--bc-glow', `rgba(${r}, ${g}, ${b}, 0.22)`);
     }
 
     function buildCustomButtonIconHtml(btn) {
       const rawIcon = String(btn.icon || '').trim().replace(/^["']+|["']+$/g, '');
       const iconKey = String(rawIcon || btn.id || '').trim().toLowerCase();
       const kindLc = String(btn.kind || '').toLowerCase();
+      if (BUILTIN_NATIVE_ICON_IDS.has(iconKey)) {
+        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(iconKey)));
+        const fallbackSvg = PRESET_ICON_SVGS[iconKey] || APP_FALLBACK_SVG;
+        if (src) {
+          return `<img class="sd-app-icon sd-builtin-icon" data-icon-id="${escMd(iconKey)}" src="${escMd(src)}" alt="" style="display:none;" onload="this.style.display=''; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='none';" onerror="this.style.display='none'; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='';" />${fallbackSvg}`;
+        }
+        return fallbackSvg;
+      }
       if (PRESET_ICON_SVGS[iconKey]) return PRESET_ICON_SVGS[iconKey];
       if (rawIcon && (/^[a-z]:[\\/]/i.test(rawIcon) || /\.(exe|ico|png|dll|lnk)$/i.test(rawIcon))) {
         const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id)));
@@ -1153,6 +1194,7 @@
 
           const labelSpan = (key === 'mutemic') ? null : el.querySelector('span');
           if (labelSpan && b.label) labelSpan.textContent = b.label;
+          ensureBuiltinNativeIcon(el, key);
           if (b.color) applyButtonColor(el, b.color);
           else clearButtonColor(el);
           frag.appendChild(el);

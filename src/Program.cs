@@ -875,6 +875,17 @@ namespace PCMonitor
                     }
                     finally { DestroyIcon(hIcons[0]); }
                 }
+                if (bmp == null && exePath.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        using (Icon ico = new Icon(exePath, 128, 128))
+                        {
+                            bmp = ico.ToBitmap();
+                        }
+                    }
+                    catch { }
+                }
                 if (bmp == null)
                 {
                     using (Icon ico = Icon.ExtractAssociatedIcon(exePath))
@@ -896,25 +907,94 @@ namespace PCMonitor
             return null;
         }
 
+        private static string ResolveBuiltinAppIconPath(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            string key = id.Trim().ToLowerInvariant();
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (key == "stremio")
+            {
+                if (!string.IsNullOrEmpty(AppConfig.StremioPath) && File.Exists(AppConfig.StremioPath))
+                    return AppConfig.StremioPath;
+                return "";
+            }
+            if (key == "discord")
+            {
+                string ico = Path.Combine(localApp, @"Discord\app.ico");
+                if (File.Exists(ico)) return ico;
+                string exe = Path.Combine(localApp, @"Discord\Discord.exe");
+                if (File.Exists(exe)) return exe;
+                return "";
+            }
+            if (key == "ytmusic")
+            {
+                string waRoot = Path.Combine(localApp, @"Google\Chrome\User Data\Default\Web Applications");
+                string exact = Path.Combine(waRoot, @"_crx_cinhimbnkkaeohfgghhklpknlkffjgod\YouTube Music.ico");
+                if (File.Exists(exact)) return exact;
+                try
+                {
+                    if (Directory.Exists(waRoot))
+                    {
+                        string[] subdirs = Directory.GetDirectories(waRoot);
+                        for (int i = 0; i < subdirs.Length; i++)
+                        {
+                            string[] matches = Directory.GetFiles(subdirs[i], "*YouTube Music*.ico");
+                            if (matches.Length > 0 && File.Exists(matches[0])) return matches[0];
+                        }
+                    }
+                }
+                catch { }
+                return "";
+            }
+            if (key == "taskmgr")
+            {
+                string p = @"C:\Windows\System32\Taskmgr.exe";
+                return File.Exists(p) ? p : "";
+            }
+            if (key == "explorer")
+            {
+                string p = @"C:\Windows\explorer.exe";
+                return File.Exists(p) ? p : "";
+            }
+            if (key == "calc")
+            {
+                string p = @"C:\Windows\System32\calc.exe";
+                return File.Exists(p) ? p : "";
+            }
+            if (key == "notepad")
+            {
+                string p = @"C:\Windows\System32\notepad.exe";
+                return File.Exists(p) ? p : "";
+            }
+            return "";
+        }
+
         private static byte[] GetCustomButtonIconPng(string btnId)
         {
             if (string.IsNullOrEmpty(btnId)) return null;
-            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(btnId.Trim());
-            if (btn == null) return null;
+            string cleanId = btnId.Trim();
+            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(cleanId);
 
             string sourcePath = "";
-            string iconPath = (btn.Icon ?? "").Trim().Trim('"', '\'');
-            if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+            if (btn != null)
             {
-                sourcePath = iconPath;
-            }
-            else if (string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase))
-            {
-                string targetPath = (btn.Target ?? "").Trim().Trim('"', '\'');
-                if (!string.IsNullOrEmpty(targetPath) && File.Exists(targetPath))
+                string iconPath = (btn.Icon ?? "").Trim().Trim('"', '\'');
+                if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
                 {
-                    sourcePath = targetPath;
+                    sourcePath = iconPath;
                 }
+                else if (string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase))
+                {
+                    string targetPath = (btn.Target ?? "").Trim().Trim('"', '\'');
+                    if (!string.IsNullOrEmpty(targetPath) && File.Exists(targetPath))
+                    {
+                        sourcePath = targetPath;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(sourcePath))
+            {
+                sourcePath = ResolveBuiltinAppIconPath(btn != null ? btn.Id : cleanId);
             }
             if (string.IsNullOrEmpty(sourcePath)) return null;
 
@@ -1401,6 +1481,13 @@ namespace PCMonitor
                     setPsi.UseShellExecute = true;
                     StartDetached(setPsi);
                     return "{\"ok\":true,\"message\":\"Abriendo Configuración\"}";
+                }
+                if (id == "bluetooth")
+                {
+                    ProcessStartInfo btPsi = new ProcessStartInfo("explorer.exe", "ms-actioncenter:controlcenter/bluetooth");
+                    btPsi.UseShellExecute = true;
+                    StartDetached(btPsi);
+                    return "{\"ok\":true,\"message\":\"Menú Bluetooth\"}";
                 }
                 if (id == "xbox")
                 {

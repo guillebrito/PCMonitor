@@ -215,6 +215,17 @@
     }
 
     function syncSwgohIconSrc(forceReload) {
+      if (IS_NATIVE_APK) {
+        document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (appImg) {
+          const iconId = appImg.getAttribute('data-icon-id');
+          if (!iconId) return;
+          const appUrl = apiUrl('/api/icon/custom?id=' + encodeURIComponent(iconId));
+          if (!appUrl) return;
+          if (forceReload || !appImg.complete || appImg.naturalWidth === 0) {
+            appImg.src = appUrl + (forceReload ? ('?t=' + Date.now()) : '');
+          }
+        });
+      }
       const img = document.getElementById('swgohIconImg');
       const fb = document.getElementById('swgohFallbackSvg');
       if (!img || !IS_NATIVE_APK) return;
