@@ -172,7 +172,7 @@
       if (voiceDangerTimer) {
         clearVoiceDangerCountdown();
         setVoiceOverlayState('ok', 'Cancelado', 'Acción de energía cancelada', '', 1500);
-        nativeVibrate('default', [20]);
+        nativeVibrate('voice_soft', [18]);
         return;
       }
       voiceIsListening = false;
@@ -408,6 +408,8 @@
       spotify: ['spotify'],
       youtube: ['youtube', 'yt'],
       twitch: ['twitch'],
+      downloads: ['descargas', 'downloads'],
+      swgoh: ['swgoh', 'star wars'],
       steam: ['steam'],
       xbox: ['xbox'],
       epic: ['epic', 'epic games'],
@@ -417,14 +419,56 @@
       switchaudio: ['salida de audio', 'cambiar audio', 'switch audio']
     };
 
-    function executeDeckButtonMatch(btn) {
+    function executeDeckButtonMatch(btn, mode) {
       const key = String(btn.id || '');
       const kind = String(btn.kind || '').toLowerCase();
-      if (key === 'games' || key === 'steam') {
+      const actMode = (mode === 'close') ? 'close' : 'open';
+      const label = String(btn.label || key);
+
+      if (actMode === 'close') {
+        if (key === 'games') {
+          if (typeof closeGamesModal === 'function') closeGamesModal();
+          return { ok: true, message: 'Cerrando Juegos' };
+        }
+        if (key === 'audiohub') {
+          if (typeof closeAudioHubModal === 'function') closeAudioHubModal();
+          return { ok: true, message: 'Cerrando Audio Hub' };
+        }
+        if (key === 'bluetooth') {
+          if (typeof closeBluetoothModal === 'function') closeBluetoothModal();
+          return { ok: true, message: 'Cerrando Bluetooth' };
+        }
+        if (key === 'power') {
+          if (typeof closePowerModal === 'function') closePowerModal();
+          return { ok: true, message: 'Cerrando Energía' };
+        }
+        if (key === 'discordvoice') {
+          if (typeof closeDiscordModal === 'function') closeDiscordModal();
+          return { ok: true, message: 'Cerrando Discord' };
+        }
+        if (key.indexOf('phone_') === 0) {
+          return { ok: false, message: 'No puedo cerrar ' + label };
+        }
+        if (isPcOfflineNow()) return offlineErrResult('no puedo cerrar ' + label);
+        if (typeof runAction === 'function') {
+          const p = runAction(key, 'close');
+          if (p && typeof p.then === 'function') {
+            p.then(function (d) {
+              if (d && d.message && !voiceIsListening && !voiceDangerTimer) {
+                setVoiceOverlayState(d.ok === false ? 'error' : 'ok', d.ok === false ? 'No disponible' : 'Listo', d.message, '', 2400);
+              }
+            });
+          }
+          return { ok: true, message: 'Cerrando ' + label };
+        }
+        return { ok: false, message: 'No se pudo cerrar ' + label };
+      }
+
+      if (key === 'games') {
         if (typeof openGamesModal === 'function') openGamesModal();
         return { ok: true, message: 'Abriendo Juegos' };
       }
-      if (key === 'discord' || key === 'discordvoice') {
+      if (key === 'discordvoice') {
         if (typeof openDiscordModal === 'function') openDiscordModal();
         return { ok: true, message: 'Abriendo Discord' };
       }
@@ -449,15 +493,22 @@
       }
       if (key.indexOf('phone_') === 0 && typeof handlePhoneDeckAction === 'function') {
         handlePhoneDeckAction(key, document.getElementById('btn-' + key));
-        return { ok: true, message: btn.label || key };
+        return { ok: true, message: label };
       }
-      if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + (btn.label || key));
+      if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + label);
       if (typeof runAction === 'function') {
-        runAction(key);
-        return { ok: true, message: 'Abriendo ' + (btn.label || key) };
+        const p = runAction(key, 'open');
+        if (p && typeof p.then === 'function') {
+          p.then(function (d) {
+            if (d && d.message && !voiceIsListening && !voiceDangerTimer) {
+              setVoiceOverlayState(d.ok === false ? 'error' : 'ok', d.ok === false ? 'No disponible' : 'Listo', d.message, '', 2400);
+            }
+          });
+        }
+        return { ok: true, message: 'Abriendo ' + label };
       }
       if (kind === 'url' || kind === 'app') {
-        return { ok: false, message: 'No se pudo ejecutar ' + (btn.label || key) };
+        return { ok: false, message: 'No se pudo ejecutar ' + label };
       }
       return { ok: false, message: 'Acción no disponible' };
     }
@@ -1222,6 +1273,43 @@
         };
       }
 
+      // Close app (runs after Discord leave-voice so "salí de voz" keeps working)
+      m = s.match(/^(?:cerra|cerrar|cierra|termina|terminar|mata|matar|corta|cortar)\s+(.+)$/);
+      if (!m) {
+        const leaveM = s.match(/^(?:sali|salir)\s+(?:de|del)\s+(.+)$/);
+        if (leaveM) {
+          const lt = leaveM[1].replace(/^(?:el|la|los|las|un|una)\s+/g, '').trim();
+          if (lt && lt !== 'voz' && lt !== 'llamada' && lt !== 'canal' && lt !== 'discord') {
+            m = leaveM;
+          }
+        }
+      }
+      if (m) {
+        const closeTarget = m[1].replace(/^(?:el|la|los|las|un|una|a|al)\s+/g, '').trim();
+        if (closeTarget) {
+          return {
+            matched: true,
+            run: function () {
+              const btn = findCustomButtonByVoiceTarget(closeTarget);
+              if (btn) return executeDeckButtonMatch(btn, 'close');
+
+              if (isPcOfflineNow()) return offlineErrResult('no puedo cerrar ' + closeTarget);
+
+              const builtinKeys = Object.keys(VOICE_APP_ALIASES);
+              for (let i = 0; i < builtinKeys.length; i++) {
+                const bk = builtinKeys[i];
+                const aliases = VOICE_APP_ALIASES[bk];
+                if (bk === closeTarget || (aliases && aliases.indexOf(closeTarget) !== -1)) {
+                  return executeDeckButtonMatch({ id: bk, label: closeTarget, kind: 'app' }, 'close');
+                }
+              }
+
+              return { ok: false, message: 'No encontré "' + closeTarget + '" en la botonera ni apps' };
+            }
+          };
+        }
+      }
+
       // Open / Launch target (dynamic custom buttons -> games library -> built-in aliases)
       m = s.match(/^(?:abri|abrir|abre|inicia|iniciar|pone|poner|ejecuta|ejecutar|lanza|lanzar|juga|jugar)\s+(.+)$/);
       if (m) {
@@ -1240,7 +1328,7 @@
                 return { ok: true, message: 'Abriendo Bluetooth' };
               }
               const btn = findCustomButtonByVoiceTarget(target);
-              if (btn) return executeDeckButtonMatch(btn);
+              if (btn) return executeDeckButtonMatch(btn, 'open');
 
               if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + target);
 
@@ -1256,7 +1344,7 @@
                 const bk = builtinKeys[i];
                 const aliases = VOICE_APP_ALIASES[bk];
                 if (bk === target || (aliases && aliases.indexOf(target) !== -1)) {
-                  return executeDeckButtonMatch({ id: bk, label: target, kind: 'app' });
+                  return executeDeckButtonMatch({ id: bk, label: target, kind: 'app' }, 'open');
                 }
               }
 
@@ -1329,7 +1417,6 @@
         }
 
         const out = matchedCmd.run() || { ok: true, message: chosenText };
-        nativeVibrate('low20', [25]);
         if (out.danger) {
           // Danger countdown manages its own overlay state
           return;
@@ -1473,7 +1560,9 @@
           if (ev && typeof ev.preventDefault === 'function' && ev.cancelable) {
             ev.preventDefault();
           }
-          nativeVibrate('low20', [20]);
+          if (!IS_NATIVE_APK && navigator && typeof navigator.vibrate === 'function') {
+            try { navigator.vibrate(18); } catch (err) {}
+          }
           triggerVoiceCommand('doubletap');
           return;
         }

@@ -110,6 +110,8 @@ public class PCMonitorBridge {
     private static final int[]  AMPS_SPECIAL_FINAL    = new int[]{0, 255, 0, 255};
     private static final long[] PATTERN_SPECIAL_KICKOFF = new long[]{0, 75};
     private static final int[]  AMPS_SPECIAL_KICKOFF    = new int[]{0, 85};
+    private static final long[] PATTERN_VOICE_SOFT      = new long[]{0, 45};
+    private static final int[]  AMPS_VOICE_SOFT         = new int[]{0, 110};
 
     private final Activity activity;
     private final Object torchLock = new Object();
@@ -287,6 +289,7 @@ public class PCMonitorBridge {
         if ("special_red".equals(level)) return PATTERN_SPECIAL_RED;
         if ("special_final".equals(level)) return PATTERN_SPECIAL_FINAL;
         if ("special_kickoff".equals(level)) return PATTERN_SPECIAL_KICKOFF;
+        if ("voice_soft".equals(level)) return PATTERN_VOICE_SOFT;
         return PATTERN_DEFAULT;
     }
 
@@ -296,6 +299,7 @@ public class PCMonitorBridge {
         if ("special_red".equals(level)) return AMPS_SPECIAL_RED;
         if ("special_final".equals(level)) return AMPS_SPECIAL_FINAL;
         if ("special_kickoff".equals(level)) return AMPS_SPECIAL_KICKOFF;
+        if ("voice_soft".equals(level)) return AMPS_VOICE_SOFT;
         return null;
     }
 
@@ -1551,7 +1555,7 @@ public class PCMonitorBridge {
                     }
                 });
 
-                vibrate("low20");
+                vibrate("voice_soft");
 
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);

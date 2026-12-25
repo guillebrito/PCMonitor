@@ -1142,9 +1142,60 @@ namespace PCMonitor
             return defaultSecondary;
         }
 
+        private static void FocusFirstWindow(List<IntPtr> wins, bool useSecondary, bool placeOnMonitor)
+        {
+            if (wins == null || wins.Count == 0) return;
+            IntPtr h = wins[0];
+            if (h == IntPtr.Zero) return;
+            try
+            {
+                if (placeOnMonitor)
+                {
+                    PlaceWindowOnScreen(h, useSecondary, true);
+                }
+                else
+                {
+                    ShowWindow(h, SW_RESTORE);
+                    SetForegroundWindow(h);
+                }
+            }
+            catch { }
+        }
+
+        private static List<IntPtr> FindWhatsAppWindows()
+        {
+            List<IntPtr> list = new List<IntPtr>();
+            list.AddRange(FindVisibleWindowsForProcess("WhatsApp", null, false));
+            list.AddRange(FindVisibleWindowsForProcess("WhatsApp.Root", null, false));
+            list.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "WhatsApp"));
+            return DedupeHandles(list);
+        }
+
+        private static List<IntPtr> DedupeHandles(List<IntPtr> handles)
+        {
+            List<IntPtr> result = new List<IntPtr>();
+            if (handles == null) return result;
+            HashSet<long> seen = new HashSet<long>();
+            for (int i = 0; i < handles.Count; i++)
+            {
+                IntPtr h = handles[i];
+                if (h == IntPtr.Zero) continue;
+                long key = h.ToInt64();
+                if (seen.Add(key)) result.Add(h);
+            }
+            return result;
+        }
+
         private static string HandleAction(string actionId)
         {
+            return HandleAction(actionId, "toggle");
+        }
+
+        private static string HandleAction(string actionId, string mode)
+        {
             string id = (actionId ?? "").Trim().ToLowerInvariant();
+            string m = (mode ?? "toggle").Trim().ToLowerInvariant();
+            if (m != "open" && m != "close") m = "toggle";
             InvalidateStatsCache();
             ForceAppRefresh = true;
             try
@@ -1154,10 +1205,16 @@ namespace PCMonitor
                     List<IntPtr> wins = FindVisibleSteamWindows();
                     if (wins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(wins, ResolveBuiltinUseSecondary("steam", true), false);
+                            return "{\"ok\":true,\"message\":\"Steam ya está abierto\"}";
+                        }
                         for (int i = 0; i < wins.Count; i++) PostMessage(wins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                         lock (StatsLock) { AppSteam = false; }
                         return "{\"ok\":true,\"message\":\"Steam minimizado a la bandeja\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Steam ya está cerrado\"}";
                     StartDetached(AppConfig.SteamPath);
                     WaitAndPlaceAsync(FindVisibleSteamWindows, ResolveBuiltinUseSecondary("steam", true), true);
                     return "{\"ok\":true,\"message\":\"Abriendo Steam\"}";
@@ -1166,16 +1223,48 @@ namespace PCMonitor
                 {
                     if (DemoSimulator.Enabled)
                     {
+                        if (m == "open")
+                        {
+                            DemoSimulator.SetDiscordOpen(true);
+                            return "{\"ok\":true,\"message\":\"Demo: Discord ya está abierto\"}";
+                        }
+                        if (m == "close")
+                        {
+                            DemoSimulator.SetDiscordOpen(false);
+                            return "{\"ok\":true,\"message\":\"Demo: Discord minimizado\"}";
+                        }
                         bool openNow = DemoSimulator.ToggleDiscordOpen();
                         InvalidateStatsCache();
                         return "{\"ok\":true,\"message\":\"" + (openNow ? "Demo: Abriendo Discord" : "Demo: Discord minimizado") + "\"}";
                     }
                     List<IntPtr> wins = FindVisibleWindowsForProcess("Discord", null, true);
+                    List<IntPtr> allWins = wins.Count > 0 ? wins : FindVisibleWindowsForProcess("Discord", null, false);
+                    if (allWins.Count > 0 && m == "open")
+                    {
+                        FocusFirstWindow(allWins, ResolveBuiltinUseSecondary("discord", true), false);
+                        return "{\"ok\":true,\"message\":\"Discord ya está abierto\"}";
+                    }
                     if (wins.Count > 0)
                     {
                         for (int i = 0; i < wins.Count; i++) PostMessage(wins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                         lock (StatsLock) { AppDiscord = false; }
                         return "{\"ok\":true,\"message\":\"Discord minimizado a la bandeja\"}";
+                    }
+                    if (m == "close")
+                    {
+                        if (allWins.Count > 0)
+                        {
+                            CloseWindowHandles(allWins);
+                            lock (StatsLock) { AppDiscord = false; }
+                            return "{\"ok\":true,\"message\":\"Cerrando Discord\"}";
+                        }
+                        if (IsProcessRunning("Discord"))
+                        {
+                            CloseProcessCleanly("Discord");
+                            lock (StatsLock) { AppDiscord = false; }
+                            return "{\"ok\":true,\"message\":\"Cerrando Discord\"}";
+                        }
+                        return "{\"ok\":true,\"message\":\"Discord ya está cerrado\"}";
                     }
                     string exeToRun = FindDiscordExecutablePath();
                     if (string.IsNullOrEmpty(exeToRun)) return "{\"ok\":false,\"message\":\"No se encontró Discord.exe\"}";
@@ -1190,12 +1279,20 @@ namespace PCMonitor
                 {
                     if (IsProcessRunning("stremio") || IsProcessRunning("stremio-shell"))
                     {
+                        if (m == "open")
+                        {
+                            List<IntPtr> sw = FindVisibleWindowsForProcess("stremio", null, false);
+                            if (sw.Count == 0) sw = FindVisibleWindowsForProcess("stremio-shell", null, false);
+                            FocusFirstWindow(sw, ResolveBuiltinUseSecondary("stremio", false), false);
+                            return "{\"ok\":true,\"message\":\"Stremio ya está abierto\"}";
+                        }
                         CloseProcessCleanly("stremio", "stremio-shell", "stremio-runtime");
                         lock (StatsLock) { AppStremio = false; }
                         lock (StremioAudioLock) { LastStremioOpen = false; }
                         bool restored = AppConfig.StremioAutoAudio ? RestoreStremioAudioIfNeeded() : false;
                         return "{\"ok\":true,\"message\":\"Cerrando Stremio" + (restored ? " · Audio restaurado" : "") + "\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Stremio ya está cerrado\"}";
 
                     if (string.IsNullOrEmpty(AppConfig.StremioPath) || !File.Exists(AppConfig.StremioPath))
                     {
@@ -1281,12 +1378,18 @@ namespace PCMonitor
                 {
                     if (IsProcessRunning("SWGoH"))
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(FindVisibleWindowsForProcess("SWGoH", null, false), ResolveBuiltinUseSecondary("swgoh", false), false);
+                            return "{\"ok\":true,\"message\":\"SWGoH ya está abierto\"}";
+                        }
                         CloseProcessCleanly("SWGoH");
                         lock (StatsLock) { AppSwgoh = false; }
                         lock (SwgohEaLock) { LastSwgohOpen = false; }
                         if (AppConfig.SwgohHideEaApp) HideEaDesktopAfterSwgohCloseAsync();
                         return "{\"ok\":true,\"message\":\"Cerrando SWGoH\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"SWGoH ya está cerrado\"}";
                     lock (SwgohEaLock) { SwgohLaunchUtc = DateTime.UtcNow; }
                     ProcessStartInfo psi = new ProcessStartInfo(AppConfig.SwgohPath);
                     psi.WorkingDirectory = Path.GetDirectoryName(AppConfig.SwgohPath);
@@ -1300,10 +1403,16 @@ namespace PCMonitor
                     List<IntPtr> wins = FindVisibleWindowsForProcess("chrome", "YouTube Music", false);
                     if (wins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(wins, ResolveBuiltinUseSecondary("ytmusic", true), false);
+                            return "{\"ok\":true,\"message\":\"YouTube Music ya está abierto\"}";
+                        }
                         for (int i = 0; i < wins.Count; i++) PostMessage(wins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                         lock (StatsLock) { AppYtMusic = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando YouTube Music\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"YouTube Music ya está cerrado\"}";
                     string chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
                     if (!File.Exists(chrome)) chrome = @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe";
                     ProcessStartInfo psi = new ProcessStartInfo(chrome, "--profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod");
@@ -1353,11 +1462,17 @@ namespace PCMonitor
                     if (IsProcessRunning("Taskmgr"))
                     {
                         List<IntPtr> wins = FindVisibleWindowsForProcess("Taskmgr", null, false);
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(wins, ResolveBuiltinUseSecondary("taskmgr", true), false);
+                            return "{\"ok\":true,\"message\":\"Administrador de tareas ya está abierto\"}";
+                        }
                         for (int i = 0; i < wins.Count; i++) PostMessage(wins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                         CloseProcessCleanly("Taskmgr");
                         lock (StatsLock) { AppTaskMgr = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Administrador de tareas\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Administrador de tareas ya está cerrado\"}";
                     ProcessStartInfo psi = new ProcessStartInfo("taskmgr.exe");
                     psi.UseShellExecute = true;
                     psi.WindowStyle = ProcessWindowStyle.Maximized;
@@ -1421,18 +1536,24 @@ namespace PCMonitor
                 }
                 if (id == "volmute")
                 {
-                    bool m = AudioManager.ToggleMasterMute();
-                    lock (StatsLock) { MasterMuted = m; }
-                    return "{\"ok\":true,\"muted\":" + (m ? "true" : "false") + ",\"message\":\"" + (m ? "PC silenciada" : "Sonido restaurado") + "\"}";
+                    bool muted = AudioManager.ToggleMasterMute();
+                    lock (StatsLock) { MasterMuted = muted; }
+                    return "{\"ok\":true,\"muted\":" + (muted ? "true" : "false") + ",\"message\":\"" + (muted ? "PC silenciada" : "Sonido restaurado") + "\"}";
                 }
                 if (id == "explorer")
                 {
                     List<IntPtr> expWins = FindVisibleWindowsByClass("CabinetWClass", null);
                     if (expWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(expWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Explorador ya está abierto\"}";
+                        }
                         CloseWindowHandles(expWins);
                         return "{\"ok\":true,\"message\":\"Cerrando Explorador\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Explorador ya está cerrado\"}";
                     StartDetached("explorer.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Explorador\"}";
                 }
@@ -1443,9 +1564,15 @@ namespace PCMonitor
                     dlWins.AddRange(FindVisibleWindowsByClass("CabinetWClass", "Downloads"));
                     if (dlWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(dlWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Descargas ya está abierto\"}";
+                        }
                         CloseWindowHandles(dlWins);
                         return "{\"ok\":true,\"message\":\"Cerrando Descargas\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Descargas ya está cerrado\"}";
                     string dlDir = Directory.Exists(@"E:\Descargas")
                         ? @"E:\Descargas"
                         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
@@ -1461,6 +1588,11 @@ namespace PCMonitor
                     calcWins.AddRange(FindVisibleWindowsForProcess("Calculator", null, false));
                     if (calcWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(calcWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Calculadora ya está abierta\"}";
+                        }
                         CloseWindowHandles(calcWins);
                         ThreadPool.QueueUserWorkItem(delegate
                         {
@@ -1475,6 +1607,7 @@ namespace PCMonitor
                         });
                         return "{\"ok\":true,\"message\":\"Cerrando Calculadora\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Calculadora ya está cerrada\"}";
                     StartDetached("calc.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Calculadora\"}";
                 }
@@ -1485,9 +1618,15 @@ namespace PCMonitor
                     npWins.AddRange(FindVisibleWindowsForProcess("notepad", null, false));
                     if (npWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(npWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Bloc de notas ya está abierto\"}";
+                        }
                         CloseWindowHandles(npWins);
                         return "{\"ok\":true,\"message\":\"Cerrando Bloc de notas\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Bloc de notas ya está cerrado\"}";
                     StartDetached("notepad.exe");
                     return "{\"ok\":true,\"message\":\"Abriendo Bloc de notas\"}";
                 }
@@ -1499,6 +1638,11 @@ namespace PCMonitor
                     setWins.AddRange(FindVisibleWindowsForProcess("SystemSettings", null, false));
                     if (setWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(setWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Configuración ya está abierta\"}";
+                        }
                         CloseWindowHandles(setWins);
                         ThreadPool.QueueUserWorkItem(delegate
                         {
@@ -1515,10 +1659,49 @@ namespace PCMonitor
                         lock (StatsLock) { AppSettings = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Configuración\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Configuración ya está cerrada\"}";
                     ProcessStartInfo setPsi = new ProcessStartInfo("ms-settings:");
                     setPsi.UseShellExecute = true;
                     StartDetached(setPsi);
                     return "{\"ok\":true,\"message\":\"Abriendo Configuración\"}";
+                }
+                if (id == "whatsapp" || id == "preset_whatsapp")
+                {
+                    List<IntPtr> waWins = FindWhatsAppWindows();
+                    if (waWins.Count > 0)
+                    {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(waWins, false, false);
+                            return "{\"ok\":true,\"message\":\"WhatsApp ya está abierto\"}";
+                        }
+                        CloseWindowHandles(waWins);
+                        return "{\"ok\":true,\"message\":\"Cerrando WhatsApp\"}";
+                    }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"WhatsApp ya está cerrado\"}";
+                    ProcessStartInfo waPsi = new ProcessStartInfo("whatsapp:");
+                    waPsi.UseShellExecute = true;
+                    StartDetached(waPsi);
+                    return "{\"ok\":true,\"message\":\"Abriendo WhatsApp\"}";
+                }
+                if (id == "spotify")
+                {
+                    List<IntPtr> spWins = FindVisibleWindowsForProcess("Spotify", null, false);
+                    if (spWins.Count > 0)
+                    {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(spWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Spotify ya está abierto\"}";
+                        }
+                        CloseWindowHandles(spWins);
+                        return "{\"ok\":true,\"message\":\"Cerrando Spotify\"}";
+                    }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Spotify ya está cerrado\"}";
+                    ProcessStartInfo spPsi = new ProcessStartInfo("spotify:");
+                    spPsi.UseShellExecute = true;
+                    StartDetached(spPsi);
+                    return "{\"ok\":true,\"message\":\"Abriendo Spotify\"}";
                 }
                 if (id == "bluetooth")
                 {
@@ -1535,10 +1718,16 @@ namespace PCMonitor
                     xboxWins.AddRange(FindVisibleWindowsByClass("ApplicationFrameWindow", "Xbox"));
                     if (xboxWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(xboxWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Xbox ya está abierto\"}";
+                        }
                         CloseWindowHandles(xboxWins);
                         lock (StatsLock) { AppXbox = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Xbox\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Xbox ya está cerrado\"}";
                     StartDetached(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App"));
                     return "{\"ok\":true,\"message\":\"Abriendo Xbox\"}";
                 }
@@ -1547,10 +1736,16 @@ namespace PCMonitor
                     List<IntPtr> epicWins = FindVisibleWindowsForProcess("EpicGamesLauncher", null, false);
                     if (epicWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(epicWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Epic Games ya está abierto\"}";
+                        }
                         CloseWindowHandles(epicWins);
                         lock (StatsLock) { AppEpic = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Epic Games\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Epic Games ya está cerrado\"}";
                     string epicLocal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Epic Games\Launcher\EpicGamesLauncher.exe");
                     string epicPf = @"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe";
                     string epicExe = File.Exists(epicLocal) ? epicLocal : (File.Exists(epicPf) ? epicPf : "");
@@ -1574,10 +1769,16 @@ namespace PCMonitor
                     List<IntPtr> eaWins = FindVisibleWindowsForProcess("EADesktop", null, false);
                     if (eaWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(eaWins, false, false);
+                            return "{\"ok\":true,\"message\":\"EA App ya está abierta\"}";
+                        }
                         CloseWindowHandles(eaWins);
                         lock (StatsLock) { AppEa = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando EA App\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"EA App ya está cerrada\"}";
                     try
                     {
                         ProcessStartInfo eaUri = new ProcessStartInfo("origin2://library/open");
@@ -1604,10 +1805,16 @@ namespace PCMonitor
                     ubiWins.AddRange(FindVisibleWindowsForProcess("UbisoftConnect", null, false));
                     if (ubiWins.Count > 0)
                     {
+                        if (m == "open")
+                        {
+                            FocusFirstWindow(ubiWins, false, false);
+                            return "{\"ok\":true,\"message\":\"Ubisoft Connect ya está abierto\"}";
+                        }
                         CloseWindowHandles(ubiWins);
                         lock (StatsLock) { AppUbisoft = false; }
                         return "{\"ok\":true,\"message\":\"Cerrando Ubisoft Connect\"}";
                     }
+                    if (m == "close") return "{\"ok\":true,\"message\":\"Ubisoft Connect ya está cerrado\"}";
                     string ubiExe = @"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe";
                     if (File.Exists(ubiExe))
                     {
@@ -1691,13 +1898,42 @@ namespace PCMonitor
                             List<IntPtr> spWins = FindVisibleWindowsForProcess("Spotify", null, false);
                             if (spWins.Count > 0)
                             {
+                                if (m == "open")
+                                {
+                                    FocusFirstWindow(spWins, false, false);
+                                    return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está abierto\"}";
+                                }
                                 CloseWindowHandles(spWins);
                                 return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
                             }
+                            if (m == "close") return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está cerrado\"}";
                             ProcessStartInfo spPsi = new ProcessStartInfo(target);
                             spPsi.UseShellExecute = true;
                             StartDetached(spPsi);
                             return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                        }
+                        if (target.StartsWith("whatsapp:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            List<IntPtr> waWins = FindWhatsAppWindows();
+                            if (waWins.Count > 0)
+                            {
+                                if (m == "open")
+                                {
+                                    FocusFirstWindow(waWins, false, false);
+                                    return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está abierto\"}";
+                                }
+                                CloseWindowHandles(waWins);
+                                return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                            }
+                            if (m == "close") return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está cerrado\"}";
+                            ProcessStartInfo waPsi = new ProcessStartInfo(target);
+                            waPsi.UseShellExecute = true;
+                            StartDetached(waPsi);
+                            return "{\"ok\":true,\"message\":\"Abriendo " + Esc(label) + "\"}";
+                        }
+                        if (m == "close")
+                        {
+                            return "{\"ok\":false,\"message\":\"No puedo cerrar " + Esc(label) + "\"}";
                         }
                         if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                             target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
@@ -1720,24 +1956,50 @@ namespace PCMonitor
                         string procName = Path.GetFileNameWithoutExtension(target);
                         string mon = (customBtn.Monitor ?? "auto").Trim().ToLowerInvariant();
                         List<IntPtr> openWins = FindVisibleWindowsForProcess(procName, null, true);
-                        if (openWins.Count > 0)
-                        {
-                            for (int i = 0; i < openWins.Count; i++) PostMessage(openWins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                            return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
-                        }
                         List<IntPtr> minWins = FindVisibleWindowsForProcess(procName, null, false);
-                        if (minWins.Count > 0)
+                        if (m == "open")
                         {
-                            if (mon == "primary" || mon == "secondary")
+                            if (openWins.Count > 0)
                             {
-                                PlaceWindowOnScreen(minWins[0], mon == "secondary", true);
+                                FocusFirstWindow(openWins, mon == "secondary", (mon == "primary" || mon == "secondary"));
+                                return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está abierto\"}";
                             }
-                            else
+                            if (minWins.Count > 0)
                             {
-                                ShowWindow(minWins[0], SW_RESTORE);
-                                SetForegroundWindow(minWins[0]);
+                                FocusFirstWindow(minWins, mon == "secondary", (mon == "primary" || mon == "secondary"));
+                                return "{\"ok\":true,\"message\":\"Enfocando " + Esc(label) + "\"}";
                             }
-                            return "{\"ok\":true,\"message\":\"Enfocando " + Esc(label) + "\"}";
+                        }
+                        else if (m == "close")
+                        {
+                            List<IntPtr> allAppWins = new List<IntPtr>();
+                            allAppWins.AddRange(openWins);
+                            allAppWins.AddRange(minWins);
+                            allAppWins = DedupeHandles(allAppWins);
+                            if (allAppWins.Count > 0)
+                            {
+                                CloseWindowHandles(allAppWins);
+                                return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                            }
+                            if (IsProcessRunning(procName))
+                            {
+                                CloseProcessCleanly(procName);
+                                return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                            }
+                            return "{\"ok\":true,\"message\":\"" + Esc(label) + " ya está cerrado\"}";
+                        }
+                        else
+                        {
+                            if (openWins.Count > 0)
+                            {
+                                for (int i = 0; i < openWins.Count; i++) PostMessage(openWins[i], WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                                return "{\"ok\":true,\"message\":\"Cerrando " + Esc(label) + "\"}";
+                            }
+                            if (minWins.Count > 0)
+                            {
+                                FocusFirstWindow(minWins, mon == "secondary", (mon == "primary" || mon == "secondary"));
+                                return "{\"ok\":true,\"message\":\"Enfocando " + Esc(label) + "\"}";
+                            }
                         }
                         ProcessStartInfo appPsi = new ProcessStartInfo(target);
                         appPsi.WorkingDirectory = Path.GetDirectoryName(target);
@@ -2350,7 +2612,8 @@ namespace PCMonitor
                             else if (path == "/api/action")
                             {
                                 string id = GetQueryParam(query, "id");
-                                string resp = HandleAction(id);
+                                string mode = GetQueryParam(query, "mode");
+                                string resp = HandleAction(id, mode);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/games/launch")

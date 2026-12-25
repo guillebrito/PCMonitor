@@ -1592,9 +1592,11 @@
       cancelUsbSleepFromUi();
     }
 
-    async function runAction(id) {
+    async function runAction(id, mode) {
       try {
-        const res = await apiFetch('/api/action?id=' + encodeURIComponent(id), { method: 'POST' });
+        let url = '/api/action?id=' + encodeURIComponent(id);
+        if (mode) url += '&mode=' + encodeURIComponent(String(mode));
+        const res = await apiFetch(url, { method: 'POST' });
         const d = await res.json();
         if (d.message) showToast(d.message);
         if (id === 'mutemic' && typeof d.micMuted === 'boolean') {

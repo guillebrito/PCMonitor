@@ -8,17 +8,27 @@ namespace PCMonitor
     // ==================== TAB 5: COMANDOS DE VOZ ====================
     partial class StatusForm : Form
     {
+        private class VoiceCommandRow
+        {
+            public Label ActionLbl;
+            public Label ExamplesLbl;
+            public string ActionText;
+            public string ExamplesText;
+        }
+
         private class VoiceCategoryBlock
         {
             public CardPanel Container;
+            public Panel AccentBar;
             public Label TitleLbl;
             public CardPanel BadgeCard;
-            public Label BodyLbl;
+            public Label BadgeLbl;
+            public Panel HeaderDiv;
+            public List<VoiceCommandRow> Rows;
             public string Title;
             public string BadgeText;
             public bool WorksOffline;
             public bool IsWarnBadge;
-            public string Phrases;
         }
 
         private bool VoiceDirty = false;
@@ -62,7 +72,7 @@ namespace PCMonitor
 
             VoiceColumn = new Panel();
             VoiceColumn.Location = new Point(0, 0);
-            VoiceColumn.Size = new Size(800, 960);
+            VoiceColumn.Size = new Size(840, 1200);
             VoiceColumn.BackColor = Palette.Bg;
             VoiceRootTab.Controls.Add(VoiceColumn);
 
@@ -178,7 +188,7 @@ namespace PCMonitor
             VoiceColumn.Controls.Add(VoiceGuideCard);
 
             VoiceGuideHeadingLbl = new Label();
-            VoiceGuideHeadingLbl.Text = "Guía completa de comandos de voz";
+            VoiceGuideHeadingLbl.Text = "Guía de comandos de voz";
             VoiceGuideHeadingLbl.Font = TitleFont;
             VoiceGuideHeadingLbl.ForeColor = Palette.Text;
             VoiceGuideHeadingLbl.BackColor = Palette.Card;
@@ -195,23 +205,42 @@ namespace PCMonitor
 
             AddVoiceCategory(
                 "1. Aire Acondicionado",
-                "IR · PC apagada",
+                "IR · Funciona sin PC",
                 true,
                 false,
-                "\"Prendé el aire\"  ·  \"Apagá el aire\"  ·  \"Poné el aire en 24\"  ·  \"Prendé el aire en 23 frío\"  ·  " +
-                "\"Subí / bajá el aire\"  ·  \"Aire en calor / seco / ventilador / auto\"  ·  " +
-                "\"Aire turbo / swing / luz / sueño\"  ·  \"Ventilador bajo / medio / alto / auto\"  ·  " +
-                "\"Apagá el aire en 30 minutos\"  ·  \"Cancelá el temporizador del aire\""
+                new string[] {
+                    "Encender / Apagar",
+                    "Temperatura",
+                    "Modos y ventilador",
+                    "Extras",
+                    "Temporizador"
+                },
+                new string[] {
+                    "\"Prendé el aire\"  ·  \"Apagá el aire\"",
+                    "\"Poné el aire en 24\"  ·  \"Prendé el aire en 23 frío\"  ·  \"Subí / bajá el aire\"",
+                    "\"Aire en frío / calor / seco / ventilador / auto\"  ·  \"Ventilador bajo / medio / alto\"",
+                    "\"Aire turbo\"  ·  \"Aire swing\"  ·  \"Aire luz\"  ·  \"Aire modo sueño\"  ·  \"Aire en 24 turbo\"",
+                    "\"Apagá el aire en 30 minutos\"  ·  \"En 2 horas\"  ·  \"Cancelá el temporizador del aire\""
+                }
             );
 
             AddVoiceCategory(
                 "2. Televisión Philips",
-                "IR · PC apagada",
+                "IR · Funciona sin PC",
                 true,
                 false,
-                "\"Prendé / apagá la tele\"  ·  \"Subí / bajá el volumen de la tele\"  ·  \"Silenciá la tele\"  ·  " +
-                "\"Canal siguiente / anterior\"  ·  \"Cambiá a HDMI / fuente\"  ·  " +
-                "\"Menú / inicio tele\"  ·  \"Info tele\"  ·  \"Atrás tele\""
+                new string[] {
+                    "Encender / Apagar",
+                    "Volumen",
+                    "Canales y fuente",
+                    "Navegación"
+                },
+                new string[] {
+                    "\"Prendé la tele\"  ·  \"Apagá la tele\"",
+                    "\"Subí / bajá el volumen de la tele\"  ·  \"Silenciá la tele\"",
+                    "\"Canal siguiente / anterior\"  ·  \"Cambiá a HDMI / fuente\"",
+                    "\"Menú / inicio tele\"  ·  \"Info tele\"  ·  \"Atrás tele\"  ·  \"Opciones tele\""
+                }
             );
 
             AddVoiceCategory(
@@ -219,9 +248,18 @@ namespace PCMonitor
                 "Requiere PC",
                 false,
                 false,
-                "\"Abrí Stremio\"  ·  \"Abrí Discord\"  ·  \"Abrí YouTube Music\"  ·  \"Abrí WhatsApp\"  ·  " +
-                "\"Abrí [cualquier botón personalizado]\"  ·  \"Abrí juegos\"  ·  \"Abrí [nombre del juego]\"  ·  " +
-                "\"Captura de pantalla\"  ·  \"Recorte\"  ·  \"Portapapeles\"  ·  \"Escritorio\""
+                new string[] {
+                    "Abrir (enfoca si abierta)",
+                    "Cerrar app",
+                    "Juegos",
+                    "Utilidades"
+                },
+                new string[] {
+                    "\"Abrí Stremio\"  ·  \"Abrí Discord\"  ·  \"Abrí YouTube Music\"  ·  \"Abrí WhatsApp\"  ·  \"Abrí [botón]\"",
+                    "\"Cerrá Stremio\"  ·  \"Cerrá Discord\"  ·  \"Cerrá YouTube Music\"  ·  \"Cerrá [app o botón]\"",
+                    "\"Abrí juegos\"  ·  \"Abrí [nombre del juego]\"",
+                    "\"Captura de pantalla\"  ·  \"Recorte\"  ·  \"Portapapeles\"  ·  \"Escritorio\""
+                }
             );
 
             AddVoiceCategory(
@@ -229,20 +267,33 @@ namespace PCMonitor
                 "Requiere PC",
                 false,
                 false,
-                "\"Subí / bajá el volumen\"  ·  \"Volumen al 40\"  ·  \"Silenciá la PC\"  ·  \"Cambiá la salida de audio\"  ·  " +
-                "\"Pausá / reproducí la música\"  ·  \"Siguiente / anterior canción\"  ·  " +
-                "\"Muteá / desmuteá el micrófono\"  ·  \"Ensordecer Discord\"  ·  \"Salí de voz\"  ·  " +
-                "\"Abrí Discord hub\"  ·  \"Abrí hub de audio\""
+                new string[] {
+                    "Volumen PC",
+                    "Música",
+                    "Micrófono y Discord"
+                },
+                new string[] {
+                    "\"Subí / bajá el volumen\"  ·  \"Volumen al 40\"  ·  \"Silenciá la PC\"  ·  \"Cambiá la salida de audio\"",
+                    "\"Pausá / reproducí la música\"  ·  \"Siguiente canción\"  ·  \"Canción anterior\"",
+                    "\"Muteá / desmuteá el micrófono\"  ·  \"Ensordecer Discord\"  ·  \"Salí de voz\"  ·  \"Abrí Discord hub\""
+                }
             );
 
             AddVoiceCategory(
                 "5. Fútbol, Clima y Pantallas",
-                "PC apagada",
+                "Funciona sin PC",
                 true,
                 false,
-                "\"Ver partido de Boca\"  ·  \"Cómo va River\"  ·  \"Modo estadio [equipo]\"  ·  " +
-                "\"Mostrá el clima\"  ·  \"Pronóstico\"  ·  \"Andá a rendimiento\"  ·  " +
-                "\"Andá a botonera\"  ·  \"Andá a clima / fútbol\"  ·  \"Andá a modo cine\""
+                new string[] {
+                    "Fútbol",
+                    "Clima",
+                    "Pantallas"
+                },
+                new string[] {
+                    "\"Ver partido de Boca\"  ·  \"Cómo va River\"  ·  \"Modo estadio [equipo]\"",
+                    "\"Mostrá el clima\"  ·  \"Pronóstico\"",
+                    "\"Andá a rendimiento\"  ·  \"Andá a botonera\"  ·  \"Andá a clima / fútbol\"  ·  \"Andá a modo cine\""
+                }
             );
 
             AddVoiceCategory(
@@ -250,13 +301,20 @@ namespace PCMonitor
                 "Confirmación 5 s",
                 false,
                 true,
-                "\"Prendé / apagá la linterna\"  ·  \"Apagá la pantalla del celular\"  ·  \"Modo noche\"  ·  " +
-                "\"Subí / bajá el brillo\"  ·  \"Bloqueá la PC\"  ·  " +
-                "Con confirmación de seguridad (5 s para cancelar): \"Suspendé la PC\"  ·  \"Reiniciá la PC\"  ·  \"Apagá la PC\""
+                new string[] {
+                    "Celular (sin PC)",
+                    "Bloquear PC",
+                    "Energía (5 s cancelar)"
+                },
+                new string[] {
+                    "\"Prendé / apagá la linterna\"  ·  \"Apagá la pantalla del celular\"  ·  \"Modo noche\"  ·  \"Subí / bajá el brillo\"",
+                    "\"Bloqueá la PC\"",
+                    "\"Suspendé la PC\"  ·  \"Reiniciá la PC\"  ·  \"Apagá la PC\""
+                }
             );
 
             VoiceTipLbl = new Label();
-            VoiceTipLbl.Text = "Tip: los botones personalizados agregados en Botonera se reconocen automáticamente diciendo \"Abrí <nombre>\".";
+            VoiceTipLbl.Text = "Tip: los botones personalizados de Botonera se reconocen automáticamente diciendo \"Abrí <nombre>\" o \"Cerrá <nombre>\". Decir \"Abrí\" nunca cierra una app que ya esté abierta.";
             VoiceTipLbl.Font = MetaFont;
             VoiceTipLbl.ForeColor = Palette.Muted;
             VoiceTipLbl.BackColor = Palette.Card;
@@ -271,14 +329,25 @@ namespace PCMonitor
             LayoutVoiceView();
         }
 
-        private void AddVoiceCategory(string title, string badgeText, bool worksOffline, bool isWarnBadge, string phrases)
+        private void AddVoiceCategory(
+            string title,
+            string badgeText,
+            bool worksOffline,
+            bool isWarnBadge,
+            string[] actions,
+            string[] examples)
         {
             VoiceCategoryBlock block = new VoiceCategoryBlock();
             block.Title = title;
             block.BadgeText = badgeText;
             block.WorksOffline = worksOffline;
             block.IsWarnBadge = isWarnBadge;
-            block.Phrases = phrases;
+            block.Rows = new List<VoiceCommandRow>();
+
+            Color badgeBg = worksOffline ? Palette.OkBg : (isWarnBadge ? Palette.WarnBg : Palette.Card);
+            Color badgeBorder = worksOffline ? Palette.Ok : (isWarnBadge ? Palette.Warn : Palette.BorderStrong);
+            Color badgeFg = worksOffline ? Palette.Ok : (isWarnBadge ? Palette.Warn : Palette.TextSecondary);
+            Color accentBarColor = worksOffline ? Palette.Ok : (isWarnBadge ? Palette.Warn : Palette.Accent);
 
             CardPanel box = new CardPanel();
             box.CornerRadius = Palette.ControlRadius;
@@ -288,6 +357,11 @@ namespace PCMonitor
             box.BorderColor = Palette.Border;
             VoiceGuideCard.Controls.Add(box);
             block.Container = box;
+
+            Panel accentBar = new Panel();
+            accentBar.BackColor = accentBarColor;
+            box.Controls.Add(accentBar);
+            block.AccentBar = accentBar;
 
             Label titleLbl = new Label();
             titleLbl.Text = title;
@@ -301,30 +375,56 @@ namespace PCMonitor
             CardPanel badgeCard = new CardPanel();
             badgeCard.CornerRadius = Palette.ControlRadius;
             badgeCard.BorderThickness = 1;
-            badgeCard.Size = new Size(124, 20);
-            badgeCard.Paint += delegate(object sender, PaintEventArgs e)
-            {
-                Color fg = block.WorksOffline ? Palette.Ok : (block.IsWarnBadge ? Palette.Warn : Palette.Muted);
-                TextRenderer.DrawText(
-                    e.Graphics,
-                    block.BadgeText,
-                    MetaBoldFont,
-                    badgeCard.ClientRectangle,
-                    fg,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix
-                );
-            };
+            badgeCard.BackColor = badgeBg;
+            badgeCard.FillColor = badgeBg;
+            badgeCard.BorderColor = badgeBorder;
             box.Controls.Add(badgeCard);
             block.BadgeCard = badgeCard;
 
-            Label bodyLbl = new Label();
-            bodyLbl.Text = phrases;
-            bodyLbl.Font = BodyFont;
-            bodyLbl.ForeColor = Palette.TextSecondary;
-            bodyLbl.BackColor = Palette.Elevated;
-            bodyLbl.AutoSize = false;
-            box.Controls.Add(bodyLbl);
-            block.BodyLbl = bodyLbl;
+            // Real child Label inside CardPanel (CardPanel.OnPaint skips base.OnPaint)
+            Label badgeLbl = new Label();
+            badgeLbl.Text = badgeText;
+            badgeLbl.Font = MetaBoldFont;
+            badgeLbl.ForeColor = badgeFg;
+            badgeLbl.BackColor = badgeBg;
+            badgeLbl.TextAlign = ContentAlignment.MiddleCenter;
+            badgeLbl.AutoSize = false;
+            badgeCard.Controls.Add(badgeLbl);
+            block.BadgeLbl = badgeLbl;
+
+            Panel headerDiv = new Panel();
+            headerDiv.Height = 1;
+            headerDiv.BackColor = Palette.Border;
+            box.Controls.Add(headerDiv);
+            block.HeaderDiv = headerDiv;
+
+            int count = Math.Min(actions.Length, examples.Length);
+            for (int i = 0; i < count; i++)
+            {
+                VoiceCommandRow row = new VoiceCommandRow();
+                row.ActionText = actions[i];
+                row.ExamplesText = examples[i];
+
+                Label actLbl = new Label();
+                actLbl.Text = row.ActionText;
+                actLbl.Font = MetaBoldFont;
+                actLbl.ForeColor = Palette.Text;
+                actLbl.BackColor = Palette.Elevated;
+                actLbl.AutoSize = false;
+                box.Controls.Add(actLbl);
+                row.ActionLbl = actLbl;
+
+                Label exLbl = new Label();
+                exLbl.Text = row.ExamplesText;
+                exLbl.Font = BodyFont;
+                exLbl.ForeColor = Palette.TextSecondary;
+                exLbl.BackColor = Palette.Elevated;
+                exLbl.AutoSize = false;
+                box.Controls.Add(exLbl);
+                row.ExamplesLbl = exLbl;
+
+                block.Rows.Add(row);
+            }
 
             VoiceCategories.Add(block);
         }
@@ -369,7 +469,7 @@ namespace PCMonitor
             if (active == 2) VoiceFeedbackLbl.Text = "Activos: Proximidad y doble toque";
             else if (AppConfig.VoiceProximityEnabled) VoiceFeedbackLbl.Text = "Activo: solo Proximidad";
             else if (AppConfig.VoiceDoubleTapEnabled) VoiceFeedbackLbl.Text = "Activo: solo doble toque";
-            else VoiceFeedbackLbl.Text = "Solo activación manual (botón mic)";
+            else VoiceFeedbackLbl.Text = "Activación por voz desactivada";
         }
 
         private void DiscardVoiceChanges()
@@ -403,7 +503,7 @@ namespace PCMonitor
 
             int pad = 28;
             int availW = VoiceRootTab.ClientSize.Width;
-            int contentW = Math.Max(580, Math.Min(760, availW - pad * 2));
+            int contentW = Math.Max(600, Math.Min(820, availW - pad * 2));
             int colW = Math.Max(availW, pad * 2 + contentW);
             int innerW = contentW - 40;
 
@@ -447,23 +547,42 @@ namespace PCMonitor
             int guideSubH = MeasureWrappedHeight(VoiceGuideSubLbl.Text, MetaFont, innerW);
             VoiceGuideSubLbl.SetBounds(20, 40, innerW, guideSubH);
 
-            int catY = 40 + guideSubH + 12;
-            int catInnerW = innerW - 28;
+            int catY = 40 + guideSubH + 14;
+            int actionColW = 160;
+            int rowLeft = 18;
+            int colGap = 14;
+            int rightPad = 16;
+            int examplesColW = Math.Max(180, innerW - rowLeft - actionColW - colGap - rightPad);
+
             for (int i = 0; i < VoiceCategories.Count; i++)
             {
                 VoiceCategoryBlock block = VoiceCategories[i];
-                Size badgeSize = TextRenderer.MeasureText(block.BadgeText, MetaBoldFont);
-                int badgeW = Math.Max(78, Math.Min(150, badgeSize.Width + 18));
+                Size badgeTextSize = TextRenderer.MeasureText(block.BadgeText, MetaBoldFont);
+                int badgeW = Math.Max(92, Math.Min(178, badgeTextSize.Width + 20));
+                int badgeH = 22;
 
-                block.TitleLbl.Location = new Point(14, 11);
-                block.BadgeCard.SetBounds(innerW - 14 - badgeW, 10, badgeW, 20);
+                block.TitleLbl.Location = new Point(rowLeft, 11);
+                block.BadgeCard.SetBounds(innerW - rightPad - badgeW, 9, badgeW, badgeH);
+                block.BadgeLbl.SetBounds(4, 2, badgeW - 8, badgeH - 4);
+                block.HeaderDiv.SetBounds(rowLeft, 38, innerW - rowLeft - rightPad, 1);
 
-                int bodyH = MeasureWrappedHeight(block.Phrases, BodyFont, Math.Max(180, catInnerW));
-                block.BodyLbl.SetBounds(14, 34, Math.Max(180, catInnerW), bodyH);
+                int ry = 48;
+                for (int r = 0; r < block.Rows.Count; r++)
+                {
+                    VoiceCommandRow row = block.Rows[r];
+                    int actH = MeasureWrappedHeight(row.ActionText, MetaBoldFont, actionColW);
+                    int exH = MeasureWrappedHeight(row.ExamplesText, BodyFont, examplesColW);
+                    int rowH = Math.Max(20, Math.Max(actH, exH));
 
-                int boxH = 34 + bodyH + 11;
+                    row.ActionLbl.SetBounds(rowLeft, ry + 1, actionColW, rowH);
+                    row.ExamplesLbl.SetBounds(rowLeft + actionColW + colGap, ry, examplesColW, rowH);
+                    ry += rowH + 8;
+                }
+
+                int boxH = ry + 6;
+                block.AccentBar.SetBounds(1, 1, 3, boxH - 2);
                 block.Container.SetBounds(20, catY, innerW, boxH);
-                catY += boxH + 10;
+                catY += boxH + 12;
             }
 
             int tipH = MeasureWrappedHeight(VoiceTipLbl.Text, MetaFont, innerW);
@@ -574,17 +693,22 @@ namespace PCMonitor
             for (int i = 0; i < VoiceCategories.Count; i++)
             {
                 VoiceCategoryBlock block = VoiceCategories[i];
+                Color badgeBg = block.WorksOffline ? Palette.OkBg : (block.IsWarnBadge ? Palette.WarnBg : Palette.Card);
+                Color badgeBorder = block.WorksOffline ? Palette.Ok : (block.IsWarnBadge ? Palette.Warn : Palette.BorderStrong);
+                Color badgeFg = block.WorksOffline ? Palette.Ok : (block.IsWarnBadge ? Palette.Warn : Palette.TextSecondary);
+                Color accentBarColor = block.WorksOffline ? Palette.Ok : (block.IsWarnBadge ? Palette.Warn : Palette.Accent);
+
                 block.Container.BackColor = Palette.Elevated;
                 block.Container.FillColor = Palette.Elevated;
                 block.Container.BorderColor = Palette.Border;
                 block.Container.CornerRadius = Palette.ControlRadius;
                 block.Container.Invalidate();
 
+                if (block.AccentBar != null) block.AccentBar.BackColor = accentBarColor;
+
                 block.TitleLbl.ForeColor = Palette.Text;
                 block.TitleLbl.BackColor = Palette.Elevated;
 
-                Color badgeBg = block.WorksOffline ? Palette.OkBg : (block.IsWarnBadge ? Palette.WarnBg : Palette.Card);
-                Color badgeBorder = block.WorksOffline ? Palette.Ok : (block.IsWarnBadge ? Palette.Warn : Palette.BorderStrong);
                 block.BadgeCard.BackColor = badgeBg;
                 block.BadgeCard.FillColor = badgeBg;
                 block.BadgeCard.BorderColor = badgeBorder;
@@ -592,8 +716,22 @@ namespace PCMonitor
                 block.BadgeCard.CornerRadius = Palette.ControlRadius;
                 block.BadgeCard.Invalidate();
 
-                block.BodyLbl.ForeColor = Palette.TextSecondary;
-                block.BodyLbl.BackColor = Palette.Elevated;
+                if (block.BadgeLbl != null)
+                {
+                    block.BadgeLbl.ForeColor = badgeFg;
+                    block.BadgeLbl.BackColor = badgeBg;
+                }
+
+                if (block.HeaderDiv != null) block.HeaderDiv.BackColor = Palette.Border;
+
+                for (int r = 0; r < block.Rows.Count; r++)
+                {
+                    VoiceCommandRow row = block.Rows[r];
+                    row.ActionLbl.ForeColor = Palette.Text;
+                    row.ActionLbl.BackColor = Palette.Elevated;
+                    row.ExamplesLbl.ForeColor = Palette.TextSecondary;
+                    row.ExamplesLbl.BackColor = Palette.Elevated;
+                }
             }
 
             LayoutVoiceView();

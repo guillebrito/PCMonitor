@@ -487,6 +487,17 @@ namespace PCMonitor
             return openNow;
         }
 
+        public static bool SetDiscordOpen(bool open)
+        {
+            lock (StateLock)
+            {
+                DiscordOpen = open;
+            }
+            AppConfig.InvalidateClientConfigCache();
+            Program.InvalidateStatsCache();
+            return open;
+        }
+
         public static string BuildDiscordJson()
         {
             lock (StateLock)
