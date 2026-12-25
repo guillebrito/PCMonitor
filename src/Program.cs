@@ -966,39 +966,57 @@ namespace PCMonitor
                 string p = @"C:\Windows\System32\notepad.exe";
                 return File.Exists(p) ? p : "";
             }
+            if (key == "whatsapp" || key == "preset_whatsapp")
+            {
+                string exact = Path.Combine(localApp, @"Packages\Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy\LocalState\WhatsApp_9NKSQGP7F2NH.png");
+                if (File.Exists(exact)) return exact;
+                try
+                {
+                    string pkgsRoot = Path.Combine(localApp, "Packages");
+                    if (Directory.Exists(pkgsRoot))
+                    {
+                        string[] hostDirs = Directory.GetDirectories(pkgsRoot, "Microsoft.Windows.ShellExperienceHost*");
+                        for (int i = 0; i < hostDirs.Length; i++)
+                        {
+                            string lsDir = Path.Combine(hostDirs[i], "LocalState");
+                            if (!Directory.Exists(lsDir)) continue;
+                            string[] pngs = Directory.GetFiles(lsDir, "WhatsApp*.png");
+                            if (pngs.Length > 0 && File.Exists(pngs[0])) return pngs[0];
+                        }
+                    }
+                }
+                catch { }
+                try
+                {
+                    string waRoot = Path.Combine(localApp, @"Google\Chrome\User Data\Default\Web Applications");
+                    if (Directory.Exists(waRoot))
+                    {
+                        string[] subdirs = Directory.GetDirectories(waRoot);
+                        for (int i = 0; i < subdirs.Length; i++)
+                        {
+                            string[] icos = Directory.GetFiles(subdirs[i], "*WhatsApp*.ico");
+                            if (icos.Length > 0 && File.Exists(icos[0])) return icos[0];
+                        }
+                    }
+                }
+                catch { }
+                return "";
+            }
             return "";
         }
 
-        private static byte[] GetCustomButtonIconPng(string btnId)
+        private static byte[] LoadCachedIconPng(string sourcePath)
         {
-            if (string.IsNullOrEmpty(btnId)) return null;
-            string cleanId = btnId.Trim();
-            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(cleanId);
-
-            string sourcePath = "";
-            if (btn != null)
-            {
-                string iconPath = (btn.Icon ?? "").Trim().Trim('"', '\'');
-                if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
-                {
-                    sourcePath = iconPath;
-                }
-                else if (string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase))
-                {
-                    string targetPath = (btn.Target ?? "").Trim().Trim('"', '\'');
-                    if (!string.IsNullOrEmpty(targetPath) && File.Exists(targetPath))
-                    {
-                        sourcePath = targetPath;
-                    }
-                }
-            }
-            if (string.IsNullOrEmpty(sourcePath))
-            {
-                sourcePath = ResolveBuiltinAppIconPath(btn != null ? btn.Id : cleanId);
-            }
             if (string.IsNullOrEmpty(sourcePath)) return null;
-
-            DateTime mtime = File.GetLastWriteTimeUtc(sourcePath);
+            DateTime mtime;
+            try
+            {
+                mtime = File.GetLastWriteTimeUtc(sourcePath);
+            }
+            catch
+            {
+                return null;
+            }
             string cacheKey = sourcePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture);
             lock (CustomIconLock)
             {
@@ -1033,6 +1051,43 @@ namespace PCMonitor
                 }
             }
             return png;
+        }
+
+        public static byte[] GetButtonIconPng(AppConfig.CustomButtonConfig btn)
+        {
+            if (btn == null) return null;
+            string sourcePath = "";
+            string iconPath = (btn.Icon ?? "").Trim().Trim('"', '\'');
+            if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+            {
+                sourcePath = iconPath;
+            }
+            else if (string.Equals(btn.Kind, "app", StringComparison.OrdinalIgnoreCase))
+            {
+                string targetPath = (btn.Target ?? "").Trim().Trim('"', '\'');
+                if (!string.IsNullOrEmpty(targetPath) && File.Exists(targetPath))
+                {
+                    sourcePath = targetPath;
+                }
+            }
+            if (string.IsNullOrEmpty(sourcePath))
+            {
+                sourcePath = ResolveBuiltinAppIconPath(btn.Id);
+            }
+            return LoadCachedIconPng(sourcePath);
+        }
+
+        private static byte[] GetCustomButtonIconPng(string btnId)
+        {
+            if (string.IsNullOrEmpty(btnId)) return null;
+            string cleanId = btnId.Trim();
+            AppConfig.CustomButtonConfig btn = AppConfig.FindCustomButton(cleanId);
+            if (btn != null)
+            {
+                return GetButtonIconPng(btn);
+            }
+            string sourcePath = ResolveBuiltinAppIconPath(cleanId);
+            return LoadCachedIconPng(sourcePath);
         }
 
         private static bool ExecuteMacroCombo(string combo)
@@ -1904,7 +1959,8 @@ namespace PCMonitor
                    path == "/api/action" || path == "/api/games/launch" ||
                    path == "/api/discord/action" || path == "/api/demo/toggle" ||
                    path == "/api/demo/event" || path == "/api/sessions/clear" ||
-                   path == "/api/temps/sample" || path == "/api/temps/clear";
+                   path == "/api/temps/sample" || path == "/api/temps/clear" ||
+                   path == "/api/bluetooth/toggle" || path == "/api/bluetooth/radio";
         }
 
         private static bool IsAuthorizedForWrite(string[] headerLines, string query)
@@ -2127,6 +2183,11 @@ namespace PCMonitor
                             string json = AudioManager.GetAppSessionsJson(LastActiveApp, ytMusicOpen);
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
+                        else if (path == "/api/bluetooth/devices")
+                        {
+                            string json = BluetoothManager.GetDevicesJson();
+                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
+                        }
                         else if (path == "/api/games")
                         {
                             string json = GameLauncherManager.GetLibraryJson();
@@ -2297,6 +2358,21 @@ namespace PCMonitor
                             {
                                 string proc = GetQueryParam(query, "proc");
                                 string resp = AudioManager.ToggleAppMute(proc);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
+                            }
+                            else if (path == "/api/bluetooth/toggle")
+                            {
+                                string addr = GetQueryParam(query, "addr");
+                                string connStr = GetQueryParam(query, "connect").Trim().ToLowerInvariant();
+                                bool connect = connStr == "1" || connStr == "true";
+                                string resp = BluetoothManager.ToggleDeviceJson(addr, connect);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
+                            }
+                            else if (path == "/api/bluetooth/radio")
+                            {
+                                string onStr = GetQueryParam(query, "on").Trim().ToLowerInvariant();
+                                bool turnOn = onStr == "1" || onStr == "true";
+                                string resp = BluetoothManager.SetRadioJson(turnOn);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/action")

@@ -1,89 +1,138 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
 namespace PCMonitor
 {
-    // ==================== TAB 2: PERSONALIZACION (3 SUB-TABS) ====================
+    // ==================== BOTONERA, CLIMA/FÚTBOL & ALERTAS HW ====================
     partial class StatusForm : Form
     {
-        // Sub-navigation
-        private CardPanel SubNavPanel;
-        private Button SubTabWeatherBtn;
-        private Button SubTabDeckBtn;
-        private Button SubTabHwBtn;
-        private Panel SubWeatherFootballPanel;
-        private Panel SubDeckRulesPanel;
-        private Panel SubHwAlertsPanel;
-        private int ActiveSubTab = 0;
+        // Dirty tracking across customizable views
+        private bool DeckDirty = false;
+        private bool WeatherFootballDirty = false;
+        private bool HwAlertsDirty = false;
 
-        // Sub-tab 1: Clima y Futbol
-        private CheckBox WeatherAutoCheck;
+        // ==================== VIEW 1: BOTONERA Y REGLAS ====================
+        private Label DeckPageTitleLbl;
+        private Label DeckPageSubLbl;
+        private CardPanel DeckDirtyBar;
+        private Label DeckDirtyLbl;
+        private FlatButton DeckDiscardBtn;
+        private FlatButton DeckSaveBtn;
+        private Panel DeckPageDivider;
+
+        private FlatButton SegExpandedBtn;
+        private FlatButton SegCollapsedBtn;
+        private FlatButton BtnAdd;
+        private FlatButton BtnRestoreDefaults;
+        private Label DeckCountLbl;
+
+        private DeckVisualCanvas DeckCanvas;
+        private CardPanel InspectorCard;
+        private Label InspectorTitleLbl;
+        private Label BtnKindBadge;
+        private Label BtnLabelCaption;
+        private FlatInputHost BtnLabelHost;
+        private TextBox BtnLabelBox;
+        private Label BtnKindCaption;
+        private ComboBox BtnKindCombo;
+        private Label BtnMonitorCaption;
+        private ComboBox BtnMonitorCombo;
+        private Label BtnTargetLbl;
+        private FlatInputHost BtnTargetHost;
+        private TextBox BtnTargetBox;
+        private FlatButton BtnBrowse;
+        private FlatButton BtnConfigureFree;
+        private Label BtnIconCaption;
+        private FlatInputHost BtnIconHost;
+        private TextBox BtnIconBox;
+        private Label BtnColorCaption;
+        private Panel BtnColorSwatch;
+        private FlatInputHost BtnColorHexHost;
+        private TextBox BtnColorHexBox;
+        private FlatButton BtnColorPick;
+        private FlatButton BtnColorClear;
+        private FlatToggle BtnEnabledToggle;
+        private FlatToggle BtnCollapsedOnlyToggle;
+        private FlatButton BtnReplace;
+        private FlatButton BtnDelete;
+        private Label DeckStatusLbl;
+
+        private CardPanel RulesCard;
+        private FlatToggle RuleStremioAudioToggle;
+        private FlatToggle RuleStremioMon2Toggle;
+        private FlatToggle RuleSwgohEaToggle;
+        private Label RulesFeedbackLbl;
+
+        private List<AppConfig.CustomButtonConfig> WorkingButtons = new List<AppConfig.CustomButtonConfig>();
+        private int SelectedBtnIndex = -1;
+        private bool SuppressBtnEdit = false;
+        private bool SuppressRuleEvents = false;
+
+        // ==================== VIEW 2: CLIMA Y FÚTBOL ====================
+        private Label WfPageTitleLbl;
+        private Label WfPageSubLbl;
+        private CardPanel WfDirtyBar;
+        private Label WfDirtyLbl;
+        private FlatButton WfDiscardBtn;
+        private FlatButton WfSaveBtn;
+        private Panel WfPageDivider;
+
+        private CardPanel WeatherCard;
+        private FlatToggle WeatherAutoToggle;
+        private FlatInputHost CitySearchHost;
         private TextBox CitySearchBox;
-        private Button CitySearchBtn;
-        private Button SaveWeatherBtn;
+        private FlatButton CitySearchBtn;
         private ComboBox CityResultsCombo;
         private Label WeatherFeedbackLbl;
+
+        private CardPanel FootballCard;
+        private Panel TeamsWrap;
         private CheckedListBox TeamsCheckedList;
+        private Label ExtraTeamsLbl;
+        private FlatInputHost ExtraTeamsHost;
         private TextBox ExtraTeamsBox;
-        private Button SaveTeamsBtn;
+        private Label AlertTeamsLbl;
+        private FlatInputHost AlertTeamsHost;
         private TextBox AlertTeamsBox;
-        private Button SaveAlertTeamsBtn;
-        private CheckBox AutoStadiumCheck;
+        private FlatToggle AutoStadiumToggle;
         private Label TeamsFeedbackLbl;
+
         private string SelectedCityName = "";
         private string SelectedCityLat = "";
         private string SelectedCityLon = "";
         private string LastCitySearchQuery = "";
-        private bool SuppressAutoStadiumEvent = false;
         private int CitySearchSeq = 0;
+        private bool SuppressWeatherEvents = false;
         private bool SuppressCitySelectEvent = false;
+        private bool SuppressTeamsEvents = false;
 
-        // Sub-tab 2: Botonera y Reglas
-        private List<AppConfig.CustomButtonConfig> WorkingButtons = new List<AppConfig.CustomButtonConfig>();
-        private ListBox ButtonsListBox;
-        private Button BtnMoveUp;
-        private Button BtnMoveDown;
-        private Button BtnAdd;
-        private Button BtnDelete;
-        private Button BtnRestoreDefaults;
-        private Button BtnSaveDeck;
-        private CheckBox BtnEnabledCheck;
-        private TextBox BtnLabelBox;
-        private ComboBox BtnKindCombo;
-        private ComboBox BtnMonitorCombo;
-        private Label BtnTargetLbl;
-        private TextBox BtnTargetBox;
-        private Button BtnBrowse;
-        private Button BtnReplace;
-        private Button BtnConfigureFree;
-        private TextBox BtnIconBox;
-        private Panel BtnColorSwatch;
-        private Button BtnColorPick;
-        private Button BtnColorClear;
-        private CheckBox BtnCollapsedOnlyCheck;
-        private Label DeckFeedbackLbl;
-        private CheckBox RuleStremioAudioCheck;
-        private Button RuleStremioAudioRemoveBtn;
-        private CheckBox RuleStremioMon2Check;
-        private Button RuleStremioMon2RemoveBtn;
-        private CheckBox RuleSwgohEaCheck;
-        private Button RuleSwgohEaRemoveBtn;
-        private Label RulesFeedbackLbl;
-        private bool SuppressBtnEdit = false;
-        private bool SuppressRuleEvents = false;
+        // ==================== VIEW 3: ALERTAS HW ====================
+        private Label HwPageTitleLbl;
+        private Label HwPageSubLbl;
+        private CardPanel HwDirtyBar;
+        private Label HwDirtyLbl;
+        private FlatButton HwDiscardBtn;
+        private FlatButton HwSaveBtn;
+        private Panel HwPageDivider;
 
-        // Sub-tab 3: Alertas HW
-        private CheckBox HwAlertsEnabledCheck;
+        private CardPanel HwCard;
+        private FlatToggle HwAlertsEnabledToggle;
+        private Label CpuTempLbl;
+        private FlatInputHost CpuTempHost;
         private NumericUpDown CpuTempInput;
+        private Label GpuTempLbl;
+        private FlatInputHost GpuTempHost;
         private NumericUpDown GpuTempInput;
+        private Label DiskLowLbl;
+        private FlatInputHost DiskLowHost;
         private NumericUpDown DiskLowInput;
-        private Button SaveHwAlertsBtn;
+        private Label HwHelperLbl;
         private Label HwAlertsFeedbackLbl;
+        private bool SuppressHwEvents = false;
 
         private static readonly string[] PresetTeams = new string[]
         {
@@ -102,456 +151,247 @@ namespace PCMonitor
             "España"
         };
 
-        private void BuildTabCustomization(Panel tab)
+        // ==================== UNIFIED DIRTY API ====================
+        public bool HasUnsavedChanges()
         {
-            SubNavPanel = new CardPanel();
-            SubNavPanel.Location = new Point(12, 8);
-            SubNavPanel.Size = new Size(568, 30);
-            SubNavPanel.BorderThickness = 1;
-            tab.Controls.Add(SubNavPanel);
-
-            SubTabWeatherBtn = new Button();
-            SubTabWeatherBtn.Text = "Clima y Fútbol";
-            SubTabWeatherBtn.FlatStyle = FlatStyle.Flat;
-            SubTabWeatherBtn.FlatAppearance.BorderSize = 0;
-            SubTabWeatherBtn.Cursor = Cursors.Hand;
-            SubTabWeatherBtn.UseVisualStyleBackColor = false;
-            SubTabWeatherBtn.Location = new Point(1, 1);
-            SubTabWeatherBtn.Size = new Size(189, 28);
-            SubTabWeatherBtn.Click += delegate { SelectSubTab(0); };
-            SubNavPanel.Controls.Add(SubTabWeatherBtn);
-
-            SubTabDeckBtn = new Button();
-            SubTabDeckBtn.Text = "Botonera y Reglas";
-            SubTabDeckBtn.FlatStyle = FlatStyle.Flat;
-            SubTabDeckBtn.FlatAppearance.BorderSize = 0;
-            SubTabDeckBtn.Cursor = Cursors.Hand;
-            SubTabDeckBtn.UseVisualStyleBackColor = false;
-            SubTabDeckBtn.Location = new Point(190, 1);
-            SubTabDeckBtn.Size = new Size(189, 28);
-            SubTabDeckBtn.Click += delegate { SelectSubTab(1); };
-            SubNavPanel.Controls.Add(SubTabDeckBtn);
-
-            SubTabHwBtn = new Button();
-            SubTabHwBtn.Text = "Alertas HW";
-            SubTabHwBtn.FlatStyle = FlatStyle.Flat;
-            SubTabHwBtn.FlatAppearance.BorderSize = 0;
-            SubTabHwBtn.Cursor = Cursors.Hand;
-            SubTabHwBtn.UseVisualStyleBackColor = false;
-            SubTabHwBtn.Location = new Point(379, 1);
-            SubTabHwBtn.Size = new Size(188, 28);
-            SubTabHwBtn.Click += delegate { SelectSubTab(2); };
-            SubNavPanel.Controls.Add(SubTabHwBtn);
-
-            SubWeatherFootballPanel = new Panel();
-            SubWeatherFootballPanel.Location = new Point(0, 42);
-            SubWeatherFootballPanel.Size = new Size(592, 362);
-            tab.Controls.Add(SubWeatherFootballPanel);
-
-            SubDeckRulesPanel = new Panel();
-            SubDeckRulesPanel.Location = new Point(0, 42);
-            SubDeckRulesPanel.Size = new Size(592, 362);
-            SubDeckRulesPanel.Visible = false;
-            tab.Controls.Add(SubDeckRulesPanel);
-
-            SubHwAlertsPanel = new Panel();
-            SubHwAlertsPanel.Location = new Point(0, 42);
-            SubHwAlertsPanel.Size = new Size(592, 362);
-            SubHwAlertsPanel.Visible = false;
-            tab.Controls.Add(SubHwAlertsPanel);
-
-            BuildSubWeatherAndFootball(SubWeatherFootballPanel);
-            BuildSubDeckAndRules(SubDeckRulesPanel);
-            BuildSubHwAlerts(SubHwAlertsPanel);
+            return DeckDirty || WeatherFootballDirty || HwAlertsDirty;
         }
 
-        private void SelectSubTab(int index)
+        public void SaveActiveDirtyView()
         {
-            ActiveSubTab = index;
-            if (SubWeatherFootballPanel != null) SubWeatherFootballPanel.Visible = (index == 0);
-            if (SubDeckRulesPanel != null) SubDeckRulesPanel.Visible = (index == 1);
-            if (SubHwAlertsPanel != null) SubHwAlertsPanel.Visible = (index == 2);
-            UpdateSubNavColors();
-        }
-
-        private void UpdateSubNavColors()
-        {
-            if (SubNavPanel != null)
+            if (ActiveTopTab == 1 && DeckDirty)
             {
-                SubNavPanel.BackColor = Palette.Card;
-                SubNavPanel.BorderColor = Palette.Border;
-                SubNavPanel.Invalidate();
+                SaveButtonsToConfig();
+                return;
             }
-            StyleSubBtn(SubTabWeatherBtn, ActiveSubTab == 0);
-            StyleSubBtn(SubTabDeckBtn, ActiveSubTab == 1);
-            StyleSubBtn(SubTabHwBtn, ActiveSubTab == 2);
-            if (SubWeatherFootballPanel != null) SubWeatherFootballPanel.BackColor = Palette.Bg;
-            if (SubDeckRulesPanel != null) SubDeckRulesPanel.BackColor = Palette.Bg;
-            if (SubHwAlertsPanel != null) SubHwAlertsPanel.BackColor = Palette.Bg;
+            if (ActiveTopTab == 2 && WeatherFootballDirty)
+            {
+                SaveWeatherAndFootballToConfig();
+                return;
+            }
+            if (ActiveTopTab == 3 && HwAlertsDirty)
+            {
+                SaveHwAlertsToConfig();
+                return;
+            }
+            if (DeckDirty) SaveButtonsToConfig();
+            else if (WeatherFootballDirty) SaveWeatherAndFootballToConfig();
+            else if (HwAlertsDirty) SaveHwAlertsToConfig();
         }
 
-        private void StyleSubBtn(Button b, bool active)
+        private bool SaveAllDirtyViews()
         {
-            if (b == null) return;
-            b.BackColor = active ? Palette.Accent : Palette.Card;
-            b.ForeColor = active ? Palette.AccentText : Palette.Muted;
-            b.FlatAppearance.MouseOverBackColor = active ? Palette.Accent2 : Palette.BtnHover;
-            b.Font = active ? SubNavBoldFont : SubNavRegFont;
+            if (DeckDirty && !SaveButtonsToConfig())
+            {
+                SelectTopTab(1);
+                return false;
+            }
+            if (WeatherFootballDirty && !SaveWeatherAndFootballToConfig())
+            {
+                SelectTopTab(2);
+                return false;
+            }
+            if (HwAlertsDirty && !SaveHwAlertsToConfig())
+            {
+                SelectTopTab(3);
+                return false;
+            }
+            return true;
         }
 
-        // ==================== SUB-TAB 1: CLIMA Y FUTBOL ====================
-        private void BuildSubWeatherAndFootball(Panel panel)
+        private void DiscardAllDirtyViews()
         {
-            CardPanel weatherCard = MakeCard(panel, 12, 2, 568, 114, "CLIMA — CIUDAD", false);
+            if (DeckDirty) DiscardDeckChanges();
+            if (WeatherFootballDirty) DiscardWeatherFootballChanges();
+            if (HwAlertsDirty) DiscardHwAlertsChanges();
+        }
 
-            WeatherFeedbackLbl = MakeMutedLabel(
-                weatherCard,
-                AppConfig.WeatherAuto ? "Modo: Automático por IP" : ("Guardada: " + AppConfig.WeatherCity),
-                190, 9, 364, 16
+        private void BuildDirtyBar(Control parent, out CardPanel bar, out Label lbl, out FlatButton discardBtn, out FlatButton saveBtn, EventHandler onDiscard, EventHandler onSave)
+        {
+            bar = new CardPanel();
+            bar.CornerRadius = 8;
+            bar.FillColor = Palette.WarnBg;
+            bar.BackColor = Palette.WarnBg;
+            bar.BorderColor = Palette.Warn;
+            bar.BorderThickness = 1;
+            bar.Size = new Size(388, 36);
+            bar.Visible = false;
+            parent.Controls.Add(bar);
+
+            lbl = new Label();
+            lbl.Text = "Cambios sin guardar";
+            lbl.Font = MetaBoldFont;
+            lbl.ForeColor = Palette.Warn;
+            lbl.BackColor = Palette.WarnBg;
+            lbl.Location = new Point(12, 6);
+            lbl.Size = new Size(142, 24);
+            lbl.TextAlign = ContentAlignment.MiddleLeft;
+            bar.Controls.Add(lbl);
+
+            discardBtn = MakeFlatButton(bar, "Descartar", 158, 4, 86, 28, "ghost");
+            discardBtn.Click += onDiscard;
+
+            saveBtn = MakeFlatButton(bar, "Guardar cambios", 250, 4, 130, 28, "primary");
+            saveBtn.Click += onSave;
+        }
+
+        private void ApplyCustomDirtyBarTheme()
+        {
+            if (DeckDirtyBar != null)
+            {
+                DeckDirtyBar.FillColor = Palette.WarnBg;
+                DeckDirtyBar.BackColor = Palette.WarnBg;
+                DeckDirtyBar.BorderColor = Palette.Warn;
+                DeckDirtyLbl.ForeColor = Palette.Warn;
+                DeckDirtyLbl.BackColor = Palette.WarnBg;
+                DeckDirtyBar.Invalidate();
+            }
+            if (WfDirtyBar != null)
+            {
+                WfDirtyBar.FillColor = Palette.WarnBg;
+                WfDirtyBar.BackColor = Palette.WarnBg;
+                WfDirtyBar.BorderColor = Palette.Warn;
+                WfDirtyLbl.ForeColor = Palette.Warn;
+                WfDirtyLbl.BackColor = Palette.WarnBg;
+                WfDirtyBar.Invalidate();
+            }
+            if (HwDirtyBar != null)
+            {
+                HwDirtyBar.FillColor = Palette.WarnBg;
+                HwDirtyBar.BackColor = Palette.WarnBg;
+                HwDirtyBar.BorderColor = Palette.Warn;
+                HwDirtyLbl.ForeColor = Palette.Warn;
+                HwDirtyLbl.BackColor = Palette.WarnBg;
+                HwDirtyBar.Invalidate();
+            }
+            UpdateKindBadgeStyle();
+        }
+
+        private void SetDeckDirty(bool dirty)
+        {
+            DeckDirty = dirty;
+            if (DeckDirtyBar != null) DeckDirtyBar.Visible = dirty;
+        }
+
+        private void SetWeatherFootballDirty(bool dirty)
+        {
+            WeatherFootballDirty = dirty;
+            if (WfDirtyBar != null) WfDirtyBar.Visible = dirty;
+        }
+
+        private void SetHwAlertsDirty(bool dirty)
+        {
+            HwAlertsDirty = dirty;
+            if (HwDirtyBar != null) HwDirtyBar.Visible = dirty;
+        }
+
+        // ==================== VIEW 1: BOTONERA Y REGLAS ====================
+        private void BuildViewDeckAndRules(Panel panel)
+        {
+            DeckPageTitleLbl = new Label();
+            DeckPageTitleLbl.Text = "Botonera";
+            DeckPageTitleLbl.Font = DisplayFont;
+            DeckPageTitleLbl.Location = new Point(28, 18);
+            DeckPageTitleLbl.AutoSize = true;
+            panel.Controls.Add(DeckPageTitleLbl);
+            BodyLabels.Add(DeckPageTitleLbl);
+
+            DeckPageSubLbl = MakeMutedLabel(
+                panel,
+                "Arrastrá cualquier botón para reordenarlo como en el celular.",
+                28, 46, 380, 20
             );
-            WeatherFeedbackLbl.TextAlign = ContentAlignment.TopRight;
+            DeckPageSubLbl.Font = BodyFont;
 
-            WeatherAutoCheck = MakeCheck(weatherCard, "Detectar ciudad automáticamente por IP", 14, 26, 420);
-            WeatherAutoCheck.Checked = AppConfig.WeatherAuto;
+            BuildDirtyBar(
+                panel,
+                out DeckDirtyBar,
+                out DeckDirtyLbl,
+                out DeckDiscardBtn,
+                out DeckSaveBtn,
+                delegate { DiscardDeckChanges(); },
+                delegate { SaveButtonsToConfig(); }
+            );
 
-            CitySearchBox = new TextBox();
-            CitySearchBox.BorderStyle = BorderStyle.FixedSingle;
-            CitySearchBox.Location = new Point(14, 51);
-            CitySearchBox.Size = new Size(346, 23);
-            CitySearchBox.Text = AppConfig.WeatherCity;
-            LastCitySearchQuery = AppConfig.WeatherCity ?? "";
-            weatherCard.Controls.Add(CitySearchBox);
-            InputControls.Add(CitySearchBox);
+            DeckPageDivider = new Panel();
+            DeckPageDivider.Location = new Point(28, 72);
+            DeckPageDivider.Size = new Size(760, 1);
+            panel.Controls.Add(DeckPageDivider);
+            DividerPanels.Add(DeckPageDivider);
 
-            CitySearchBtn = MakeButton(weatherCard, "Buscar", 368, 50, 88, 25, "secondary");
-            SaveWeatherBtn = MakeButton(weatherCard, "Guardar", 462, 50, 92, 25, "primary");
-
-            CityResultsCombo = new ComboBox();
-            CityResultsCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            CityResultsCombo.Location = new Point(14, 81);
-            CityResultsCombo.Size = new Size(540, 24);
-            AttachDarkCombo(CityResultsCombo);
-            CityResultsCombo.SelectedIndexChanged += delegate
+            // Toolbar row
+            SegExpandedBtn = MakeFlatButton(panel, "Expandida (4×3)", 28, 84, 134, 32, "segmented-active");
+            SegExpandedBtn.Click += delegate
             {
-                if (SuppressCitySelectEvent) return;
-                WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
-                if (opt != null)
-                {
-                    SelectedCityName = opt.Name;
-                    SelectedCityLat = opt.Lat;
-                    SelectedCityLon = opt.Lon;
-                    WeatherAutoCheck.Checked = false;
-                }
-            };
-            weatherCard.Controls.Add(CityResultsCombo);
-
-            WeatherAutoCheck.CheckedChanged += delegate
-            {
-                bool manual = !WeatherAutoCheck.Checked;
-                CitySearchBox.Enabled = manual;
-                CitySearchBtn.Enabled = manual;
-                CityResultsCombo.Enabled = manual;
-            };
-            CitySearchBox.Enabled = !AppConfig.WeatherAuto;
-            CitySearchBtn.Enabled = !AppConfig.WeatherAuto;
-            CityResultsCombo.Enabled = !AppConfig.WeatherAuto;
-
-            CitySearchBtn.Click += delegate
-            {
-                string q = CitySearchBox.Text.Trim();
-                if (q.Length < 2)
-                {
-                    WeatherFeedbackLbl.Text = "Escribí al menos 2 letras para buscar.";
-                    return;
-                }
-                int seq = ++CitySearchSeq;
-                CitySearchBtn.Enabled = false;
-                WeatherFeedbackLbl.Text = "Buscando '" + q + "'...";
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    List<WidgetManager.CityOption> results = WidgetManager.SearchCities(q);
-                    if (this.IsDisposed || this.Disposing) return;
-                    try
-                    {
-                        this.BeginInvoke(new MethodInvoker(delegate
-                        {
-                            if (this.IsDisposed || this.Disposing || seq != CitySearchSeq) return;
-                            CitySearchBtn.Enabled = !WeatherAutoCheck.Checked;
-                            CityResultsCombo.Items.Clear();
-                            for (int i = 0; i < results.Count; i++) CityResultsCombo.Items.Add(results[i]);
-                            if (results.Count > 0)
-                            {
-                                bool keepAuto = WeatherAutoCheck.Checked;
-                                SuppressCitySelectEvent = true;
-                                try
-                                {
-                                    CityResultsCombo.SelectedIndex = 0;
-                                }
-                                finally
-                                {
-                                    SuppressCitySelectEvent = false;
-                                }
-                                if (keepAuto)
-                                {
-                                    WeatherFeedbackLbl.Text = results.Count + " resultados. Desactivá la detección automática para elegir.";
-                                }
-                                else
-                                {
-                                    WidgetManager.CityOption first = results[0];
-                                    SelectedCityName = first.Name;
-                                    SelectedCityLat = first.Lat;
-                                    SelectedCityLon = first.Lon;
-                                    LastCitySearchQuery = q;
-                                    WeatherFeedbackLbl.Text = results.Count + " resultados. Elegí uno y tocá Guardar.";
-                                }
-                            }
-                            else
-                            {
-                                WeatherFeedbackLbl.Text = "Sin resultados para '" + q + "'.";
-                            }
-                        }));
-                    }
-                    catch { }
-                });
+                if (DeckCanvas != null) DeckCanvas.SetCollapsedPreview(false);
+                UpdateSegmentedDeckButtons(false);
+                UpdateDeckCountText("");
             };
 
-            SaveWeatherBtn.Click += delegate
+            SegCollapsedBtn = MakeFlatButton(panel, "Contraída (6×3)", 168, 84, 134, 32, "segmented");
+            SegCollapsedBtn.Click += delegate
             {
-                if (!WeatherAutoCheck.Checked)
-                {
-                    WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
-                    string typed = CitySearchBox.Text.Trim();
-                    bool matchesSelection =
-                        !string.IsNullOrEmpty(typed) && (
-                            string.Equals(typed, SelectedCityName, StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(typed, LastCitySearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                            (opt != null && (
-                                string.Equals(typed, opt.Name, StringComparison.OrdinalIgnoreCase) ||
-                                string.Equals(typed, opt.Display, StringComparison.OrdinalIgnoreCase)
-                            ))
-                        );
-                    if (!matchesSelection)
-                    {
-                        WeatherFeedbackLbl.Text = "Tocá 'Buscar' para elegir una ciudad antes de guardar.";
-                        MessageBox.Show(
-                            this,
-                            "Escribiste una ciudad diferente o vacía. Tocá 'Buscar' primero y seleccioná un resultado de la lista antes de guardar.",
-                            "Ciudad sin buscar",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning
-                        );
-                        return;
-                    }
-                    if (opt != null)
-                    {
-                        SelectedCityName = opt.Name;
-                        SelectedCityLat = opt.Lat;
-                        SelectedCityLon = opt.Lon;
-                    }
-                    if (!string.IsNullOrEmpty(SelectedCityName))
-                    {
-                        AppConfig.WeatherCity = SelectedCityName;
-                        AppConfig.WeatherLat = SelectedCityLat;
-                        AppConfig.WeatherLon = SelectedCityLon;
-                        LastCitySearchQuery = SelectedCityName;
-                    }
-                }
-                AppConfig.WeatherAuto = WeatherAutoCheck.Checked;
-                AppConfig.Save(Program.BaseDir);
-                WidgetManager.ForceWeatherRefresh();
-                Program.InvalidateStatsCache();
-                WeatherFeedbackLbl.Text = AppConfig.WeatherAuto ? "Guardado: Automático por IP" : ("Guardado: " + AppConfig.WeatherCity);
+                if (DeckCanvas != null) DeckCanvas.SetCollapsedPreview(true);
+                UpdateSegmentedDeckButtons(true);
+                UpdateDeckCountText("");
             };
 
-            CardPanel footballCard = MakeCard(panel, 12, 122, 568, 234, "FÚTBOL — LOS MÁS GRANDES Y ALERTAS", false);
-
-            Panel teamsWrap = new Panel();
-            teamsWrap.Location = new Point(14, 28);
-            teamsWrap.Size = new Size(540, 78);
-            teamsWrap.Padding = new Padding(1);
-            footballCard.Controls.Add(teamsWrap);
-            InputBorders.Add(teamsWrap);
-
-            TeamsCheckedList = new CheckedListBox();
-            TeamsCheckedList.CheckOnClick = true;
-            TeamsCheckedList.MultiColumn = true;
-            TeamsCheckedList.ColumnWidth = 256;
-            TeamsCheckedList.BorderStyle = BorderStyle.None;
-            TeamsCheckedList.Dock = DockStyle.Fill;
-            teamsWrap.Controls.Add(TeamsCheckedList);
-
-            MakeMutedLabel(footballCard, "Otros (coma):", 14, 114, 88, 16);
-            ExtraTeamsBox = new TextBox();
-            ExtraTeamsBox.BorderStyle = BorderStyle.FixedSingle;
-            ExtraTeamsBox.Location = new Point(104, 111);
-            ExtraTeamsBox.Size = new Size(308, 23);
-            footballCard.Controls.Add(ExtraTeamsBox);
-            InputControls.Add(ExtraTeamsBox);
-
-            SaveTeamsBtn = MakeButton(footballCard, "Guardar equipos", 420, 110, 134, 25, "primary");
-            SaveTeamsBtn.Click += delegate
-            {
-                List<string> selected = new List<string>();
-                for (int i = 0; i < TeamsCheckedList.CheckedItems.Count; i++)
-                {
-                    string name = TeamsCheckedList.CheckedItems[i].ToString().Trim();
-                    if (name.Length > 0) selected.Add(name);
-                }
-                string extraRaw = ExtraTeamsBox.Text ?? "";
-                string[] extras = extraRaw.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                for (int i = 0; i < extras.Length; i++)
-                {
-                    string name = extras[i].Trim();
-                    if (name.Length == 0) continue;
-                    bool dup = false;
-                    for (int j = 0; j < selected.Count; j++)
-                    {
-                        if (string.Equals(selected[j], name, StringComparison.OrdinalIgnoreCase)) { dup = true; break; }
-                    }
-                    if (!dup) selected.Add(name);
-                }
-                AppConfig.FavoriteTeams = string.Join(",", selected.ToArray());
-                AppConfig.Save(Program.BaseDir);
-                Program.InvalidateStatsCache();
-                LoadTeamsUi();
-                TeamsFeedbackLbl.Text = "Equipos guardados (" + selected.Count + ").";
-            };
-
-            MakeMutedLabel(footballCard, "Equipos con alertas especiales por defecto (separados por coma):", 14, 141, 460, 15);
-            AlertTeamsBox = new TextBox();
-            AlertTeamsBox.BorderStyle = BorderStyle.FixedSingle;
-            AlertTeamsBox.Location = new Point(14, 157);
-            AlertTeamsBox.Size = new Size(398, 23);
-            footballCard.Controls.Add(AlertTeamsBox);
-            InputControls.Add(AlertTeamsBox);
-
-            SaveAlertTeamsBtn = MakeButton(footballCard, "Guardar alertas", 420, 156, 134, 25, "secondary");
-            SaveAlertTeamsBtn.Click += delegate
-            {
-                string[] cleaned = AppConfig.SplitTeamsList(AlertTeamsBox.Text ?? "");
-                AppConfig.AlertTeams = string.Join(",", cleaned);
-                AppConfig.Save(Program.BaseDir);
-                Program.InvalidateStatsCache();
-                LoadTeamsUi();
-                TeamsFeedbackLbl.Text = "Alertas por defecto guardadas (" + cleaned.Length + " equipos).";
-            };
-
-            AutoStadiumCheck = MakeCheck(footballCard, "Auto-activar Modo Estadio al iniciar partido de Los más grandes", 14, 187, 540);
-            AutoStadiumCheck.Checked = AppConfig.AutoStadiumFavorites;
-            AutoStadiumCheck.CheckedChanged += delegate
-            {
-                if (SuppressAutoStadiumEvent) return;
-                AppConfig.AutoStadiumFavorites = AutoStadiumCheck.Checked;
-                AppConfig.Save(Program.BaseDir);
-                Program.InvalidateStatsCache();
-                TeamsFeedbackLbl.Text = AppConfig.AutoStadiumFavorites
-                    ? "Auto Modo Estadio ACTIVADO para Los más grandes."
-                    : "Auto Modo Estadio desactivado.";
-            };
-
-            TeamsFeedbackLbl = MakeMutedLabel(footballCard, "", 14, 211, 540, 16);
-        }
-
-        private void LoadTeamsUi()
-        {
-            string[] current = AppConfig.GetFavoriteTeamsList();
-            TeamsCheckedList.Items.Clear();
-            List<string> extras = new List<string>();
-
-            for (int i = 0; i < PresetTeams.Length; i++)
-            {
-                bool isChecked = false;
-                for (int j = 0; j < current.Length; j++)
-                {
-                    if (string.Equals(PresetTeams[i], current[j], StringComparison.OrdinalIgnoreCase)) { isChecked = true; break; }
-                }
-                TeamsCheckedList.Items.Add(PresetTeams[i], isChecked);
-            }
-
-            for (int j = 0; j < current.Length; j++)
-            {
-                bool inPreset = false;
-                for (int i = 0; i < PresetTeams.Length; i++)
-                {
-                    if (string.Equals(PresetTeams[i], current[j], StringComparison.OrdinalIgnoreCase)) { inPreset = true; break; }
-                }
-                if (!inPreset) extras.Add(current[j]);
-            }
-
-            ExtraTeamsBox.Text = string.Join(", ", extras.ToArray());
-
-            if (AlertTeamsBox != null)
-            {
-                AlertTeamsBox.Text = string.Join(", ", AppConfig.GetAlertTeamsList());
-            }
-            if (AutoStadiumCheck != null)
-            {
-                SuppressAutoStadiumEvent = true;
-                try { AutoStadiumCheck.Checked = AppConfig.AutoStadiumFavorites; }
-                finally { SuppressAutoStadiumEvent = false; }
-            }
-
-            TeamsFeedbackLbl.Text = "Activos: " + current.Length + " equipo" + (current.Length == 1 ? "" : "s") + " | Alertas por defecto: " + AppConfig.GetAlertTeamsList().Length + ".";
-        }
-
-        // ==================== SUB-TAB 2: BOTONERA Y REGLAS ====================
-        private void BuildSubDeckAndRules(Panel panel)
-        {
-            CardPanel deckCard = MakeCard(panel, 12, 2, 568, 251, "BOTONES DE PANTALLA 2", false);
-            DeckFeedbackLbl = MakeMutedLabel(deckCard, "Marcá la casilla para activar/desactivar", 180, 7, 374, 15);
-            DeckFeedbackLbl.TextAlign = ContentAlignment.TopRight;
-
-            Panel listFrame = new Panel();
-            listFrame.Location = new Point(12, 26);
-            listFrame.Size = new Size(292, 187);
-            listFrame.Padding = new Padding(1);
-            deckCard.Controls.Add(listFrame);
-            InputBorders.Add(listFrame);
-
-            ButtonsListBox = new ListBox();
-            ButtonsListBox.Dock = DockStyle.Fill;
-            ButtonsListBox.BorderStyle = BorderStyle.None;
-            ButtonsListBox.DrawMode = DrawMode.OwnerDrawFixed;
-            ButtonsListBox.ItemHeight = 25;
-            ButtonsListBox.IntegralHeight = false;
-            ButtonsListBox.DrawItem += ButtonsListBox_DrawItem;
-            ButtonsListBox.SelectedIndexChanged += delegate { LoadSelectedButtonIntoEditor(); };
-            ButtonsListBox.MouseDown += ButtonsListBox_MouseDown;
-            listFrame.Controls.Add(ButtonsListBox);
-
-            BtnMoveUp = MakeButton(deckCard, "Subir", 12, 220, 56, 25, "secondary");
-            BtnMoveUp.Click += delegate { MoveSelectedButton(-1); };
-
-            BtnMoveDown = MakeButton(deckCard, "Bajar", 72, 220, 56, 25, "secondary");
-            BtnMoveDown.Click += delegate { MoveSelectedButton(1); };
-
-            BtnAdd = MakeButton(deckCard, "+ Agregar", 132, 220, 96, 25, "secondary");
+            BtnAdd = MakeFlatButton(panel, "+ Agregar botón", 316, 84, 136, 32, "primary");
             BtnAdd.Click += delegate { AddCustomButton(); };
 
-            BtnDelete = MakeButton(deckCard, "Eliminar", 232, 220, 72, 25, "danger");
-            BtnDelete.Click += delegate { DeleteSelectedButton(); };
+            BtnRestoreDefaults = MakeFlatButton(panel, "Restaurar", 460, 84, 92, 32, "ghost");
+            BtnRestoreDefaults.Click += delegate { RestoreDefaultButtons(); };
 
-            // Right-side editor
-            BtnEnabledCheck = MakeCheck(deckCard, "Habilitado", 316, 24, 140);
-            BtnEnabledCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
+            DeckCountLbl = MakeMutedLabel(panel, "", 560, 91, 220, 18);
+            DeckCountLbl.TextAlign = ContentAlignment.MiddleRight;
 
-            BtnReplace = MakeButton(deckCard, "Cambiar...", 462, 24, 92, 22, "secondary");
-            BtnReplace.Click += delegate { ReplaceSelectedButton(); };
+            // Left: Visual drag-and-drop mobile mirror canvas
+            DeckCanvas = new DeckVisualCanvas();
+            DeckCanvas.Location = new Point(28, 126);
+            DeckCanvas.Size = new Size(460, 348);
+            DeckCanvas.SetPalette(Palette);
+            DeckCanvas.SelectionChanged += delegate(object sender, DeckSelectionEventArgs e)
+            {
+                SelectedBtnIndex = e.DataIndex;
+                LoadSelectedButtonIntoEditor();
+            };
+            DeckCanvas.OrderChanged += delegate(object sender, DeckReorderEventArgs e)
+            {
+                OnDeckOrderChanged(e.FromDataIndex, e.ToDataIndex);
+            };
+            panel.Controls.Add(DeckCanvas);
 
-            MakeMutedLabel(deckCard, "Etiqueta:", 316, 47, 120, 15);
+            // Right: Inspector card
+            InspectorCard = MakeCard(panel, 502, 126, 286, 410, "", false);
+
+            InspectorTitleLbl = new Label();
+            InspectorTitleLbl.Text = "Inspector";
+            InspectorTitleLbl.Font = TitleFont;
+            InspectorTitleLbl.Location = new Point(16, 12);
+            InspectorTitleLbl.AutoSize = true;
+            InspectorCard.Controls.Add(InspectorTitleLbl);
+            HeadingLabels.Add(InspectorTitleLbl);
+
+            BtnKindBadge = new Label();
+            BtnKindBadge.Text = "INTEGRADO";
+            BtnKindBadge.Font = MetaBoldFont;
+            BtnKindBadge.TextAlign = ContentAlignment.MiddleCenter;
+            BtnKindBadge.Location = new Point(176, 13);
+            BtnKindBadge.Size = new Size(94, 20);
+            InspectorCard.Controls.Add(BtnKindBadge);
+
+            BtnLabelCaption = MakeMutedLabel(InspectorCard, "Nombre", 16, 40, 120, 16);
             BtnLabelBox = new TextBox();
-            BtnLabelBox.BorderStyle = BorderStyle.FixedSingle;
-            BtnLabelBox.Location = new Point(316, 62);
-            BtnLabelBox.Size = new Size(238, 23);
+            BtnLabelBox.BorderStyle = BorderStyle.None;
+            BtnLabelBox.Font = BodyFont;
             BtnLabelBox.TextChanged += delegate { ApplyEditorToSelected(); };
-            deckCard.Controls.Add(BtnLabelBox);
-            InputControls.Add(BtnLabelBox);
+            BtnLabelHost = MakeInputHost(InspectorCard, BtnLabelBox, 16, 56, 254, 30);
 
-            MakeMutedLabel(deckCard, "Tipo:", 316, 87, 100, 15);
-            BtnKindCombo = new ComboBox();
+            BtnKindCaption = MakeMutedLabel(InspectorCard, "Tipo", 16, 92, 100, 16);
+            BtnKindCombo = new DarkComboBox();
             BtnKindCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            BtnKindCombo.Location = new Point(316, 102);
-            BtnKindCombo.Size = new Size(122, 26);
+            BtnKindCombo.Location = new Point(16, 108);
+            BtnKindCombo.Size = new Size(124, 28);
             BtnKindCombo.Items.Add("Integrado");
             BtnKindCombo.Items.Add("Programa (.exe)");
             BtnKindCombo.Items.Add("Página Web");
@@ -559,272 +399,206 @@ namespace PCMonitor
             BtnKindCombo.Items.Add("Macro (Atajo)");
             AttachDarkCombo(BtnKindCombo);
             BtnKindCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
-            deckCard.Controls.Add(BtnKindCombo);
+            InspectorCard.Controls.Add(BtnKindCombo);
 
-            MakeMutedLabel(deckCard, "Monitor:", 444, 87, 100, 15);
-            BtnMonitorCombo = new ComboBox();
+            BtnMonitorCaption = MakeMutedLabel(InspectorCard, "Monitor", 148, 92, 100, 16);
+            BtnMonitorCombo = new DarkComboBox();
             BtnMonitorCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            BtnMonitorCombo.Location = new Point(444, 102);
-            BtnMonitorCombo.Size = new Size(110, 26);
+            BtnMonitorCombo.Location = new Point(148, 108);
+            BtnMonitorCombo.Size = new Size(122, 28);
             BtnMonitorCombo.Items.Add("Automático");
             BtnMonitorCombo.Items.Add("Principal");
             BtnMonitorCombo.Items.Add("Secundario");
             AttachDarkCombo(BtnMonitorCombo);
             BtnMonitorCombo.SelectedIndexChanged += delegate { ApplyEditorToSelected(); };
-            deckCard.Controls.Add(BtnMonitorCombo);
+            InspectorCard.Controls.Add(BtnMonitorCombo);
 
-            BtnTargetLbl = MakeMutedLabel(deckCard, "Destino (.exe o URL):", 316, 130, 238, 15);
+            BtnTargetLbl = MakeMutedLabel(InspectorCard, "Destino (.exe o URL)", 16, 142, 254, 16);
             BtnTargetBox = new TextBox();
-            BtnTargetBox.BorderStyle = BorderStyle.FixedSingle;
-            BtnTargetBox.Location = new Point(316, 145);
-            BtnTargetBox.Size = new Size(200, 23);
+            BtnTargetBox.BorderStyle = BorderStyle.None;
+            BtnTargetBox.Font = BodyFont;
             BtnTargetBox.TextChanged += delegate { ApplyEditorToSelected(); };
-            deckCard.Controls.Add(BtnTargetBox);
-            InputControls.Add(BtnTargetBox);
+            BtnTargetHost = MakeInputHost(InspectorCard, BtnTargetBox, 16, 158, 174, 30);
 
-            BtnBrowse = MakeButton(deckCard, "...", 520, 145, 34, 23, "secondary");
+            BtnBrowse = MakeFlatButton(InspectorCard, "Examinar", 196, 158, 74, 30, "secondary");
+            BtnBrowse.Font = MetaBoldFont;
             BtnBrowse.Click += delegate { BrowseButtonTarget(); };
 
-            BtnConfigureFree = MakeButton(deckCard, "Elegir botón...", 316, 145, 238, 23, "primary");
+            BtnConfigureFree = MakeFlatButton(InspectorCard, "Elegir botón para este espacio", 16, 158, 254, 30, "primary");
             BtnConfigureFree.Visible = false;
             BtnConfigureFree.Click += delegate { ReplaceSelectedButton(); };
 
-            // Feature #3: Icon (blank = auto .exe) & Color picker
-            MakeMutedLabel(deckCard, "Ícono:", 316, 175, 42, 15);
+            BtnIconCaption = MakeMutedLabel(InspectorCard, "Ícono (opcional)", 16, 194, 200, 16);
             BtnIconBox = new TextBox();
-            BtnIconBox.BorderStyle = BorderStyle.FixedSingle;
-            BtnIconBox.Location = new Point(358, 171);
-            BtnIconBox.Size = new Size(64, 23);
+            BtnIconBox.BorderStyle = BorderStyle.None;
+            BtnIconBox.Font = MetaFont;
             BtnIconBox.TextChanged += delegate { ApplyEditorToSelected(); };
-            deckCard.Controls.Add(BtnIconBox);
-            InputControls.Add(BtnIconBox);
+            BtnIconHost = MakeInputHost(InspectorCard, BtnIconBox, 16, 210, 254, 30);
 
-            MakeMutedLabel(deckCard, "Color:", 428, 175, 38, 15);
+            BtnColorCaption = MakeMutedLabel(InspectorCard, "Color", 16, 246, 60, 16);
             BtnColorSwatch = new Panel();
-            BtnColorSwatch.Location = new Point(468, 171);
-            BtnColorSwatch.Size = new Size(24, 23);
+            BtnColorSwatch.Location = new Point(16, 262);
+            BtnColorSwatch.Size = new Size(30, 30);
             BtnColorSwatch.BorderStyle = BorderStyle.FixedSingle;
             BtnColorSwatch.Cursor = Cursors.Hand;
             BtnColorSwatch.Click += delegate { PickButtonColor(); };
-            deckCard.Controls.Add(BtnColorSwatch);
+            InspectorCard.Controls.Add(BtnColorSwatch);
 
-            BtnColorPick = MakeButton(deckCard, "🎨", 495, 170, 34, 24, "secondary");
+            BtnColorHexBox = new TextBox();
+            BtnColorHexBox.BorderStyle = BorderStyle.None;
+            BtnColorHexBox.Font = MonoFont;
+            BtnColorHexBox.MaxLength = 7;
+            BtnColorHexBox.TextChanged += delegate { OnColorHexChanged(); };
+            BtnColorHexHost = MakeInputHost(InspectorCard, BtnColorHexBox, 52, 262, 84, 30);
+
+            BtnColorPick = MakeFlatButton(InspectorCard, "Elegir", 142, 262, 62, 30, "secondary");
+            BtnColorPick.Font = MetaBoldFont;
             BtnColorPick.Click += delegate { PickButtonColor(); };
 
-            BtnColorClear = MakeButton(deckCard, "×", 532, 170, 22, 24, "secondary");
+            BtnColorClear = MakeFlatButton(InspectorCard, "Limpiar", 208, 262, 62, 30, "ghost");
+            BtnColorClear.Font = MetaBoldFont;
             BtnColorClear.Click += delegate { ClearButtonColor(); };
 
-            BtnCollapsedOnlyCheck = MakeCheck(deckCard, "Solo al contraer reproductor (+Extra)", 316, 196, 238);
-            BtnCollapsedOnlyCheck.CheckedChanged += delegate { ApplyEditorToSelected(); };
+            BtnEnabledToggle = MakeFlatToggle(InspectorCard, "Habilitado en la botonera", 16, 302, 254, 24);
+            BtnEnabledToggle.CheckedChanged += delegate { ApplyEditorToSelected(); };
 
-            BtnRestoreDefaults = MakeButton(deckCard, "Restaurar pred.", 316, 220, 108, 25, "secondary");
-            BtnRestoreDefaults.Click += delegate { RestoreDefaultButtons(); };
+            BtnCollapsedOnlyToggle = MakeFlatToggle(InspectorCard, "Solo al contraer reproductor", 16, 330, 254, 24);
+            BtnCollapsedOnlyToggle.CheckedChanged += delegate { ApplyEditorToSelected(); };
 
-            BtnSaveDeck = MakeButton(deckCard, "Guardar botonera", 430, 220, 124, 25, "primary");
-            BtnSaveDeck.Click += delegate { SaveButtonsToConfig(); };
+            BtnReplace = MakeFlatButton(InspectorCard, "Reemplazar", 16, 364, 124, 30, "secondary");
+            BtnReplace.Click += delegate { ReplaceSelectedButton(); };
 
-            // Highlighted special rules card
-            CardPanel rulesCard = MakeCard(panel, 12, 257, 568, 101, "REGLAS ESPECIALES CONFIGURADAS (A PEDIDO)", true);
-            RulesFeedbackLbl = MakeMutedLabel(rulesCard, "", 310, 8, 244, 15);
-            RulesFeedbackLbl.TextAlign = ContentAlignment.TopRight;
+            BtnDelete = MakeFlatButton(InspectorCard, "Eliminar", 146, 364, 124, 30, "danger");
+            BtnDelete.Click += delegate { DeleteSelectedButton(); };
 
-            string audioDev = GetStremioAudioDeviceLabel();
-            RuleStremioAudioCheck = MakeCheck(rulesCard, "Stremio: cambiar audio a " + audioDev + " al abrir y restaurar al cerrar", 14, 25, 434);
-            RuleStremioAudioCheck.CheckedChanged += delegate
-            {
-                if (SuppressRuleEvents) return;
-                AppConfig.StremioAutoAudio = RuleStremioAudioCheck.Checked;
-                SaveRules("Audio (" + GetStremioAudioDeviceLabel() + ") Stremio: " + (AppConfig.StremioAutoAudio ? "activa" : "desactivada"));
-            };
-            RuleStremioAudioRemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 25, 98, 22, "danger");
-            RuleStremioAudioRemoveBtn.Click += delegate
-            {
-                AppConfig.StremioAutoAudio = false;
-                LoadRulesFromConfig();
-                SaveRules("Regla quitada");
-            };
+            DeckStatusLbl = MakeMutedLabel(panel, "", 28, 482, 460, 20);
 
-            RuleStremioMon2Check = MakeCheck(rulesCard, "Stremio: abrir en su monitor configurado y presionar F (pantalla completa)", 14, 49, 434);
-            RuleStremioMon2Check.CheckedChanged += delegate
-            {
-                if (SuppressRuleEvents) return;
-                AppConfig.StremioMonitor2Fullscreen = RuleStremioMon2Check.Checked;
-                SaveRules("Monitor 2 Stremio: " + (AppConfig.StremioMonitor2Fullscreen ? "activa" : "desactivada"));
-            };
-            RuleStremioMon2RemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 49, 98, 22, "danger");
-            RuleStremioMon2RemoveBtn.Click += delegate
-            {
-                AppConfig.StremioMonitor2Fullscreen = false;
-                LoadRulesFromConfig();
-                SaveRules("Regla quitada");
-            };
+            // Automatic rules card below split (single FlatToggle per rule)
+            RulesCard = MakeCard(panel, 28, 524, 760, 124, "Reglas automáticas", false);
+            RulesFeedbackLbl = MakeMutedLabel(RulesCard, "", 420, 17, 320, 18);
+            RulesFeedbackLbl.TextAlign = ContentAlignment.MiddleRight;
 
-            RuleSwgohEaCheck = MakeCheck(rulesCard, "SWGoH: ocultar automáticamente EA Desktop al cerrar el juego", 14, 73, 434);
-            RuleSwgohEaCheck.CheckedChanged += delegate
-            {
-                if (SuppressRuleEvents) return;
-                AppConfig.SwgohHideEaApp = RuleSwgohEaCheck.Checked;
-                SaveRules("Ocultar EA Desktop: " + (AppConfig.SwgohHideEaApp ? "activa" : "desactivada"));
-            };
-            RuleSwgohEaRemoveBtn = MakeButton(rulesCard, "Quitar regla", 456, 73, 98, 22, "danger");
-            RuleSwgohEaRemoveBtn.Click += delegate
-            {
-                AppConfig.SwgohHideEaApp = false;
-                LoadRulesFromConfig();
-                SaveRules("Regla quitada");
-            };
-        }
-
-        private void ButtonsListBox_DrawItem(object sender, DrawItemEventArgs e)
-        {
-            if (e.Index < 0 || e.Index >= WorkingButtons.Count) return;
-            AppConfig.CustomButtonConfig btn = WorkingButtons[e.Index];
-            bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-
-            Color bg = selected ? Palette.BtnHover : Palette.Input;
-            using (SolidBrush br = new SolidBrush(bg))
-            {
-                e.Graphics.FillRectangle(br, e.Bounds);
-            }
-            if (selected)
-            {
-                using (SolidBrush bar = new SolidBrush(Palette.Accent))
-                {
-                    e.Graphics.FillRectangle(bar, e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
-                }
-            }
-
-            Rectangle chk = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 5, 14, 14);
-            using (SolidBrush cbg = new SolidBrush(btn.Enabled ? Palette.Accent : Palette.Card))
-            {
-                e.Graphics.FillRectangle(cbg, chk);
-            }
-            using (Pen cpen = new Pen(btn.Enabled ? Palette.Accent : Palette.Border, 1))
-            {
-                e.Graphics.DrawRectangle(cpen, chk);
-            }
-            if (btn.Enabled)
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (Pen tick = new Pen(Palette.AccentText, 2f))
-                {
-                    e.Graphics.DrawLine(tick, chk.Left + 3, chk.Top + 7, chk.Left + 6, chk.Bottom - 4);
-                    e.Graphics.DrawLine(tick, chk.Left + 6, chk.Bottom - 4, chk.Right - 3, chk.Top + 4);
-                }
-                e.Graphics.SmoothingMode = SmoothingMode.Default;
-            }
-
-            int labelX = e.Bounds.X + 27;
-            if (!string.IsNullOrEmpty(btn.Color))
-            {
-                Color dotColor = UiPalette.TryParseHexColor(btn.Color, Palette.Accent);
-                using (SolidBrush dot = new SolidBrush(dotColor))
-                {
-                    e.Graphics.FillRectangle(dot, labelX, e.Bounds.Y + 8, 6, 9);
-                }
-                labelX += 10;
-            }
-
-            bool isFree = string.Equals(btn.Kind, "free", StringComparison.OrdinalIgnoreCase);
-            bool isMacro = string.Equals(btn.Kind, "macro", StringComparison.OrdinalIgnoreCase);
-            Color labelColor = !btn.Enabled ? Palette.Muted : (isFree ? Palette.Accent : Palette.Text);
-            string labelText = string.IsNullOrEmpty(btn.Label) ? (isFree ? "Libre" : btn.Id) : btn.Label;
-            TextRenderer.DrawText(
-                e.Graphics,
-                labelText,
-                ListItemBoldFont,
-                new Rectangle(labelX, e.Bounds.Y, 134 - (labelX - e.Bounds.X), e.Bounds.Height),
-                labelColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+            RuleStremioAudioToggle = MakeFlatToggle(
+                RulesCard,
+                "Stremio: cambiar audio a " + GetStremioAudioDeviceLabel() + " al abrir y restaurar al cerrar",
+                20, 44, 720, 24
             );
+            RuleStremioAudioToggle.CheckedChanged += delegate
+            {
+                if (SuppressRuleEvents) return;
+                AppConfig.StremioAutoAudio = RuleStremioAudioToggle.Checked;
+                SaveRules("Audio Stremio: " + (AppConfig.StremioAutoAudio ? "activo" : "inactivo"));
+            };
 
-            string meta;
-            if (isFree)
+            RuleStremioMon2Toggle = MakeFlatToggle(
+                RulesCard,
+                "Stremio: abrir en su monitor configurado y presionar F (pantalla completa)",
+                20, 70, 720, 24
+            );
+            RuleStremioMon2Toggle.CheckedChanged += delegate
             {
-                meta = "[LIBRE] · Configurable";
-            }
-            else if (isMacro)
-            {
-                meta = "[MACRO] " + (string.IsNullOrEmpty(btn.Target) ? "(sin atajo)" : btn.Target);
-            }
-            else
-            {
-                meta = btn.Kind;
-                if (!string.IsNullOrEmpty(btn.Monitor) && btn.Monitor != "auto")
-                {
-                    meta = meta + " · " + btn.Monitor;
-                }
-                if (!string.IsNullOrEmpty(btn.Target))
-                {
-                    string tgt = btn.Target;
-                    if (tgt.Length > 20) tgt = "..." + tgt.Substring(tgt.Length - 17);
-                    meta = meta + " · " + tgt;
-                }
-            }
-            int metaRight = e.Bounds.Right - 4;
-            if (btn.CollapsedOnly)
-            {
-                int badgeW = 54;
-                int badgeH = Math.Max(13, e.Bounds.Height - 8);
-                int badgeX = e.Bounds.Right - badgeW - 4;
-                int badgeY = e.Bounds.Y + (e.Bounds.Height - badgeH) / 2;
-                Rectangle badgeRect = new Rectangle(badgeX, badgeY, badgeW, badgeH);
-                using (SolidBrush bbg = new SolidBrush(Color.FromArgb(32, Palette.Accent2)))
-                {
-                    e.Graphics.FillRectangle(bbg, badgeRect);
-                }
-                using (Pen bpen = new Pen(Color.FromArgb(140, Palette.Accent2), 1))
-                {
-                    e.Graphics.DrawRectangle(bpen, badgeRect);
-                }
-                TextRenderer.DrawText(
-                    e.Graphics,
-                    "[+EXTRA]",
-                    ListMetaBoldFont,
-                    badgeRect,
-                    Palette.Accent2,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding
-                );
-                metaRight = badgeX - 4;
-            }
-            int metaX = e.Bounds.X + 136;
-            int metaW = metaRight - metaX;
-            if (metaW > 4)
-            {
-                TextRenderer.DrawText(
-                    e.Graphics,
-                    meta,
-                    (isFree || isMacro) ? ListMetaBoldFont : ListMetaRegFont,
-                    new Rectangle(metaX, e.Bounds.Y, metaW, e.Bounds.Height),
-                    isFree ? Palette.Accent2 : (isMacro ? Palette.Accent : (selected ? Palette.Accent2 : Palette.Muted)),
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
-                );
-            }
+                if (SuppressRuleEvents) return;
+                AppConfig.StremioMonitor2Fullscreen = RuleStremioMon2Toggle.Checked;
+                SaveRules("Monitor 2 Stremio: " + (AppConfig.StremioMonitor2Fullscreen ? "activo" : "inactivo"));
+            };
 
-            using (Pen div = new Pen(Color.FromArgb(40, Palette.Border), 1))
+            RuleSwgohEaToggle = MakeFlatToggle(
+                RulesCard,
+                "SWGoH: cerrar / ocultar automáticamente EA Desktop al cerrar el juego",
+                20, 96, 720, 24
+            );
+            RuleSwgohEaToggle.CheckedChanged += delegate
             {
-                e.Graphics.DrawLine(div, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            }
+                if (SuppressRuleEvents) return;
+                AppConfig.SwgohHideEaApp = RuleSwgohEaToggle.Checked;
+                SaveRules("EA Desktop SWGoH: " + (AppConfig.SwgohHideEaApp ? "activo" : "inactivo"));
+            };
+
+            panel.Resize += delegate { LayoutDeckView(panel); };
+            LayoutDeckView(panel);
         }
 
-        private void ButtonsListBox_MouseDown(object sender, MouseEventArgs e)
+        private void LayoutDeckView(Panel panel)
         {
-            if (e.Button != MouseButtons.Left) return;
-            int idx = ButtonsListBox.IndexFromPoint(e.Location);
-            if (idx < 0 || idx >= WorkingButtons.Count) return;
-            if (e.X <= 26)
-            {
-                WorkingButtons[idx].Enabled = !WorkingButtons[idx].Enabled;
-                ButtonsListBox.SelectedIndex = idx;
-                LoadSelectedButtonIntoEditor();
-                ButtonsListBox.Invalidate();
-                UpdateDeckCountText("Sin guardar");
-            }
+            if (DeckCanvas == null || InspectorCard == null || RulesCard == null) return;
+            int pad = 28;
+            int totalW = Math.Max(660, panel.ClientSize.Width - pad * 2);
+            int totalH = Math.Max(560, panel.ClientSize.Height);
+
+            DeckDirtyBar.Location = new Point(pad + totalW - DeckDirtyBar.Width, 22);
+            DeckPageSubLbl.Size = new Size(Math.Max(220, totalW - DeckDirtyBar.Width - 16), 20);
+            DeckPageDivider.SetBounds(pad, 72, totalW, 1);
+
+            int countX = 560;
+            int countW = Math.Max(80, pad + totalW - countX);
+            DeckCountLbl.SetBounds(countX, 91, countW, 18);
+
+            int gap = 14;
+            int inspectorW = 286;
+            int canvasW = Math.Max(340, totalW - inspectorW - gap);
+            int rulesH = 128;
+            int splitH = Math.Max(410, totalH - 126 - rulesH - 34);
+            int canvasH = Math.Max(340, splitH - 28);
+
+            DeckCanvas.SetBounds(pad, 126, canvasW, canvasH);
+            DeckStatusLbl.SetBounds(pad, 126 + canvasH + 6, canvasW, 20);
+
+            int inspectorH = Math.Max(410, splitH);
+            InspectorCard.SetBounds(pad + canvasW + gap, 126, inspectorW, inspectorH);
+
+            int rulesY = 126 + inspectorH + 14;
+            RulesCard.SetBounds(pad, rulesY, totalW, rulesH);
+            int rw = totalW - 40;
+            RulesFeedbackLbl.SetBounds(Math.Max(240, totalW - 340), 17, 320, 18);
+            RuleStremioAudioToggle.SetBounds(20, 46, rw, 24);
+            RuleStremioMon2Toggle.SetBounds(20, 72, rw, 24);
+            RuleSwgohEaToggle.SetBounds(20, 98, rw, 24);
+        }
+
+        private void UpdateSegmentedDeckButtons(bool collapsed)
+        {
+            if (SegExpandedBtn == null || SegCollapsedBtn == null) return;
+            SegExpandedBtn.Variant = collapsed ? "segmented" : "segmented-active";
+            SegCollapsedBtn.Variant = collapsed ? "segmented-active" : "segmented";
+            SegExpandedBtn.Font = collapsed ? BodyFont : BodyBoldFont;
+            SegCollapsedBtn.Font = collapsed ? BodyBoldFont : BodyFont;
+            SegExpandedBtn.ApplyPalette(Palette);
+            SegCollapsedBtn.ApplyPalette(Palette);
+            SegExpandedBtn.Invalidate();
+            SegCollapsedBtn.Invalidate();
+        }
+
+        private void UpdateKindBadgeStyle()
+        {
+            if (BtnKindBadge == null) return;
+            BtnKindBadge.BackColor = Palette.AccentDim;
+            BtnKindBadge.ForeColor = Palette.Accent;
+        }
+
+        private void OnDeckOrderChanged(int fromIdx, int toIdx)
+        {
+            if (fromIdx < 0 || fromIdx >= WorkingButtons.Count) return;
+            if (toIdx < 0 || toIdx >= WorkingButtons.Count) return;
+            if (fromIdx == toIdx) return;
+
+            AppConfig.CustomButtonConfig moved = WorkingButtons[fromIdx];
+            WorkingButtons.RemoveAt(fromIdx);
+            WorkingButtons.Insert(toIdx, moved);
+            SelectedBtnIndex = toIdx;
+            SetDeckDirty(true);
+            SyncDeckCanvas();
+            LoadSelectedButtonIntoEditor();
+            UpdateDeckCountText("Orden modificado");
+        }
+
+        private void SyncDeckCanvas()
+        {
+            if (DeckCanvas == null) return;
+            DeckCanvas.SetButtons(WorkingButtons, SelectedBtnIndex);
         }
 
         private void UpdateDeckCountText(string extraStatus)
         {
-            if (DeckFeedbackLbl == null) return;
             int normalCount = 0;
             int collapsedCount = 0;
             for (int i = 0; i < WorkingButtons.Count; i++)
@@ -833,75 +607,71 @@ namespace PCMonitor
                 collapsedCount++;
                 if (!WorkingButtons[i].CollapsedOnly) normalCount++;
             }
-            string text = "Normal: " + normalCount + " · Contraído: " + collapsedCount;
-            if (!string.IsNullOrEmpty(extraStatus))
+            if (DeckCountLbl != null)
             {
-                text = text + " · " + extraStatus;
+                DeckCountLbl.Text = "Expandida: " + normalCount + "  ·  Contraída: " + collapsedCount;
             }
-            DeckFeedbackLbl.Text = text;
+            if (DeckStatusLbl != null && extraStatus != null)
+            {
+                DeckStatusLbl.Text = extraStatus;
+            }
         }
 
         private void LoadButtonsFromConfig()
         {
             WorkingButtons = AppConfig.GetCustomButtonsSnapshot();
-            RefreshButtonsList(WorkingButtons.Count > 0 ? 0 : -1);
+            SelectedBtnIndex = WorkingButtons.Count > 0 ? 0 : -1;
+            if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+            SyncDeckCanvas();
+            LoadSelectedButtonIntoEditor();
+            SetDeckDirty(false);
             UpdateDeckCountText("");
         }
 
-        private void RefreshButtonsList(int selectIdx)
+        private void DiscardDeckChanges()
         {
-            ButtonsListBox.BeginUpdate();
-            ButtonsListBox.Items.Clear();
-            for (int i = 0; i < WorkingButtons.Count; i++)
-            {
-                ButtonsListBox.Items.Add(WorkingButtons[i].Label ?? WorkingButtons[i].Id);
-            }
-            ButtonsListBox.EndUpdate();
-            if (selectIdx >= 0 && selectIdx < ButtonsListBox.Items.Count)
-            {
-                ButtonsListBox.SelectedIndex = selectIdx;
-            }
-            else if (ButtonsListBox.Items.Count > 0)
-            {
-                ButtonsListBox.SelectedIndex = 0;
-            }
-            LoadSelectedButtonIntoEditor();
+            LoadButtonsFromConfig();
+            UpdateDeckCountText("Cambios descartados");
         }
 
         private void LoadSelectedButtonIntoEditor()
         {
+            if (BtnLabelBox == null) return;
             SuppressBtnEdit = true;
             try
             {
-                int idx = ButtonsListBox.SelectedIndex;
+                int idx = SelectedBtnIndex;
                 bool has = idx >= 0 && idx < WorkingButtons.Count;
-                BtnEnabledCheck.Enabled = has;
+
+                BtnEnabledToggle.Enabled = has;
                 BtnReplace.Enabled = has;
                 BtnLabelBox.Enabled = has;
                 BtnMonitorCombo.Enabled = has;
                 BtnIconBox.Enabled = has;
+                BtnColorHexBox.Enabled = has;
                 BtnColorPick.Enabled = has;
                 BtnColorClear.Enabled = has;
                 BtnColorSwatch.Enabled = has;
-                BtnCollapsedOnlyCheck.Enabled = has;
-                BtnMoveUp.Enabled = has && idx > 0;
-                BtnMoveDown.Enabled = has && idx < WorkingButtons.Count - 1;
+                BtnCollapsedOnlyToggle.Enabled = has;
+                BtnDelete.Enabled = has;
 
                 if (!has)
                 {
                     BtnKindCombo.Enabled = false;
+                    BtnKindBadge.Text = "NINGUNO";
                     BtnTargetBox.Enabled = false;
-                    BtnTargetBox.Visible = true;
-                    BtnTargetBox.Size = new Size(200, 23);
+                    BtnTargetHost.Visible = true;
+                    BtnTargetHost.Size = new Size(174, 28);
                     BtnBrowse.Enabled = false;
                     BtnBrowse.Visible = true;
                     BtnConfigureFree.Visible = false;
-                    BtnTargetLbl.Text = "Destino (.exe o URL):";
-                    BtnDelete.Enabled = false;
+                    BtnTargetLbl.Text = "Destino (.exe o URL)";
                     BtnLabelBox.Text = "";
                     BtnTargetBox.Text = "";
                     BtnIconBox.Text = "";
-                    BtnCollapsedOnlyCheck.Checked = false;
+                    BtnColorHexBox.Text = "";
+                    BtnEnabledToggle.SetCheckedSilent(false);
+                    BtnCollapsedOnlyToggle.SetCheckedSilent(false);
                     UpdateColorSwatchPreview();
                     return;
                 }
@@ -912,25 +682,46 @@ namespace PCMonitor
                 bool isFree = (kind == "free");
                 bool isMacro = (kind == "macro");
 
-                BtnEnabledCheck.Checked = b.Enabled;
-                BtnCollapsedOnlyCheck.Checked = b.CollapsedOnly;
+                BtnEnabledToggle.SetCheckedSilent(b.Enabled);
+                BtnCollapsedOnlyToggle.SetCheckedSilent(b.CollapsedOnly);
                 BtnLabelBox.Text = b.Label ?? "";
                 BtnTargetBox.Text = b.Target ?? "";
                 BtnIconBox.Text = b.Icon ?? "";
+                BtnColorHexBox.Text = b.Color ?? "";
 
-                if (isMacro) BtnKindCombo.SelectedIndex = 4;
-                else if (isFree) BtnKindCombo.SelectedIndex = 3;
-                else if (kind == "url") BtnKindCombo.SelectedIndex = 2;
-                else if (kind == "app") BtnKindCombo.SelectedIndex = 1;
-                else BtnKindCombo.SelectedIndex = 0;
+                if (isMacro)
+                {
+                    BtnKindCombo.SelectedIndex = 4;
+                    BtnKindBadge.Text = "MACRO";
+                }
+                else if (isFree)
+                {
+                    BtnKindCombo.SelectedIndex = 3;
+                    BtnKindBadge.Text = "LIBRE";
+                }
+                else if (kind == "url")
+                {
+                    BtnKindCombo.SelectedIndex = 2;
+                    BtnKindBadge.Text = "WEB";
+                }
+                else if (kind == "app")
+                {
+                    BtnKindCombo.SelectedIndex = 1;
+                    BtnKindBadge.Text = "PROGRAMA";
+                }
+                else
+                {
+                    BtnKindCombo.SelectedIndex = 0;
+                    BtnKindBadge.Text = "INTEGRADO";
+                }
 
                 if (string.Equals(b.Monitor, "primary", StringComparison.OrdinalIgnoreCase)) BtnMonitorCombo.SelectedIndex = 1;
                 else if (string.Equals(b.Monitor, "secondary", StringComparison.OrdinalIgnoreCase)) BtnMonitorCombo.SelectedIndex = 2;
                 else BtnMonitorCombo.SelectedIndex = 0;
 
                 UpdateSlotEditorMode(isBuiltin, isFree, isMacro);
-                BtnDelete.Enabled = has;
                 UpdateColorSwatchPreview();
+                UpdateKindBadgeStyle();
             }
             finally
             {
@@ -940,56 +731,99 @@ namespace PCMonitor
 
         private void UpdateSlotEditorMode(bool isBuiltin, bool isFree, bool isMacro)
         {
-            BtnKindCombo.Enabled = (ButtonsListBox != null && ButtonsListBox.SelectedIndex >= 0 && ButtonsListBox.SelectedIndex < WorkingButtons.Count);
+            BtnKindCombo.Enabled = (SelectedBtnIndex >= 0 && SelectedBtnIndex < WorkingButtons.Count);
             if (isFree)
             {
-                BtnTargetLbl.Text = "Espacio libre (reemplazar aquí):";
-                BtnTargetBox.Visible = false;
+                BtnTargetLbl.Text = "Espacio libre";
+                BtnTargetHost.Visible = false;
                 BtnTargetBox.Enabled = false;
                 BtnBrowse.Visible = false;
                 BtnBrowse.Enabled = false;
                 BtnConfigureFree.Visible = true;
                 BtnConfigureFree.Enabled = true;
+                BtnKindBadge.Text = "LIBRE";
             }
             else if (isMacro)
             {
-                BtnTargetLbl.Text = "Atajo (ej. CTRL+ALT+F10, WIN+G):";
+                BtnTargetLbl.Text = "Atajo (ej. CTRL+ALT+F10, WIN+G)";
                 BtnConfigureFree.Visible = false;
                 BtnBrowse.Visible = false;
                 BtnBrowse.Enabled = false;
-                BtnTargetBox.Visible = true;
+                BtnTargetHost.Visible = true;
+                BtnTargetHost.Size = new Size(254, 28);
                 BtnTargetBox.Enabled = true;
-                BtnTargetBox.Size = new Size(238, 23);
+                BtnKindBadge.Text = "MACRO";
             }
             else
             {
-                BtnTargetLbl.Text = "Destino (.exe o URL):";
+                BtnTargetLbl.Text = isBuiltin ? "Destino (integrado)" : "Destino (.exe o URL)";
                 BtnConfigureFree.Visible = false;
-                BtnTargetBox.Visible = true;
-                BtnTargetBox.Size = new Size(200, 23);
+                BtnTargetHost.Visible = true;
+                BtnTargetHost.Size = new Size(174, 28);
                 BtnBrowse.Visible = true;
                 BtnTargetBox.Enabled = !isBuiltin;
                 BtnBrowse.Enabled = !isBuiltin;
+                BtnKindBadge.Text = isBuiltin ? "INTEGRADO" : ((BtnKindCombo.SelectedIndex == 2) ? "WEB" : "PROGRAMA");
             }
         }
 
         private void UpdateColorSwatchPreview()
         {
             if (BtnColorSwatch == null) return;
-            int idx = (ButtonsListBox != null) ? ButtonsListBox.SelectedIndex : -1;
+            int idx = SelectedBtnIndex;
             if (idx >= 0 && idx < WorkingButtons.Count && !string.IsNullOrEmpty(WorkingButtons[idx].Color))
             {
-                BtnColorSwatch.BackColor = UiPalette.TryParseHexColor(WorkingButtons[idx].Color, Palette.Card);
+                BtnColorSwatch.BackColor = UiPalette.TryParseHexColor(WorkingButtons[idx].Color, Palette.Elevated);
             }
             else
             {
-                BtnColorSwatch.BackColor = Palette.Card;
+                BtnColorSwatch.BackColor = Palette.Elevated;
+            }
+        }
+
+        private void OnColorHexChanged()
+        {
+            if (SuppressBtnEdit) return;
+            int idx = SelectedBtnIndex;
+            if (idx < 0 || idx >= WorkingButtons.Count) return;
+
+            string raw = (BtnColorHexBox.Text ?? "").Trim();
+            if (raw.Length == 0)
+            {
+                if (!string.IsNullOrEmpty(WorkingButtons[idx].Color))
+                {
+                    WorkingButtons[idx].Color = "";
+                    UpdateColorSwatchPreview();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    UpdateDeckCountText("Color quitado");
+                }
+                return;
+            }
+
+            string normalized = raw.StartsWith("#") ? raw : ("#" + raw);
+            if (normalized.Length == 7)
+            {
+                Color sentinel = Color.FromArgb(1, 2, 3);
+                Color parsed = UiPalette.TryParseHexColor(normalized, sentinel);
+                if (parsed.ToArgb() != sentinel.ToArgb())
+                {
+                    string hex = UiPalette.ToHex(parsed);
+                    if (!string.Equals(WorkingButtons[idx].Color, hex, StringComparison.OrdinalIgnoreCase))
+                    {
+                        WorkingButtons[idx].Color = hex;
+                        UpdateColorSwatchPreview();
+                        SetDeckDirty(true);
+                        SyncDeckCanvas();
+                        UpdateDeckCountText("Color actualizado: " + hex);
+                    }
+                }
             }
         }
 
         private void PickButtonColor()
         {
-            int idx = ButtonsListBox.SelectedIndex;
+            int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
 
             using (ColorDialog cd = new ColorDialog())
@@ -998,28 +832,37 @@ namespace PCMonitor
                 cd.Color = UiPalette.TryParseHexColor(WorkingButtons[idx].Color, Palette.Accent);
                 if (cd.ShowDialog(this) == DialogResult.OK)
                 {
-                    WorkingButtons[idx].Color = UiPalette.ToHex(cd.Color);
+                    string hex = UiPalette.ToHex(cd.Color);
+                    WorkingButtons[idx].Color = hex;
+                    SuppressBtnEdit = true;
+                    try { BtnColorHexBox.Text = hex; }
+                    finally { SuppressBtnEdit = false; }
                     UpdateColorSwatchPreview();
-                    ButtonsListBox.Invalidate();
-                    UpdateDeckCountText("Color sin guardar");
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    UpdateDeckCountText("Color actualizado: " + hex);
                 }
             }
         }
 
         private void ClearButtonColor()
         {
-            int idx = ButtonsListBox.SelectedIndex;
+            int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
             WorkingButtons[idx].Color = "";
+            SuppressBtnEdit = true;
+            try { BtnColorHexBox.Text = ""; }
+            finally { SuppressBtnEdit = false; }
             UpdateColorSwatchPreview();
-            ButtonsListBox.Invalidate();
-            UpdateDeckCountText("Color quitado (sin guardar)");
+            SetDeckDirty(true);
+            SyncDeckCanvas();
+            UpdateDeckCountText("Color quitado");
         }
 
         private void ApplyEditorToSelected()
         {
             if (SuppressBtnEdit) return;
-            int idx = ButtonsListBox.SelectedIndex;
+            int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
 
             AppConfig.CustomButtonConfig b = WorkingButtons[idx];
@@ -1035,20 +878,17 @@ namespace PCMonitor
                 else if (string.Equals(b.Kind, "url", StringComparison.OrdinalIgnoreCase)) prevIdx = 2;
                 else if (string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase)) prevIdx = 1;
                 SuppressBtnEdit = true;
-                try
-                {
-                    BtnKindCombo.SelectedIndex = prevIdx;
-                }
-                finally
-                {
-                    SuppressBtnEdit = false;
-                }
-                DeckFeedbackLbl.Text = "Usá 'Cambiar...' para elegir un botón integrado";
+                try { BtnKindCombo.SelectedIndex = prevIdx; }
+                finally { SuppressBtnEdit = false; }
+                UpdateDeckCountText("Usá 'Reemplazar' para elegir un botón integrado");
                 return;
             }
 
-            b.Enabled = BtnEnabledCheck.Checked;
-            b.CollapsedOnly = BtnCollapsedOnlyCheck.Checked;
+            string prevIcon = b.Icon ?? "";
+            string prevTarget = b.Target ?? "";
+
+            b.Enabled = BtnEnabledToggle.Checked;
+            b.CollapsedOnly = BtnCollapsedOnlyToggle.Checked;
             b.Label = BtnLabelBox.Text.Trim();
             b.Icon = BtnIconBox.Text.Trim();
 
@@ -1108,36 +948,27 @@ namespace PCMonitor
                         BtnTargetBox.Text = b.Target ?? "";
                     }
                 }
-                finally
-                {
-                    SuppressBtnEdit = false;
-                }
+                finally { SuppressBtnEdit = false; }
             }
 
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
-            ButtonsListBox.Invalidate();
-            UpdateDeckCountText("Sin guardar");
+
+            if (!string.Equals(prevIcon, b.Icon ?? "", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(prevTarget, b.Target ?? "", StringComparison.OrdinalIgnoreCase))
+            {
+                if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+            }
+
+            SetDeckDirty(true);
+            SyncDeckCanvas();
+            UpdateDeckCountText("Cambios sin guardar");
         }
 
         private void ReplaceSelectedButton()
         {
-            int idx = ButtonsListBox.SelectedIndex;
-            if (idx < 0 || idx >= WorkingButtons.Count) return;
-            ApplyPresetDialogResult(idx);
-        }
-
-        private void MoveSelectedButton(int delta)
-        {
-            int idx = ButtonsListBox.SelectedIndex;
-            int target = idx + delta;
-            if (idx < 0 || target < 0 || target >= WorkingButtons.Count) return;
-
-            AppConfig.CustomButtonConfig tmp = WorkingButtons[idx];
-            WorkingButtons[idx] = WorkingButtons[target];
-            WorkingButtons[target] = tmp;
-            RefreshButtonsList(target);
-            UpdateDeckCountText("Orden sin guardar");
+            if (SelectedBtnIndex < 0 || SelectedBtnIndex >= WorkingButtons.Count) return;
+            ApplyPresetDialogResult(SelectedBtnIndex);
         }
 
         private void AddCustomButton()
@@ -1151,7 +982,7 @@ namespace PCMonitor
             bool keepCollapsedOnly = isReplace && WorkingButtons[replaceIdx].CollapsedOnly;
             using (AddButtonPresetDialog dlg = new AddButtonPresetDialog(Palette))
             {
-                dlg.Text = isReplace ? "Cambiar botón por..." : "Agregar botón a la Botonera";
+                dlg.Text = isReplace ? "Reemplazar botón" : "Agregar botón a la Botonera";
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 if (dlg.CreateMacro)
@@ -1159,19 +990,14 @@ namespace PCMonitor
                     string id = "macro_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Macro", "macro", "CTRL+ALT+F10", true, "macro", "auto", "");
                     b.CollapsedOnly = keepCollapsedOnly;
-                    int targetIdx;
-                    if (isReplace)
-                    {
-                        WorkingButtons[replaceIdx] = b;
-                        targetIdx = replaceIdx;
-                    }
-                    else
-                    {
-                        WorkingButtons.Add(b);
-                        targetIdx = WorkingButtons.Count - 1;
-                    }
-                    RefreshButtonsList(targetIdx);
-                    UpdateDeckCountText(isReplace ? "Macro lista (sin guardar)" : "Macro creada (sin guardar)");
+                    SelectedBtnIndex = isReplace ? replaceIdx : WorkingButtons.Count;
+                    if (isReplace) WorkingButtons[replaceIdx] = b;
+                    else WorkingButtons.Add(b);
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    LoadSelectedButtonIntoEditor();
+                    UpdateDeckCountText(isReplace ? "Macro lista" : "Macro creada");
                     BtnTargetBox.Focus();
                     BtnTargetBox.SelectAll();
                     return;
@@ -1182,19 +1008,14 @@ namespace PCMonitor
                     string id = "custom_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(id, "Nuevo acceso", "app", "", true, "", "auto", "");
                     b.CollapsedOnly = keepCollapsedOnly;
-                    int targetIdx;
-                    if (isReplace)
-                    {
-                        WorkingButtons[replaceIdx] = b;
-                        targetIdx = replaceIdx;
-                    }
-                    else
-                    {
-                        WorkingButtons.Add(b);
-                        targetIdx = WorkingButtons.Count - 1;
-                    }
-                    RefreshButtonsList(targetIdx);
-                    UpdateDeckCountText(isReplace ? "Completá ruta/URL (sin guardar)" : "Acceso creado (sin guardar)");
+                    SelectedBtnIndex = isReplace ? replaceIdx : WorkingButtons.Count;
+                    if (isReplace) WorkingButtons[replaceIdx] = b;
+                    else WorkingButtons.Add(b);
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    LoadSelectedButtonIntoEditor();
+                    UpdateDeckCountText("Completá ruta o URL");
                     BtnLabelBox.Focus();
                     BtnLabelBox.SelectAll();
                     return;
@@ -1216,19 +1037,14 @@ namespace PCMonitor
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(freeId, "Libre", "free", "", true, "free", "auto", "");
                     b.CollapsedOnly = keepCollapsedOnly;
-                    int targetIdx;
-                    if (isReplace)
-                    {
-                        WorkingButtons[replaceIdx] = b;
-                        targetIdx = replaceIdx;
-                    }
-                    else
-                    {
-                        WorkingButtons.Add(b);
-                        targetIdx = WorkingButtons.Count - 1;
-                    }
-                    RefreshButtonsList(targetIdx);
-                    UpdateDeckCountText(isReplace ? "Espacio libre (sin guardar)" : "Libre agregado (sin guardar)");
+                    SelectedBtnIndex = isReplace ? replaceIdx : WorkingButtons.Count;
+                    if (isReplace) WorkingButtons[replaceIdx] = b;
+                    else WorkingButtons.Add(b);
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    LoadSelectedButtonIntoEditor();
+                    UpdateDeckCountText(isReplace ? "Espacio libre" : "Espacio libre agregado");
                     return;
                 }
 
@@ -1239,27 +1055,25 @@ namespace PCMonitor
                         if ((!isReplace || i != replaceIdx) && string.Equals(WorkingButtons[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
                         {
                             WorkingButtons[i].Enabled = true;
-                            RefreshButtonsList(i);
-                            UpdateDeckCountText("'" + preset.Label + "' ya estaba (habilitado)");
+                            SelectedBtnIndex = i;
+                            SetDeckDirty(true);
+                            SyncDeckCanvas();
+                            LoadSelectedButtonIntoEditor();
+                            UpdateDeckCountText("'" + preset.Label + "' ya existía (habilitado)");
                             return;
                         }
                     }
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         preset.Id, preset.Label, "builtin", "", true, preset.Icon, "auto", "");
                     b.CollapsedOnly = keepCollapsedOnly;
-                    int targetIdx;
-                    if (isReplace)
-                    {
-                        WorkingButtons[replaceIdx] = b;
-                        targetIdx = replaceIdx;
-                    }
-                    else
-                    {
-                        WorkingButtons.Add(b);
-                        targetIdx = WorkingButtons.Count - 1;
-                    }
-                    RefreshButtonsList(targetIdx);
-                    UpdateDeckCountText(isReplace ? "Reemplazado (sin guardar)" : "Agregado (sin guardar)");
+                    SelectedBtnIndex = isReplace ? replaceIdx : WorkingButtons.Count;
+                    if (isReplace) WorkingButtons[replaceIdx] = b;
+                    else WorkingButtons.Add(b);
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    LoadSelectedButtonIntoEditor();
+                    UpdateDeckCountText(isReplace ? "Botón reemplazado" : "Botón agregado");
                 }
                 else
                 {
@@ -1280,26 +1094,21 @@ namespace PCMonitor
                     AppConfig.CustomButtonConfig b = new AppConfig.CustomButtonConfig(
                         newId, preset.Label, preset.Kind, preset.Target, true, preset.Icon, "auto", "");
                     b.CollapsedOnly = keepCollapsedOnly;
-                    int targetIdx;
-                    if (isReplace)
-                    {
-                        WorkingButtons[replaceIdx] = b;
-                        targetIdx = replaceIdx;
-                    }
-                    else
-                    {
-                        WorkingButtons.Add(b);
-                        targetIdx = WorkingButtons.Count - 1;
-                    }
-                    RefreshButtonsList(targetIdx);
-                    UpdateDeckCountText(isReplace ? "Reemplazado (sin guardar)" : "Agregado (sin guardar)");
+                    SelectedBtnIndex = isReplace ? replaceIdx : WorkingButtons.Count;
+                    if (isReplace) WorkingButtons[replaceIdx] = b;
+                    else WorkingButtons.Add(b);
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    LoadSelectedButtonIntoEditor();
+                    UpdateDeckCountText(isReplace ? "Botón reemplazado" : "Botón agregado");
                 }
             }
         }
 
         private void DeleteSelectedButton()
         {
-            int idx = ButtonsListBox.SelectedIndex;
+            int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
             string name = string.IsNullOrEmpty(WorkingButtons[idx].Label) ? WorkingButtons[idx].Id : WorkingButtons[idx].Label;
             DialogResult res = MessageBox.Show(
@@ -1311,13 +1120,17 @@ namespace PCMonitor
             );
             if (res != DialogResult.Yes) return;
             WorkingButtons.RemoveAt(idx);
-            RefreshButtonsList(Math.Max(0, idx - 1));
-            UpdateDeckCountText("Eliminado (sin guardar)");
+            SelectedBtnIndex = (WorkingButtons.Count == 0) ? -1 : Math.Min(idx, WorkingButtons.Count - 1);
+            if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+            SetDeckDirty(true);
+            SyncDeckCanvas();
+            LoadSelectedButtonIntoEditor();
+            UpdateDeckCountText("Botón eliminado");
         }
 
         private void BrowseButtonTarget()
         {
-            int idx = ButtonsListBox.SelectedIndex;
+            int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
             AppConfig.CustomButtonConfig b = WorkingButtons[idx];
             if (string.Equals(b.Kind, "builtin", StringComparison.OrdinalIgnoreCase)) return;
@@ -1350,13 +1163,13 @@ namespace PCMonitor
                             BtnLabelBox.Text = name;
                             b.Label = name;
                         }
+                        UpdateSlotEditorMode(false, false, false);
                     }
-                    finally
-                    {
-                        SuppressBtnEdit = false;
-                    }
-                    ButtonsListBox.Invalidate();
-                    UpdateDeckCountText("Ejecutable sin guardar");
+                    finally { SuppressBtnEdit = false; }
+                    if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                    SetDeckDirty(true);
+                    SyncDeckCanvas();
+                    UpdateDeckCountText("Ejecutable asignado");
                 }
             }
         }
@@ -1365,7 +1178,7 @@ namespace PCMonitor
         {
             DialogResult res = MessageBox.Show(
                 this,
-                "¿Restaurar los 18 botones predeterminados (12 normales + 6 al contraer)? Se quitarán los botones personalizados.",
+                "¿Restaurar los 18 botones predeterminados (12 expandidos + 6 al contraer)? Se quitarán los botones personalizados.",
                 "Restaurar botonera",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question
@@ -1375,7 +1188,7 @@ namespace PCMonitor
             AppConfig.Save(Program.BaseDir);
             Program.InvalidateStatsCache();
             LoadButtonsFromConfig();
-            UpdateDeckCountText("Predeterminados guardados");
+            UpdateDeckCountText("Predeterminados restaurados");
         }
 
         private static bool HasSupportedUrlScheme(string target)
@@ -1388,12 +1201,12 @@ namespace PCMonitor
             return false;
         }
 
-        private void SaveButtonsToConfig()
+        private bool SaveButtonsToConfig()
         {
             if (WorkingButtons.Count == 0)
             {
-                DeckFeedbackLbl.Text = "Debe haber al menos 1 botón en la botonera";
-                return;
+                UpdateDeckCountText("Debe haber al menos 1 botón en la botonera");
+                return false;
             }
             for (int i = 0; i < WorkingButtons.Count; i++)
             {
@@ -1405,8 +1218,10 @@ namespace PCMonitor
                 {
                     if (string.IsNullOrEmpty(target))
                     {
-                        ButtonsListBox.SelectedIndex = i;
-                        DeckFeedbackLbl.Text = "Falta destino en '" + label + "'";
+                        SelectedBtnIndex = i;
+                        SyncDeckCanvas();
+                        LoadSelectedButtonIntoEditor();
+                        UpdateDeckCountText("Falta destino en '" + label + "'");
                         MessageBox.Show(
                             this,
                             "El botón '" + label + "' (tipo " + kind + ") no tiene destino/atajo configurado. Completalo antes de guardar.",
@@ -1415,7 +1230,7 @@ namespace PCMonitor
                             MessageBoxIcon.Warning
                         );
                         BtnTargetBox.Focus();
-                        return;
+                        return false;
                     }
                     if (kind == "url" && !HasSupportedUrlScheme(target))
                     {
@@ -1424,11 +1239,7 @@ namespace PCMonitor
                     b.Target = target;
                 }
             }
-            int selIdx = ButtonsListBox.SelectedIndex;
-            if (selIdx >= 0 && selIdx < WorkingButtons.Count)
-            {
-                LoadSelectedButtonIntoEditor();
-            }
+
             List<AppConfig.CustomButtonConfig> toSave = new List<AppConfig.CustomButtonConfig>(WorkingButtons.Count);
             for (int i = 0; i < WorkingButtons.Count; i++)
             {
@@ -1440,13 +1251,15 @@ namespace PCMonitor
             if (AppConfig.Save(Program.BaseDir))
             {
                 Program.InvalidateStatsCache();
-                UpdateDeckCountText("Guardado");
-                ButtonsListBox.Invalidate();
+                if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                SetDeckDirty(false);
+                SyncDeckCanvas();
+                LoadSelectedButtonIntoEditor();
+                UpdateDeckCountText("Botonera guardada");
+                return true;
             }
-            else
-            {
-                DeckFeedbackLbl.Text = "Error al guardar la botonera en disco";
-            }
+            UpdateDeckCountText("Error al guardar la botonera en disco");
+            return false;
         }
 
         private static string GetStremioAudioDeviceLabel()
@@ -1456,21 +1269,16 @@ namespace PCMonitor
 
         private void LoadRulesFromConfig()
         {
+            if (RuleStremioAudioToggle == null) return;
             SuppressRuleEvents = true;
             try
             {
-                RuleStremioAudioCheck.Text = "Stremio: cambiar audio a " + GetStremioAudioDeviceLabel() + " al abrir y restaurar al cerrar";
-                RuleStremioAudioCheck.Checked = AppConfig.StremioAutoAudio;
-                RuleStremioMon2Check.Checked = AppConfig.StremioMonitor2Fullscreen;
-                RuleSwgohEaCheck.Checked = AppConfig.SwgohHideEaApp;
-                RuleStremioAudioRemoveBtn.Enabled = AppConfig.StremioAutoAudio;
-                RuleStremioMon2RemoveBtn.Enabled = AppConfig.StremioMonitor2Fullscreen;
-                RuleSwgohEaRemoveBtn.Enabled = AppConfig.SwgohHideEaApp;
+                RuleStremioAudioToggle.LabelText = "Stremio: cambiar audio a " + GetStremioAudioDeviceLabel() + " al abrir y restaurar al cerrar";
+                RuleStremioAudioToggle.SetCheckedSilent(AppConfig.StremioAutoAudio);
+                RuleStremioMon2Toggle.SetCheckedSilent(AppConfig.StremioMonitor2Fullscreen);
+                RuleSwgohEaToggle.SetCheckedSilent(AppConfig.SwgohHideEaApp);
             }
-            finally
-            {
-                SuppressRuleEvents = false;
-            }
+            finally { SuppressRuleEvents = false; }
         }
 
         private void SaveRules(string msg)
@@ -1478,98 +1286,552 @@ namespace PCMonitor
             AppConfig.Save(Program.BaseDir);
             Program.InvalidateStatsCache();
             LoadRulesFromConfig();
-            RulesFeedbackLbl.Text = msg;
+            if (RulesFeedbackLbl != null) RulesFeedbackLbl.Text = msg;
         }
 
-        // ==================== SUB-TAB 3: ALERTAS HW ====================
-        private void BuildSubHwAlerts(Panel panel)
+        // ==================== VIEW 2: CLIMA Y FÚTBOL ====================
+        private void BuildViewWeatherAndFootball(Panel panel)
         {
-            CardPanel hwCard = MakeCard(panel, 12, 6, 568, 228, "ALERTAS DE HARDWARE EN EL CELULAR", false);
-            MakeMutedLabel(
-                hwCard,
-                "Muestra un aviso visual con vibración en el celular cuando se supera algún límite (máximo 1 alerta cada 5 min por sensor).",
-                14, 30, 540, 32
+            WfPageTitleLbl = new Label();
+            WfPageTitleLbl.Text = "Clima y Fútbol";
+            WfPageTitleLbl.Font = DisplayFont;
+            WfPageTitleLbl.Location = new Point(28, 18);
+            WfPageTitleLbl.AutoSize = true;
+            panel.Controls.Add(WfPageTitleLbl);
+            BodyLabels.Add(WfPageTitleLbl);
+
+            WfPageSubLbl = MakeMutedLabel(
+                panel,
+                "Ubicación del clima, equipos destacados y alertas automáticas de partido.",
+                28, 46, 420, 20
+            );
+            WfPageSubLbl.Font = BodyFont;
+
+            BuildDirtyBar(
+                panel,
+                out WfDirtyBar,
+                out WfDirtyLbl,
+                out WfDiscardBtn,
+                out WfSaveBtn,
+                delegate { DiscardWeatherFootballChanges(); },
+                delegate { SaveWeatherAndFootballToConfig(); }
             );
 
-            HwAlertsEnabledCheck = MakeCheck(hwCard, "Activar alertas de hardware en el celular", 14, 66, 360);
-            HwAlertsEnabledCheck.Font = NavBoldFont;
-            HwAlertsEnabledCheck.CheckedChanged += delegate { SyncHwAlertsEnabledState(); };
+            WfPageDivider = new Panel();
+            WfPageDivider.Location = new Point(28, 72);
+            WfPageDivider.Size = new Size(740, 1);
+            panel.Controls.Add(WfPageDivider);
+            DividerPanels.Add(WfPageDivider);
 
-            MakeBodyLabel(hwCard, "CPU Temperatura máxima (°C):", 14, 104);
+            // Clima card
+            WeatherCard = MakeCard(panel, 28, 90, 740, 174, "Clima — Ciudad", false);
+            WeatherFeedbackLbl = MakeMutedLabel(WeatherCard, "", 320, 17, 400, 18);
+            WeatherFeedbackLbl.TextAlign = ContentAlignment.MiddleRight;
+
+            WeatherAutoToggle = MakeFlatToggle(WeatherCard, "Detectar ciudad automáticamente por IP", 20, 46, 440, 26);
+            WeatherAutoToggle.CheckedChanged += delegate
+            {
+                if (SuppressWeatherEvents) return;
+                bool manual = !WeatherAutoToggle.Checked;
+                CitySearchBox.Enabled = manual;
+                CitySearchBtn.Enabled = manual;
+                CityResultsCombo.Enabled = manual;
+                SetWeatherFootballDirty(true);
+            };
+
+            CitySearchBox = new TextBox();
+            CitySearchBox.BorderStyle = BorderStyle.None;
+            CitySearchBox.Font = BodyFont;
+            CitySearchBox.Text = AppConfig.WeatherCity;
+            CitySearchBox.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    TriggerCitySearch();
+                }
+            };
+            LastCitySearchQuery = AppConfig.WeatherCity ?? "";
+            CitySearchHost = MakeInputHost(WeatherCard, CitySearchBox, 20, 82, 576, 30);
+
+            CitySearchBtn = MakeFlatButton(WeatherCard, "Buscar", 606, 82, 114, 30, "secondary");
+            CitySearchBtn.Click += delegate { TriggerCitySearch(); };
+
+            CityResultsCombo = new DarkComboBox();
+            CityResultsCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            CityResultsCombo.Location = new Point(20, 124);
+            CityResultsCombo.Size = new Size(700, 28);
+            AttachDarkCombo(CityResultsCombo);
+            CityResultsCombo.SelectedIndexChanged += delegate
+            {
+                if (SuppressCitySelectEvent) return;
+                WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
+                if (opt != null)
+                {
+                    SelectedCityName = opt.Name;
+                    SelectedCityLat = opt.Lat;
+                    SelectedCityLon = opt.Lon;
+                    WeatherAutoToggle.SetCheckedSilent(false);
+                    CitySearchBox.Enabled = true;
+                    CitySearchBtn.Enabled = true;
+                    CityResultsCombo.Enabled = true;
+                    SetWeatherFootballDirty(true);
+                }
+            };
+            WeatherCard.Controls.Add(CityResultsCombo);
+
+            // Fútbol card
+            FootballCard = MakeCard(panel, 28, 280, 740, 358, "Fútbol — Equipos favoritos y alertas", false);
+            TeamsFeedbackLbl = MakeMutedLabel(FootballCard, "", 360, 17, 360, 18);
+            TeamsFeedbackLbl.TextAlign = ContentAlignment.MiddleRight;
+
+            TeamsWrap = new Panel();
+            TeamsWrap.Location = new Point(20, 48);
+            TeamsWrap.Size = new Size(700, 152);
+            TeamsWrap.Padding = new Padding(1);
+            FootballCard.Controls.Add(TeamsWrap);
+            InputBorders.Add(TeamsWrap);
+
+            TeamsCheckedList = new CheckedListBox();
+            TeamsCheckedList.CheckOnClick = true;
+            TeamsCheckedList.MultiColumn = true;
+            TeamsCheckedList.ColumnWidth = 224;
+            TeamsCheckedList.BorderStyle = BorderStyle.None;
+            TeamsCheckedList.Font = BodyFont;
+            TeamsCheckedList.Dock = DockStyle.Fill;
+            TeamsCheckedList.ItemCheck += delegate
+            {
+                if (SuppressTeamsEvents) return;
+                SetWeatherFootballDirty(true);
+            };
+            TeamsWrap.Controls.Add(TeamsCheckedList);
+
+            ExtraTeamsLbl = MakeMutedLabel(FootballCard, "Otros equipos favoritos (separados por coma):", 20, 210, 500, 16);
+            ExtraTeamsBox = new TextBox();
+            ExtraTeamsBox.BorderStyle = BorderStyle.None;
+            ExtraTeamsBox.Font = BodyFont;
+            ExtraTeamsBox.TextChanged += delegate
+            {
+                if (SuppressTeamsEvents) return;
+                SetWeatherFootballDirty(true);
+            };
+            ExtraTeamsHost = MakeInputHost(FootballCard, ExtraTeamsBox, 20, 228, 700, 28);
+
+            AlertTeamsLbl = MakeMutedLabel(FootballCard, "Equipos con alertas especiales por defecto (separados por coma):", 20, 266, 520, 16);
+            AlertTeamsBox = new TextBox();
+            AlertTeamsBox.BorderStyle = BorderStyle.None;
+            AlertTeamsBox.Font = BodyFont;
+            AlertTeamsBox.TextChanged += delegate
+            {
+                if (SuppressTeamsEvents) return;
+                SetWeatherFootballDirty(true);
+            };
+            AlertTeamsHost = MakeInputHost(FootballCard, AlertTeamsBox, 20, 284, 700, 28);
+
+            AutoStadiumToggle = MakeFlatToggle(FootballCard, "Auto-activar Modo Estadio al iniciar partido de Los más grandes", 20, 322, 680, 26);
+            AutoStadiumToggle.CheckedChanged += delegate
+            {
+                if (SuppressTeamsEvents) return;
+                SetWeatherFootballDirty(true);
+            };
+
+            panel.Resize += delegate { LayoutWeatherFootballView(panel); };
+            LayoutWeatherFootballView(panel);
+        }
+
+        private void LayoutWeatherFootballView(Panel panel)
+        {
+            if (WeatherCard == null || FootballCard == null) return;
+            int pad = 28;
+            int contentW = Math.Max(620, Math.Min(760, panel.ClientSize.Width - pad * 2));
+            WfDirtyBar.Location = new Point(pad + contentW - WfDirtyBar.Width, 22);
+            WfPageSubLbl.Size = new Size(Math.Max(220, contentW - WfDirtyBar.Width - 16), 20);
+            WfPageDivider.SetBounds(pad, 72, contentW, 1);
+
+            int innerW = contentW - 40;
+            WeatherCard.SetBounds(pad, 90, contentW, 174);
+            WeatherFeedbackLbl.SetBounds(Math.Max(260, contentW - 420), 17, 400, 18);
+            int searchBtnW = 114;
+            CitySearchHost.SetBounds(20, 82, innerW - searchBtnW - 10, 30);
+            CitySearchBtn.SetBounds(20 + innerW - searchBtnW, 82, searchBtnW, 30);
+            CityResultsCombo.SetBounds(20, 124, innerW, 28);
+
+            FootballCard.SetBounds(pad, 280, contentW, 360);
+            TeamsFeedbackLbl.SetBounds(Math.Max(300, contentW - 380), 17, 360, 18);
+            TeamsWrap.SetBounds(20, 48, innerW, 152);
+            ExtraTeamsHost.SetBounds(20, 228, innerW, 28);
+            AlertTeamsHost.SetBounds(20, 284, innerW, 28);
+            AutoStadiumToggle.SetBounds(20, 322, innerW, 26);
+        }
+
+        private void TriggerCitySearch()
+        {
+            string q = CitySearchBox.Text.Trim();
+            if (q.Length < 2)
+            {
+                WeatherFeedbackLbl.Text = "Escribí al menos 2 letras para buscar.";
+                return;
+            }
+            int seq = ++CitySearchSeq;
+            CitySearchBtn.Enabled = false;
+            WeatherFeedbackLbl.Text = "Buscando '" + q + "'...";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<WidgetManager.CityOption> results = WidgetManager.SearchCities(q);
+                if (this.IsDisposed || this.Disposing) return;
+                try
+                {
+                    this.BeginInvoke(new MethodInvoker(delegate
+                    {
+                        if (this.IsDisposed || this.Disposing || seq != CitySearchSeq) return;
+                        CitySearchBtn.Enabled = !WeatherAutoToggle.Checked;
+                        CityResultsCombo.Items.Clear();
+                        for (int i = 0; i < results.Count; i++) CityResultsCombo.Items.Add(results[i]);
+                        if (results.Count > 0)
+                        {
+                            bool keepAuto = WeatherAutoToggle.Checked;
+                            SuppressCitySelectEvent = true;
+                            try { CityResultsCombo.SelectedIndex = 0; }
+                            finally { SuppressCitySelectEvent = false; }
+
+                            if (keepAuto)
+                            {
+                                WeatherFeedbackLbl.Text = results.Count + " resultados. Desactivá auto-ubicación para elegir.";
+                            }
+                            else
+                            {
+                                WidgetManager.CityOption first = results[0];
+                                SelectedCityName = first.Name;
+                                SelectedCityLat = first.Lat;
+                                SelectedCityLon = first.Lon;
+                                LastCitySearchQuery = q;
+                                SetWeatherFootballDirty(true);
+                                WeatherFeedbackLbl.Text = results.Count + " resultados. Elegí uno y guardá.";
+                            }
+                        }
+                        else
+                        {
+                            WeatherFeedbackLbl.Text = "Sin resultados para '" + q + "'.";
+                        }
+                    }));
+                }
+                catch { }
+            });
+        }
+
+        private void LoadTeamsUi()
+        {
+            if (TeamsCheckedList == null) return;
+            SuppressWeatherEvents = true;
+            SuppressTeamsEvents = true;
+            try
+            {
+                if (WeatherAutoToggle != null)
+                {
+                    WeatherAutoToggle.SetCheckedSilent(AppConfig.WeatherAuto);
+                    bool manual = !AppConfig.WeatherAuto;
+                    CitySearchBox.Enabled = manual;
+                    CitySearchBtn.Enabled = manual;
+                    CityResultsCombo.Enabled = manual;
+                    CitySearchBox.Text = AppConfig.WeatherCity ?? "";
+                    SelectedCityName = AppConfig.WeatherCity ?? "";
+                    SelectedCityLat = AppConfig.WeatherLat ?? "";
+                    SelectedCityLon = AppConfig.WeatherLon ?? "";
+                    LastCitySearchQuery = AppConfig.WeatherCity ?? "";
+                    WeatherFeedbackLbl.Text = AppConfig.WeatherAuto
+                        ? "Modo: Automático por IP"
+                        : ("Guardada: " + AppConfig.WeatherCity);
+                }
+
+                string[] current = AppConfig.GetFavoriteTeamsList();
+                TeamsCheckedList.Items.Clear();
+                List<string> extras = new List<string>();
+
+                for (int i = 0; i < PresetTeams.Length; i++)
+                {
+                    bool isChecked = false;
+                    for (int j = 0; j < current.Length; j++)
+                    {
+                        if (string.Equals(PresetTeams[i], current[j], StringComparison.OrdinalIgnoreCase))
+                        {
+                            isChecked = true;
+                            break;
+                        }
+                    }
+                    TeamsCheckedList.Items.Add(PresetTeams[i], isChecked);
+                }
+
+                for (int j = 0; j < current.Length; j++)
+                {
+                    bool inPreset = false;
+                    for (int i = 0; i < PresetTeams.Length; i++)
+                    {
+                        if (string.Equals(PresetTeams[i], current[j], StringComparison.OrdinalIgnoreCase))
+                        {
+                            inPreset = true;
+                            break;
+                        }
+                    }
+                    if (!inPreset) extras.Add(current[j]);
+                }
+
+                ExtraTeamsBox.Text = string.Join(", ", extras.ToArray());
+                if (AlertTeamsBox != null) AlertTeamsBox.Text = string.Join(", ", AppConfig.GetAlertTeamsList());
+                if (AutoStadiumToggle != null) AutoStadiumToggle.SetCheckedSilent(AppConfig.AutoStadiumFavorites);
+                if (TeamsFeedbackLbl != null)
+                {
+                    TeamsFeedbackLbl.Text = "Activos: " + current.Length + " equipo" + (current.Length == 1 ? "" : "s") +
+                        " · Alertas: " + AppConfig.GetAlertTeamsList().Length;
+                }
+            }
+            finally
+            {
+                SuppressWeatherEvents = false;
+                SuppressTeamsEvents = false;
+            }
+            SetWeatherFootballDirty(false);
+        }
+
+        private void DiscardWeatherFootballChanges()
+        {
+            LoadTeamsUi();
+        }
+
+        private bool SaveWeatherAndFootballToConfig()
+        {
+            if (!WeatherAutoToggle.Checked)
+            {
+                WidgetManager.CityOption opt = CityResultsCombo.SelectedItem as WidgetManager.CityOption;
+                string typed = CitySearchBox.Text.Trim();
+                bool matchesSelection =
+                    !string.IsNullOrEmpty(typed) && (
+                        string.Equals(typed, SelectedCityName, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(typed, LastCitySearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                        (opt != null && (
+                            string.Equals(typed, opt.Name, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(typed, opt.Display, StringComparison.OrdinalIgnoreCase)
+                        ))
+                    );
+                if (!matchesSelection)
+                {
+                    WeatherFeedbackLbl.Text = "Buscá y elegí una ciudad antes de guardar.";
+                    MessageBox.Show(
+                        this,
+                        "Escribiste una ciudad diferente o vacía. Presioná Enter o 'Buscar' primero y seleccioná un resultado de la lista antes de guardar.",
+                        "Ciudad sin buscar",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning
+                    );
+                    CitySearchBox.Focus();
+                    return false;
+                }
+                if (opt != null)
+                {
+                    SelectedCityName = opt.Name;
+                    SelectedCityLat = opt.Lat;
+                    SelectedCityLon = opt.Lon;
+                }
+                if (!string.IsNullOrEmpty(SelectedCityName))
+                {
+                    AppConfig.WeatherCity = SelectedCityName;
+                    AppConfig.WeatherLat = SelectedCityLat;
+                    AppConfig.WeatherLon = SelectedCityLon;
+                    LastCitySearchQuery = SelectedCityName;
+                }
+            }
+            AppConfig.WeatherAuto = WeatherAutoToggle.Checked;
+
+            // Favorite teams
+            List<string> selected = new List<string>();
+            for (int i = 0; i < TeamsCheckedList.CheckedItems.Count; i++)
+            {
+                string name = TeamsCheckedList.CheckedItems[i].ToString().Trim();
+                if (name.Length > 0) selected.Add(name);
+            }
+            string extraRaw = ExtraTeamsBox.Text ?? "";
+            string[] extras = extraRaw.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < extras.Length; i++)
+            {
+                string name = extras[i].Trim();
+                if (name.Length == 0) continue;
+                bool dup = false;
+                for (int j = 0; j < selected.Count; j++)
+                {
+                    if (string.Equals(selected[j], name, StringComparison.OrdinalIgnoreCase)) { dup = true; break; }
+                }
+                if (!dup) selected.Add(name);
+            }
+            AppConfig.FavoriteTeams = string.Join(",", selected.ToArray());
+
+            string[] alertCleaned = AppConfig.SplitTeamsList(AlertTeamsBox.Text ?? "");
+            AppConfig.AlertTeams = string.Join(",", alertCleaned);
+            AppConfig.AutoStadiumFavorites = AutoStadiumToggle.Checked;
+
+            AppConfig.Save(Program.BaseDir);
+            WidgetManager.ForceWeatherRefresh();
+            Program.InvalidateStatsCache();
+
+            LoadTeamsUi();
+            WeatherFeedbackLbl.Text = AppConfig.WeatherAuto ? "Guardado: Automático por IP" : ("Guardado: " + AppConfig.WeatherCity);
+            return true;
+        }
+
+        // ==================== VIEW 3: ALERTAS HW ====================
+        private void BuildViewHwAlerts(Panel panel)
+        {
+            HwPageTitleLbl = new Label();
+            HwPageTitleLbl.Text = "Alertas HW";
+            HwPageTitleLbl.Font = DisplayFont;
+            HwPageTitleLbl.Location = new Point(28, 18);
+            HwPageTitleLbl.AutoSize = true;
+            panel.Controls.Add(HwPageTitleLbl);
+            BodyLabels.Add(HwPageTitleLbl);
+
+            HwPageSubLbl = MakeMutedLabel(
+                panel,
+                "Avisos con vibración en el celular al superar límites de temperatura o espacio.",
+                28, 46, 440, 20
+            );
+            HwPageSubLbl.Font = BodyFont;
+
+            BuildDirtyBar(
+                panel,
+                out HwDirtyBar,
+                out HwDirtyLbl,
+                out HwDiscardBtn,
+                out HwSaveBtn,
+                delegate { DiscardHwAlertsChanges(); },
+                delegate { SaveHwAlertsToConfig(); }
+            );
+
+            HwPageDivider = new Panel();
+            HwPageDivider.Location = new Point(28, 72);
+            HwPageDivider.Size = new Size(740, 1);
+            panel.Controls.Add(HwPageDivider);
+            DividerPanels.Add(HwPageDivider);
+
+            HwCard = MakeCard(panel, 28, 92, 740, 266, "Umbrales de alerta", false);
+
+            HwAlertsEnabledToggle = MakeFlatToggle(HwCard, "Activar alertas de hardware en el celular", 20, 48, 520, 28);
+            HwAlertsEnabledToggle.CheckedChanged += delegate
+            {
+                if (SuppressHwEvents) return;
+                SyncHwAlertsEnabledState();
+                SetHwAlertsDirty(true);
+            };
+
+            CpuTempLbl = MakeBodyLabel(HwCard, "CPU temperatura máxima (°C):", 20, 96);
             CpuTempInput = new NumericUpDown();
             CpuTempInput.Minimum = 50;
             CpuTempInput.Maximum = 110;
-            CpuTempInput.BorderStyle = BorderStyle.FixedSingle;
-            CpuTempInput.Location = new Point(226, 101);
-            CpuTempInput.Size = new Size(80, 24);
-            hwCard.Controls.Add(CpuTempInput);
-            InputControls.Add(CpuTempInput);
+            CpuTempInput.BorderStyle = BorderStyle.None;
+            CpuTempInput.Font = BodyFont;
+            CpuTempInput.ValueChanged += delegate
+            {
+                if (SuppressHwEvents) return;
+                SetHwAlertsDirty(true);
+            };
+            CpuTempHost = MakeInputHost(HwCard, CpuTempInput, 264, 92, 96, 30);
 
-            MakeBodyLabel(hwCard, "GPU Temperatura máxima (°C):", 14, 136);
+            GpuTempLbl = MakeBodyLabel(HwCard, "GPU temperatura máxima (°C):", 20, 136);
             GpuTempInput = new NumericUpDown();
             GpuTempInput.Minimum = 50;
             GpuTempInput.Maximum = 110;
-            GpuTempInput.BorderStyle = BorderStyle.FixedSingle;
-            GpuTempInput.Location = new Point(226, 133);
-            GpuTempInput.Size = new Size(80, 24);
-            hwCard.Controls.Add(GpuTempInput);
-            InputControls.Add(GpuTempInput);
+            GpuTempInput.BorderStyle = BorderStyle.None;
+            GpuTempInput.Font = BodyFont;
+            GpuTempInput.ValueChanged += delegate
+            {
+                if (SuppressHwEvents) return;
+                SetHwAlertsDirty(true);
+            };
+            GpuTempHost = MakeInputHost(HwCard, GpuTempInput, 264, 132, 96, 30);
 
-            MakeBodyLabel(hwCard, "Disco espacio libre mínimo (GB):", 14, 168);
+            DiskLowLbl = MakeBodyLabel(HwCard, "Disco espacio libre mínimo (GB):", 20, 176);
             DiskLowInput = new NumericUpDown();
             DiskLowInput.Minimum = 1;
             DiskLowInput.Maximum = 500;
-            DiskLowInput.BorderStyle = BorderStyle.FixedSingle;
-            DiskLowInput.Location = new Point(226, 165);
-            DiskLowInput.Size = new Size(80, 24);
-            hwCard.Controls.Add(DiskLowInput);
-            InputControls.Add(DiskLowInput);
-
-            SaveHwAlertsBtn = MakeButton(hwCard, "Guardar alertas HW", 362, 161, 190, 32, "primary");
-            SaveHwAlertsBtn.Click += delegate
+            DiskLowInput.BorderStyle = BorderStyle.None;
+            DiskLowInput.Font = BodyFont;
+            DiskLowInput.ValueChanged += delegate
             {
-                AppConfig.HwAlertsEnabled = HwAlertsEnabledCheck.Checked;
-                AppConfig.CpuTempAlertC = (int)CpuTempInput.Value;
-                AppConfig.GpuTempAlertC = (int)GpuTempInput.Value;
-                AppConfig.DiskLowAlertGB = (int)DiskLowInput.Value;
-                AppConfig.Save(Program.BaseDir);
-                Program.InvalidateStatsCache();
-                HwAlertsFeedbackLbl.Text = AppConfig.HwAlertsEnabled
-                    ? ("Guardado: CPU " + AppConfig.CpuTempAlertC + "°C · GPU " + AppConfig.GpuTempAlertC + "°C · Disco " + AppConfig.DiskLowAlertGB + " GB")
-                    : "Guardado: Alertas de hardware desactivadas.";
+                if (SuppressHwEvents) return;
+                SetHwAlertsDirty(true);
             };
+            DiskLowHost = MakeInputHost(HwCard, DiskLowInput, 264, 172, 96, 30);
 
-            HwAlertsFeedbackLbl = MakeMutedLabel(hwCard, "", 14, 201, 540, 18);
-
-            CardPanel tipsCard = MakeCard(panel, 12, 246, 568, 96, "VALORES RECOMENDADOS", false);
-            MakeMutedLabel(
-                tipsCard,
-                "• CPU / GPU Temperatura: 80–85 °C para detectar refrigeración exigida antes de thermal throttling.\n" +
-                "• Disco espacio bajo: 15–20 GB para evitar lentitud en Windows y fallos de actualizaciones.\n" +
-                "• Las alertas se silencian por 5 minutos por sensor luego de mostrarse.",
-                14, 30, 540, 54
+            HwHelperLbl = MakeMutedLabel(
+                HwCard,
+                "Recomendado: CPU/GPU 80–85 °C · Disco 15–20 GB. Máximo 1 alerta cada 5 min por sensor.",
+                20, 214, 700, 18
             );
+
+            HwAlertsFeedbackLbl = MakeMutedLabel(HwCard, "", 20, 236, 700, 18);
+
+            panel.Resize += delegate { LayoutHwAlertsView(panel); };
+            LayoutHwAlertsView(panel);
+        }
+
+        private void LayoutHwAlertsView(Panel panel)
+        {
+            if (HwCard == null) return;
+            int pad = 28;
+            int contentW = Math.Max(620, Math.Min(760, panel.ClientSize.Width - pad * 2));
+            HwDirtyBar.Location = new Point(pad + contentW - HwDirtyBar.Width, 22);
+            HwPageSubLbl.Size = new Size(Math.Max(220, contentW - HwDirtyBar.Width - 16), 20);
+            HwPageDivider.SetBounds(pad, 72, contentW, 1);
+
+            HwCard.SetBounds(pad, 92, contentW, 266);
+            int innerW = contentW - 40;
+            HwAlertsEnabledToggle.SetBounds(20, 48, innerW, 28);
+            HwHelperLbl.SetBounds(20, 214, innerW, 18);
+            HwAlertsFeedbackLbl.SetBounds(20, 236, innerW, 18);
         }
 
         private void SyncHwAlertsEnabledState()
         {
-            bool enabled = (HwAlertsEnabledCheck != null && HwAlertsEnabledCheck.Checked);
+            bool enabled = (HwAlertsEnabledToggle != null && HwAlertsEnabledToggle.Checked);
             if (CpuTempInput != null) CpuTempInput.Enabled = enabled;
             if (GpuTempInput != null) GpuTempInput.Enabled = enabled;
             if (DiskLowInput != null) DiskLowInput.Enabled = enabled;
+            if (CpuTempHost != null) CpuTempHost.Invalidate();
+            if (GpuTempHost != null) GpuTempHost.Invalidate();
+            if (DiskLowHost != null) DiskLowHost.Invalidate();
         }
 
         private void LoadHwAlertsUi()
         {
-            if (HwAlertsEnabledCheck == null) return;
-            HwAlertsEnabledCheck.Checked = AppConfig.HwAlertsEnabled;
-            CpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.CpuTempAlertC));
-            GpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.GpuTempAlertC));
-            DiskLowInput.Value = Math.Max(1, Math.Min(500, AppConfig.DiskLowAlertGB));
-            SyncHwAlertsEnabledState();
-            HwAlertsFeedbackLbl.Text = AppConfig.HwAlertsEnabled
-                ? ("Activas: CPU " + AppConfig.CpuTempAlertC + "°C · GPU " + AppConfig.GpuTempAlertC + "°C · Disco " + AppConfig.DiskLowAlertGB + " GB")
-                : "Alertas de hardware desactivadas.";
+            if (HwAlertsEnabledToggle == null) return;
+            SuppressHwEvents = true;
+            try
+            {
+                HwAlertsEnabledToggle.SetCheckedSilent(AppConfig.HwAlertsEnabled);
+                CpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.CpuTempAlertC));
+                GpuTempInput.Value = Math.Max(50, Math.Min(110, AppConfig.GpuTempAlertC));
+                DiskLowInput.Value = Math.Max(1, Math.Min(500, AppConfig.DiskLowAlertGB));
+                SyncHwAlertsEnabledState();
+                HwAlertsFeedbackLbl.Text = AppConfig.HwAlertsEnabled
+                    ? ("Activas: CPU " + AppConfig.CpuTempAlertC + "°C · GPU " + AppConfig.GpuTempAlertC + "°C · Disco " + AppConfig.DiskLowAlertGB + " GB")
+                    : "Alertas de hardware desactivadas.";
+            }
+            finally { SuppressHwEvents = false; }
+            SetHwAlertsDirty(false);
+        }
+
+        private void DiscardHwAlertsChanges()
+        {
+            LoadHwAlertsUi();
+        }
+
+        private bool SaveHwAlertsToConfig()
+        {
+            AppConfig.HwAlertsEnabled = HwAlertsEnabledToggle.Checked;
+            AppConfig.CpuTempAlertC = (int)CpuTempInput.Value;
+            AppConfig.GpuTempAlertC = (int)GpuTempInput.Value;
+            AppConfig.DiskLowAlertGB = (int)DiskLowInput.Value;
+            AppConfig.Save(Program.BaseDir);
+            Program.InvalidateStatsCache();
+            LoadHwAlertsUi();
+            return true;
         }
     }
 }

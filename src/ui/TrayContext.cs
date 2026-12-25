@@ -14,11 +14,17 @@ namespace PCMonitor
         private Icon AppIcon;
         private ContextMenuStrip TrayMenu;
         private DarkMenuRenderer MenuRenderer;
+        private ToolStripMenuItem StatusHeaderItem;
         private ToolStripMenuItem StartupMenuItem;
         private ToolStripMenuItem DemoMenuItem;
         private HotkeyWindow Hotkeys;
         private Font openItemFont;
         private bool Exiting = false;
+
+        private static string FormatStatusHeaderText()
+        {
+            return "PCMonitor \u00B7 Activo :" + Program.Port + (DemoSimulator.Enabled ? " (Demo)" : "");
+        }
 
         public MonitorAppContext(bool startMinimized)
         {
@@ -35,7 +41,17 @@ namespace PCMonitor
             TrayMenu.Renderer = MenuRenderer;
             TrayMenu.BackColor = p.Card;
             TrayMenu.ForeColor = p.Text;
-            TrayMenu.Opening += delegate { SyncDemoMenu(); SyncStartupMenu(); };
+            TrayMenu.Opening += delegate
+            {
+                if (StatusHeaderItem != null) StatusHeaderItem.Text = FormatStatusHeaderText();
+                SyncDemoMenu();
+                SyncStartupMenu();
+            };
+
+            StatusHeaderItem = new ToolStripMenuItem(FormatStatusHeaderText());
+            StatusHeaderItem.Enabled = false;
+            TrayMenu.Items.Add(StatusHeaderItem);
+            TrayMenu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem openItem = new ToolStripMenuItem("Abrir PCMonitor");
             openItemFont = new Font(openItem.Font, FontStyle.Bold);
@@ -48,7 +64,10 @@ namespace PCMonitor
             {
                 string primary;
                 Program.GetLocalUrls(out primary);
-                try { Clipboard.SetText(primary); } catch { }
+                if (!string.IsNullOrEmpty(primary))
+                {
+                    try { Clipboard.SetText(primary); } catch { }
+                }
             };
             TrayMenu.Items.Add(copyItem);
 

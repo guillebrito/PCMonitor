@@ -578,6 +578,52 @@
     </div>
   </div>
 
+  <div class="vol-popover-bg" id="volPopoverBg" onclick="if(event.target===this) closeVolPopover()">
+    <div class="vol-popover" id="volPopover" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
+      <div class="vol-popover-head">
+        <span class="tag">Volumen PC</span>
+        <button class="m-btn cancel modal-close-btn" style="flex:0;" onclick="closeVolPopover()" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="vol-row">
+        <button class="vol-btn" id="volMuteBtn" onclick="toggleVolMute()" aria-label="Silenciar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path id="volWave1" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path id="volWave2" d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+        </button>
+        <button class="vol-step-btn" onclick="stepVolume(-1)" aria-label="Bajar 1">−</button>
+        <div class="vol-slider-wrap">
+          <div class="vol-track"><div class="vol-fill" id="volFill"></div></div>
+          <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="50" oninput="onVolInput(this.value)" onchange="onVolCommit(this.value)" />
+        </div>
+        <button class="vol-step-btn" onclick="stepVolume(1)" aria-label="Subir 1">+</button>
+        <span class="vol-val" id="volVal">50%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="bluetoothModal" onclick="if(event.target===this) closeBluetoothModal()">
+    <div class="audio-modal-box bt-modal-box">
+      <div class="modal-head bt-head">
+        <div class="bt-head-left">
+          <span class="tag modal-title">Bluetooth</span>
+          <button class="bt-radio-btn" id="btRadioToggle" onclick="togglePcBluetoothRadio()">--</button>
+        </div>
+        <div class="bt-head-right">
+          <button class="bt-hdr-btn" id="btPcPanelBtn" onclick="openPcBluetoothPanel()" title="Abrir panel en Windows">Panel PC</button>
+          <button class="bt-hdr-icon-btn" id="btRefreshBtn" onclick="loadBluetoothDevices()" title="Actualizar" aria-label="Actualizar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+          <button class="m-btn cancel modal-close-btn" style="flex:0;" onclick="closeBluetoothModal()" aria-label="Cerrar">&times;</button>
+        </div>
+      </div>
+      <div class="bt-list" id="btDeviceList">
+        <div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
+      </div>
+    </div>
+  </div>
+
   <div class="pager" id="pager">
     <!-- ==================== SCREEN 1: PC MONITOR HUD ==================== -->
     <div class="page">
@@ -829,24 +875,13 @@
               <button class="ctrl-btn media-btn" onclick="mediaCmd('next')" aria-label="Siguiente">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               </button>
-            </div>
-
-            <!-- Compact Bottom Volume Dock -->
-            <div class="vol-row" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-              <button class="vol-btn" id="volMuteBtn" onclick="toggleVolMute()" aria-label="Silenciar">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <button class="ctrl-btn media-btn" id="volPopoverBtn" onclick="toggleVolPopover(event)" aria-label="Volumen" title="Volumen">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path id="volWave1" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                  <path id="volWave2" d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  <path id="volBtnWave1" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path id="volBtnWave2" d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
                 </svg>
               </button>
-              <button class="vol-step-btn" onclick="stepVolume(-1)" aria-label="Bajar 1">−</button>
-              <div class="vol-slider-wrap">
-                <div class="vol-track"><div class="vol-fill" id="volFill"></div></div>
-                <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="50" oninput="onVolInput(this.value)" onchange="onVolCommit(this.value)" />
-              </div>
-              <button class="vol-step-btn" onclick="stepVolume(1)" aria-label="Subir 1">+</button>
-              <span class="vol-val" id="volVal">50%</span>
             </div>
           </div>
 
@@ -877,7 +912,7 @@
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
             </button>
 
-            <button class="rail-btn rail-mute-btn" id="railMuteBtn" onclick="toggleVolMute()" aria-label="Silenciar">
+            <button class="rail-btn rail-mute-btn" id="railMuteBtn" onclick="toggleVolPopover(event)" aria-label="Volumen" title="Volumen">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
@@ -1043,7 +1078,7 @@
 
         <!-- COL 2: FUTBOL (4 TABS + AUTO ROTATE) -->
         <section class="card">
-          <div class="card-header">
+          <div class="card-header futbol-header">
             <div class="futbol-tabs" id="futbolTabs">
               <button class="f-tab active" data-tab="arg" onclick="selectFutbolTab('arg', true)">ARG</button>
               <button class="f-tab tab-boca" data-tab="boca" onclick="selectFutbolTab('boca', true)">LOS MÁS GRANDES</button>
@@ -1054,7 +1089,7 @@
             </div>
             <div class="hdr-right-group">
               <button class="restore-matches-btn" id="restoreMatchesBtn" onclick="restoreHiddenMatches()" title="Restaurar partidos ocultos">↺</button>
-              <button class="auto-rot-btn" id="autoRotBtn" onclick="toggleAutoRotate()" title="Rotación automática">AUTO</button>
+              <button class="auto-rot-btn" id="autoRotBtn" onclick="toggleAutoRotate()" title="Rotación automática">↻</button>
             </div>
           </div>
 
@@ -1131,13 +1166,6 @@
               <div class="pip-scrub-track" id="pipScrubTrack">
                 <div class="pip-scrub-fill" id="pipScrubFill"><div class="pip-scrub-dot"></div></div>
               </div>
-            </div>
-            <div class="pip-vol-bar" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-              <button class="pip-vol-btn" id="pipMuteBtn" onclick="pipMuteToggle()" title="Silenciar" aria-label="Silenciar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
-              <button class="pip-vol-btn" onclick="pipVolStep(-1)" title="Bajar 1%">−</button>
-              <input type="range" class="pip-vol-slider" id="pipVolSlider" min="0" max="100" step="1" value="50" />
-              <button class="pip-vol-btn" onclick="pipVolStep(1)" title="Subir 1%">+</button>
-              <span class="pip-vol-pct" id="pipVolPct">--%</span>
             </div>
           </div>
         </div>

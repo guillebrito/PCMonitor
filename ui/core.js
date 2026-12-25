@@ -503,6 +503,7 @@
     function handlePageChange(idx) {
       document.body.dataset.page = String(idx);
       if (idx === lastPageIdxEntered) return;
+      if (typeof closeVolPopover === 'function') closeVolPopover();
       const prev = lastPageIdxEntered;
       lastPageIdxEntered = idx;
       if (lastStatsData) {
@@ -536,6 +537,7 @@
 
     function goPage(idx) {
       if (idx === 3 && (typeof pipAvailable === 'undefined' || !pipAvailable)) return;
+      if (idx !== currentPageIdx) closeVolPopover();
       if (!isGoalAutoScroll && goalReturnPage !== null) {
         cancelGoalReturn();
       }
@@ -623,6 +625,16 @@
 
     function openPowerModal() { document.getElementById('powerModal').classList.add('open'); }
     function closePowerModal() { document.getElementById('powerModal').classList.remove('open'); }
+    function toggleVolPopover(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const bg = document.getElementById('volPopoverBg');
+      if (!bg) return;
+      bg.classList.toggle('open');
+    }
+    function closeVolPopover() {
+      const bg = document.getElementById('volPopoverBg');
+      if (bg) bg.classList.remove('open');
+    }
     function execPower(actionId) {
       closePowerModal();
       runAction(actionId);
@@ -1208,8 +1220,16 @@
       const w2 = document.getElementById('volWave2');
       if (w1) w1.style.opacity = m ? '0.15' : '1';
       if (w2) w2.style.opacity = m ? '0.15' : '1';
+      const popBtn = document.getElementById('volPopoverBtn');
+      if (popBtn) popBtn.classList.toggle('muted', m);
+      const bw1 = document.getElementById('volBtnWave1');
+      const bw2 = document.getElementById('volBtnWave2');
+      if (bw1) bw1.style.opacity = m ? '0.15' : '1';
+      if (bw2) bw2.style.opacity = m ? '0.15' : '1';
       const railMute = document.getElementById('railMuteBtn');
       if (railMute) railMute.classList.toggle('muted', m);
+      const vmBtn = document.getElementById('btn-volmute');
+      if (vmBtn) vmBtn.classList.toggle('active-mute', m);
     }
 
     function fmtTime(sec) {

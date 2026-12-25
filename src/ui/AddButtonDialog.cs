@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
 
@@ -37,172 +38,257 @@ namespace PCMonitor
 
         private UiPalette Palette;
         private TextBox FilterBox;
+        private Label FilterCueLbl;
+        private FlatInputHost FilterHost;
+        private CardPanel ListFrame;
         private ListBox PresetList;
-        private Button AddBtn;
+        private Label EmptyStateLbl;
+        private FlatButton AddBtn;
+        private FlatButton CancelBtn;
+        private FlatButton ScratchBtn;
+        private FlatButton MacroBtn;
+
         private string ActiveCategory = "Todos";
-        private List<Button> CatButtons = new List<Button>();
+        private int HoveredIndex = -1;
+        private List<FlatButton> CatButtons = new List<FlatButton>();
         private List<ButtonPreset> AllPresets = new List<ButtonPreset>();
         private List<ButtonPreset> FilteredPresets = new List<ButtonPreset>();
 
-        private Font BaseFont;
+        // 3 sizes max (12.5pt, 9.5pt, 8.5pt), 2 weights (Regular, Bold)
         private Font TitleFont;
-        private Font CatFont;
-        private Font ActionBoldFont;
-        private Font AddBtnFont;
-        private Font ItemTitleFont;
-        private Font ItemDescFont;
-        private Font ItemTagFont;
+        private Font BodyFont;
+        private Font BodyBoldFont;
+        private Font MetaFont;
+        private Font MetaBoldFont;
 
         public AddButtonPresetDialog(UiPalette palette)
         {
             Palette = palette;
             BuildPresets();
 
-            BaseFont = new Font("Segoe UI", 9.0f, FontStyle.Regular);
-            TitleFont = new Font("Segoe UI", 12f, FontStyle.Bold);
-            CatFont = new Font("Segoe UI", 8.2f, FontStyle.Bold);
-            ActionBoldFont = new Font("Segoe UI", 9.0f, FontStyle.Bold);
-            AddBtnFont = new Font("Segoe UI", 9.2f, FontStyle.Bold);
-            ItemTitleFont = new Font("Segoe UI", 9.4f, FontStyle.Bold);
-            ItemDescFont = new Font("Segoe UI", 8.1f, FontStyle.Regular);
-            ItemTagFont = new Font("Segoe UI", 7.6f, FontStyle.Bold);
+            TitleFont = new Font("Segoe UI", 12.5f, FontStyle.Bold);
+            BodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            BodyBoldFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            MetaFont = new Font("Segoe UI", 8.5f, FontStyle.Regular);
+            MetaBoldFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
 
-            this.Text = "Agregar botón a la Botonera";
-            this.ClientSize = new Size(520, 540);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            this.Text = "Agregar botón";
+            this.ClientSize = new Size(560, 580);
+            this.MinimumSize = new Size(500, 480);
+            this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.StartPosition = FormStartPosition.CenterParent;
-            this.BackColor = palette.Bg;
-            this.ForeColor = palette.Text;
-            this.Font = BaseFont;
+            this.AutoScaleMode = AutoScaleMode.Dpi;
+            this.BackColor = Palette.Bg;
+            this.ForeColor = Palette.Text;
+            this.Font = BodyFont;
+            this.Padding = new Padding(24);
+            this.DoubleBuffered = true;
 
-            Label title = new Label();
-            title.Text = "Elegí un botón predeterminado";
-            title.Font = TitleFont;
-            title.ForeColor = palette.Accent;
-            title.Location = new Point(16, 12);
-            title.AutoSize = true;
-            this.Controls.Add(title);
+            TableLayoutPanel root = new TableLayoutPanel();
+            root.Dock = DockStyle.Fill;
+            root.ColumnCount = 1;
+            root.RowCount = 6;
+            root.BackColor = Color.Transparent;
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 0: Header
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 1: Category chips
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 2: Search input
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // 3: Preset list
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 4: Custom creation buttons
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 5: Footer actions
+            this.Controls.Add(root);
 
-            Label sub = new Label();
-            sub.Text = "O creá un acceso directo propio (.exe / URL) o una Macro de teclado.";
-            sub.ForeColor = palette.Muted;
-            sub.Location = new Point(16, 36);
-            sub.AutoSize = true;
-            this.Controls.Add(sub);
+            // --- Header ---
+            Panel headerPanel = new Panel();
+            headerPanel.Dock = DockStyle.Top;
+            headerPanel.AutoSize = true;
+            headerPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            headerPanel.BackColor = Color.Transparent;
+            headerPanel.Margin = new Padding(0, 0, 0, 14);
+
+            Label titleLbl = new Label();
+            titleLbl.Text = "Agregar botón";
+            titleLbl.Font = TitleFont;
+            titleLbl.ForeColor = Palette.Text;
+            titleLbl.AutoSize = true;
+            titleLbl.Location = new Point(0, 0);
+            headerPanel.Controls.Add(titleLbl);
+
+            Label subLbl = new Label();
+            subLbl.Text = "Elegí un acceso predeterminado o creá un acceso propio / macro de teclado.";
+            subLbl.Font = MetaFont;
+            subLbl.ForeColor = Palette.Muted;
+            subLbl.AutoSize = true;
+            subLbl.Location = new Point(0, 26);
+            headerPanel.Controls.Add(subLbl);
+
+            root.Controls.Add(headerPanel, 0, 0);
+
+            // --- Category filter chips ---
+            FlowLayoutPanel catFlow = new FlowLayoutPanel();
+            catFlow.Dock = DockStyle.Top;
+            catFlow.AutoSize = true;
+            catFlow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            catFlow.WrapContents = true;
+            catFlow.FlowDirection = FlowDirection.LeftToRight;
+            catFlow.BackColor = Color.Transparent;
+            catFlow.Margin = new Padding(0, 0, 0, 10);
 
             string[] cats = new string[] { "Todos", "Celular", "Sistema", "Audio", "PCMonitor", "Apps y Webs" };
-            int cx = 16;
             for (int i = 0; i < cats.Length; i++)
             {
                 string cat = cats[i];
-                Button cb = new Button();
+                FlatButton cb = new FlatButton();
                 cb.Text = cat;
                 cb.Tag = cat;
-                cb.FlatStyle = FlatStyle.Flat;
-                cb.FlatAppearance.BorderSize = 1;
-                cb.UseVisualStyleBackColor = false;
-                cb.Font = CatFont;
-                cb.Location = new Point(cx, 62);
-                int cw = 58;
-                if (cat == "Celular" || cat == "Sistema") cw = 66;
-                else if (cat == "Audio") cw = 56;
-                else if (cat == "PCMonitor") cw = 82;
-                else if (cat == "Apps y Webs") cw = 92;
-                cb.Size = new Size(cw, 26);
+                cb.Font = MetaBoldFont;
+                cb.CornerRadius = 8;
+                cb.ApplyPalette(Palette);
+                Size measured = TextRenderer.MeasureText(cat, MetaBoldFont);
+                cb.Size = new Size(Math.Max(58, measured.Width + 22), 28);
+                cb.Margin = new Padding(0, 0, 6, 4);
                 cb.Cursor = Cursors.Hand;
                 cb.Click += delegate
                 {
                     ActiveCategory = cat;
                     UpdateCategoryButtons();
                     RefilterList();
+                    if (FilterBox != null) FilterBox.Focus();
                 };
-                this.Controls.Add(cb);
+                catFlow.Controls.Add(cb);
                 CatButtons.Add(cb);
-                cx += cb.Width + 6;
             }
+            root.Controls.Add(catFlow, 0, 1);
 
-            Label filterLbl = new Label();
-            filterLbl.Text = "Buscar:";
-            filterLbl.ForeColor = palette.Muted;
-            filterLbl.Location = new Point(16, 97);
-            filterLbl.AutoSize = true;
-            this.Controls.Add(filterLbl);
+            // --- Search input ---
+            FilterHost = new FlatInputHost();
+            FilterHost.Dock = DockStyle.Top;
+            FilterHost.Height = 36;
+            FilterHost.CornerRadius = 8;
+            FilterHost.Padding = new Padding(10, 7, 10, 7);
+            FilterHost.Margin = new Padding(0, 0, 0, 12);
+            FilterHost.ApplyPalette(Palette);
+
+            Panel filterInner = new Panel();
+            filterInner.Dock = DockStyle.Fill;
+            filterInner.BackColor = Palette.Input;
 
             FilterBox = new TextBox();
-            FilterBox.BorderStyle = BorderStyle.FixedSingle;
-            FilterBox.BackColor = palette.Input;
-            FilterBox.ForeColor = palette.Text;
-            FilterBox.Location = new Point(68, 94);
-            FilterBox.Size = new Size(436, 23);
-            FilterBox.TextChanged += delegate { RefilterList(); };
-            this.Controls.Add(FilterBox);
+            FilterBox.Dock = DockStyle.Fill;
+            FilterBox.BorderStyle = BorderStyle.None;
+            FilterBox.BackColor = Palette.Input;
+            FilterBox.ForeColor = Palette.Text;
+            FilterBox.Font = BodyFont;
+            FilterBox.TabIndex = 0;
+            FilterBox.TextChanged += delegate
+            {
+                UpdateFilterCue();
+                RefilterList();
+            };
+            FilterBox.Enter += delegate { UpdateFilterCue(); };
+            FilterBox.Leave += delegate { UpdateFilterCue(); };
+            FilterBox.KeyDown += FilterBox_KeyDown;
 
-            Panel listFrame = new Panel();
-            listFrame.Location = new Point(16, 124);
-            listFrame.Size = new Size(488, 266);
-            listFrame.BackColor = palette.Border;
-            listFrame.Padding = new Padding(1);
-            this.Controls.Add(listFrame);
+            FilterCueLbl = new Label();
+            FilterCueLbl.Text = "Buscar por nombre, categoría o descripción...";
+            FilterCueLbl.Font = BodyFont;
+            FilterCueLbl.ForeColor = Palette.Muted;
+            FilterCueLbl.BackColor = Palette.Input;
+            FilterCueLbl.Dock = DockStyle.Fill;
+            FilterCueLbl.TextAlign = ContentAlignment.MiddleLeft;
+            FilterCueLbl.Cursor = Cursors.IBeam;
+            FilterCueLbl.Click += delegate { FilterBox.Focus(); };
+
+            filterInner.Controls.Add(FilterBox);
+            filterInner.Controls.Add(FilterCueLbl);
+            FilterCueLbl.BringToFront();
+            FilterHost.Controls.Add(filterInner);
+            FilterHost.BindInput(FilterBox);
+
+            root.Controls.Add(FilterHost, 0, 2);
+
+            // --- Preset list container ---
+            ListFrame = new CardPanel();
+            ListFrame.Dock = DockStyle.Fill;
+            ListFrame.BackColor = Palette.Card;
+            ListFrame.FillColor = Palette.Card;
+            ListFrame.BorderColor = Palette.Border;
+            ListFrame.BorderThickness = 1;
+            ListFrame.CornerRadius = 10;
+            ListFrame.Padding = new Padding(2, 6, 2, 6);
+            ListFrame.Margin = new Padding(0, 0, 0, 14);
+            ListFrame.MinimumSize = new Size(0, 180);
 
             PresetList = new ListBox();
             PresetList.Dock = DockStyle.Fill;
             PresetList.BorderStyle = BorderStyle.None;
-            PresetList.BackColor = palette.Card;
-            PresetList.ForeColor = palette.Text;
+            PresetList.BackColor = Palette.Card;
+            PresetList.ForeColor = Palette.Text;
             PresetList.DrawMode = DrawMode.OwnerDrawFixed;
-            PresetList.ItemHeight = 42;
+            PresetList.ItemHeight = 52;
             PresetList.IntegralHeight = false;
+            PresetList.TabIndex = 1;
             PresetList.DrawItem += DrawPresetItem;
             PresetList.SelectedIndexChanged += delegate
             {
-                AddBtn.Enabled = (PresetList.SelectedIndex >= 0 && PresetList.SelectedIndex < FilteredPresets.Count);
+                UpdateAddButtonState();
             };
+            PresetList.MouseMove += PresetList_MouseMove;
+            PresetList.MouseLeave += PresetList_MouseLeave;
             PresetList.MouseDoubleClick += delegate(object sender, MouseEventArgs e)
             {
                 if (PresetList.IndexFromPoint(e.Location) < 0) return;
                 ConfirmSelected();
             };
-            listFrame.Controls.Add(PresetList);
-
-            Button macroBtn = new Button();
-            macroBtn.Text = "+ Crear Macro / Atajo de teclado (ej. CTRL+ALT+F10, WIN+G)";
-            macroBtn.FlatStyle = FlatStyle.Flat;
-            macroBtn.UseVisualStyleBackColor = false;
-            macroBtn.BackColor = palette.Input;
-            macroBtn.ForeColor = palette.Accent2;
-            macroBtn.FlatAppearance.BorderColor = palette.Accent2;
-            macroBtn.FlatAppearance.BorderSize = 1;
-            macroBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
-            macroBtn.Font = ActionBoldFont;
-            macroBtn.Location = new Point(16, 402);
-            macroBtn.Size = new Size(488, 34);
-            macroBtn.Cursor = Cursors.Hand;
-            macroBtn.Click += delegate
+            PresetList.KeyDown += delegate(object sender, KeyEventArgs e)
             {
-                CreateMacro = true;
-                CreateFromScratch = false;
-                SelectedPreset = null;
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    e.Handled = true;
+                    if (FilteredPresets.Count > 0 && PresetList.SelectedIndex >= 0)
+                    {
+                        ConfirmSelected();
+                    }
+                }
             };
-            this.Controls.Add(macroBtn);
 
-            Button scratchBtn = new Button();
-            scratchBtn.Text = "+ Crear acceso directo desde cero (.exe / URL)";
-            scratchBtn.FlatStyle = FlatStyle.Flat;
-            scratchBtn.UseVisualStyleBackColor = false;
-            scratchBtn.BackColor = palette.Input;
-            scratchBtn.ForeColor = palette.Accent;
-            scratchBtn.FlatAppearance.BorderColor = palette.Accent;
-            scratchBtn.FlatAppearance.BorderSize = 1;
-            scratchBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
-            scratchBtn.Font = ActionBoldFont;
-            scratchBtn.Location = new Point(16, 444);
-            scratchBtn.Size = new Size(488, 34);
-            scratchBtn.Cursor = Cursors.Hand;
-            scratchBtn.Click += delegate
+            EmptyStateLbl = new Label();
+            EmptyStateLbl.Dock = DockStyle.Fill;
+            EmptyStateLbl.Text = "No se encontraron botones para este filtro.";
+            EmptyStateLbl.Font = BodyFont;
+            EmptyStateLbl.ForeColor = Palette.Muted;
+            EmptyStateLbl.BackColor = Palette.Card;
+            EmptyStateLbl.TextAlign = ContentAlignment.MiddleCenter;
+            EmptyStateLbl.Visible = false;
+
+            ListFrame.Controls.Add(PresetList);
+            ListFrame.Controls.Add(EmptyStateLbl);
+            root.Controls.Add(ListFrame, 0, 3);
+
+            // --- Custom creation secondary actions ---
+            TableLayoutPanel customRow = new TableLayoutPanel();
+            customRow.Dock = DockStyle.Top;
+            customRow.ColumnCount = 2;
+            customRow.RowCount = 1;
+            customRow.Height = 36;
+            customRow.BackColor = Color.Transparent;
+            customRow.Margin = new Padding(0, 0, 0, 12);
+            customRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            customRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            customRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            ScratchBtn = new FlatButton();
+            ScratchBtn.Text = "Crear acceso propio";
+            ScratchBtn.Variant = "secondary";
+            ScratchBtn.CornerRadius = 8;
+            ScratchBtn.Font = BodyBoldFont;
+            ScratchBtn.Dock = DockStyle.Fill;
+            ScratchBtn.Margin = new Padding(0, 0, 4, 0);
+            ScratchBtn.ApplyPalette(Palette);
+            ScratchBtn.Click += delegate
             {
                 CreateFromScratch = true;
                 CreateMacro = false;
@@ -210,52 +296,201 @@ namespace PCMonitor
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             };
-            this.Controls.Add(scratchBtn);
 
-            AddBtn = new Button();
-            AddBtn.Text = "Agregar seleccionado";
-            AddBtn.FlatStyle = FlatStyle.Flat;
-            AddBtn.UseVisualStyleBackColor = false;
-            AddBtn.BackColor = palette.Accent;
-            AddBtn.ForeColor = palette.AccentText;
-            AddBtn.FlatAppearance.BorderSize = 0;
-            AddBtn.FlatAppearance.MouseOverBackColor = palette.Accent2;
-            AddBtn.Font = AddBtnFont;
-            AddBtn.Location = new Point(256, 490);
-            AddBtn.Size = new Size(154, 34);
-            AddBtn.Cursor = Cursors.Hand;
+            MacroBtn = new FlatButton();
+            MacroBtn.Text = "Crear macro";
+            MacroBtn.Variant = "secondary";
+            MacroBtn.CornerRadius = 8;
+            MacroBtn.Font = BodyBoldFont;
+            MacroBtn.Dock = DockStyle.Fill;
+            MacroBtn.Margin = new Padding(4, 0, 0, 0);
+            MacroBtn.ApplyPalette(Palette);
+            MacroBtn.Click += delegate
+            {
+                CreateMacro = true;
+                CreateFromScratch = false;
+                SelectedPreset = null;
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            };
+
+            customRow.Controls.Add(ScratchBtn, 0, 0);
+            customRow.Controls.Add(MacroBtn, 1, 0);
+            root.Controls.Add(customRow, 0, 4);
+
+            // --- Footer: divider + Cancelar / Agregar ---
+            Panel footerWrap = new Panel();
+            footerWrap.Dock = DockStyle.Top;
+            footerWrap.Height = 49;
+            footerWrap.BackColor = Color.Transparent;
+            footerWrap.Margin = new Padding(0);
+
+            Panel divider = new Panel();
+            divider.Dock = DockStyle.Top;
+            divider.Height = 1;
+            divider.BackColor = Palette.Border;
+            footerWrap.Controls.Add(divider);
+
+            Panel footerRow = new Panel();
+            footerRow.Dock = DockStyle.Fill;
+            footerRow.BackColor = Color.Transparent;
+            footerRow.Padding = new Padding(0, 12, 0, 0);
+
+            AddBtn = new FlatButton();
+            AddBtn.Text = "Agregar";
+            AddBtn.Variant = "primary";
+            AddBtn.CornerRadius = 8;
+            AddBtn.Font = BodyBoldFont;
+            AddBtn.Size = new Size(116, 36);
+            AddBtn.Dock = DockStyle.Right;
+            AddBtn.ApplyPalette(Palette);
             AddBtn.Click += delegate { ConfirmSelected(); };
-            this.Controls.Add(AddBtn);
 
-            Button cancelBtn = new Button();
-            cancelBtn.Text = "Cancelar";
-            cancelBtn.FlatStyle = FlatStyle.Flat;
-            cancelBtn.UseVisualStyleBackColor = false;
-            cancelBtn.BackColor = palette.BtnBg;
-            cancelBtn.ForeColor = palette.Text;
-            cancelBtn.FlatAppearance.BorderColor = palette.Border;
-            cancelBtn.FlatAppearance.BorderSize = 1;
-            cancelBtn.FlatAppearance.MouseOverBackColor = palette.BtnHover;
-            cancelBtn.Font = BaseFont;
-            cancelBtn.Location = new Point(418, 490);
-            cancelBtn.Size = new Size(86, 34);
-            cancelBtn.Cursor = Cursors.Hand;
-            cancelBtn.Click += delegate
+            Panel btnGap = new Panel();
+            btnGap.Width = 8;
+            btnGap.Dock = DockStyle.Right;
+            btnGap.BackColor = Color.Transparent;
+
+            CancelBtn = new FlatButton();
+            CancelBtn.Text = "Cancelar";
+            CancelBtn.Variant = "ghost";
+            CancelBtn.CornerRadius = 8;
+            CancelBtn.Font = BodyFont;
+            CancelBtn.Size = new Size(96, 36);
+            CancelBtn.Dock = DockStyle.Right;
+            CancelBtn.ApplyPalette(Palette);
+            CancelBtn.Click += delegate
             {
                 this.DialogResult = DialogResult.Cancel;
                 this.Close();
             };
-            this.Controls.Add(cancelBtn);
 
-            this.AcceptButton = AddBtn;
-            this.CancelButton = cancelBtn;
+            footerRow.Controls.Add(CancelBtn);
+            footerRow.Controls.Add(btnGap);
+            footerRow.Controls.Add(AddBtn);
+            footerWrap.Controls.Add(footerRow);
+            footerRow.BringToFront();
+
+            root.Controls.Add(footerWrap, 0, 5);
+
+            // Do not set AcceptButton globally so Enter inside empty FilterBox never submits awkwardly.
+            this.CancelButton = CancelBtn;
+            this.ActiveControl = FilterBox;
 
             UpdateCategoryButtons();
             RefilterList();
+            UpdateFilterCue();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ThemeHelper.ApplyDarkTitleBar(this.Handle);
+        }
+
+        private void UpdateFilterCue()
+        {
+            if (FilterCueLbl == null || FilterBox == null) return;
+            bool showCue = string.IsNullOrEmpty(FilterBox.Text);
+            FilterCueLbl.Visible = showCue;
+            if (!showCue)
+            {
+                FilterBox.BringToFront();
+            }
+            else
+            {
+                FilterCueLbl.BringToFront();
+            }
+        }
+
+        private void FilterBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                e.Handled = true;
+                if (FilteredPresets.Count > 0)
+                {
+                    if (PresetList.SelectedIndex < 0)
+                    {
+                        PresetList.SelectedIndex = 0;
+                    }
+                    ConfirmSelected();
+                }
+                else
+                {
+                    FilterBox.Focus();
+                }
+            }
+            else if (e.KeyCode == Keys.Down)
+            {
+                e.SuppressKeyPress = true;
+                e.Handled = true;
+                if (FilteredPresets.Count > 0)
+                {
+                    int next = PresetList.SelectedIndex + 1;
+                    if (next >= FilteredPresets.Count) next = FilteredPresets.Count - 1;
+                    PresetList.SelectedIndex = next;
+                }
+            }
+            else if (e.KeyCode == Keys.Up)
+            {
+                e.SuppressKeyPress = true;
+                e.Handled = true;
+                if (FilteredPresets.Count > 0)
+                {
+                    int prev = PresetList.SelectedIndex - 1;
+                    if (prev < 0) prev = 0;
+                    PresetList.SelectedIndex = prev;
+                }
+            }
+        }
+
+        private void PresetList_MouseMove(object sender, MouseEventArgs e)
+        {
+            int idx = PresetList.IndexFromPoint(e.Location);
+            if (idx < 0 || idx >= FilteredPresets.Count) idx = -1;
+            if (idx != HoveredIndex)
+            {
+                int prev = HoveredIndex;
+                HoveredIndex = idx;
+                InvalidatePresetRow(prev);
+                InvalidatePresetRow(HoveredIndex);
+                PresetList.Cursor = (HoveredIndex >= 0) ? Cursors.Hand : Cursors.Default;
+            }
+        }
+
+        private void PresetList_MouseLeave(object sender, EventArgs e)
+        {
+            if (HoveredIndex != -1)
+            {
+                int prev = HoveredIndex;
+                HoveredIndex = -1;
+                InvalidatePresetRow(prev);
+                PresetList.Cursor = Cursors.Default;
+            }
+        }
+
+        private void InvalidatePresetRow(int idx)
+        {
+            if (idx < 0 || idx >= PresetList.Items.Count) return;
+            try
+            {
+                Rectangle r = PresetList.GetItemRectangle(idx);
+                PresetList.Invalidate(r);
+            }
+            catch { }
+        }
+
+        private void UpdateAddButtonState()
+        {
+            if (AddBtn == null) return;
+            AddBtn.Enabled = (PresetList != null && PresetList.SelectedIndex >= 0 && PresetList.SelectedIndex < FilteredPresets.Count);
         }
 
         private void ConfirmSelected()
         {
+            if (PresetList == null) return;
             int idx = PresetList.SelectedIndex;
             if (idx < 0 || idx >= FilteredPresets.Count) return;
             SelectedPreset = FilteredPresets[idx];
@@ -269,12 +504,11 @@ namespace PCMonitor
         {
             for (int i = 0; i < CatButtons.Count; i++)
             {
-                Button cb = CatButtons[i];
+                FlatButton cb = CatButtons[i];
                 bool active = string.Equals(cb.Tag as string, ActiveCategory, StringComparison.OrdinalIgnoreCase);
-                cb.BackColor = active ? Palette.Accent : Palette.Card;
-                cb.ForeColor = active ? Palette.AccentText : Palette.Muted;
-                cb.FlatAppearance.BorderColor = active ? Palette.Accent : Palette.Border;
-                cb.FlatAppearance.MouseOverBackColor = active ? Palette.Accent2 : Palette.BtnHover;
+                cb.Variant = active ? "segmented-active" : "segmented";
+                cb.ApplyPalette(Palette);
+                cb.Invalidate();
             }
         }
 
@@ -282,6 +516,7 @@ namespace PCMonitor
         {
             string query = (FilterBox != null) ? FilterBox.Text.Trim() : "";
             FilteredPresets.Clear();
+            HoveredIndex = -1;
             PresetList.BeginUpdate();
             try
             {
@@ -304,13 +539,21 @@ namespace PCMonitor
                     FilteredPresets.Add(p);
                     PresetList.Items.Add(p.Label);
                 }
-                if (FilteredPresets.Count > 0) PresetList.SelectedIndex = 0;
+                if (FilteredPresets.Count > 0)
+                {
+                    PresetList.SelectedIndex = 0;
+                }
             }
             finally
             {
                 PresetList.EndUpdate();
             }
-            AddBtn.Enabled = (FilteredPresets.Count > 0);
+
+            bool hasItems = FilteredPresets.Count > 0;
+            PresetList.Visible = hasItems;
+            EmptyStateLbl.Visible = !hasItems;
+            if (!hasItems) EmptyStateLbl.BringToFront();
+            UpdateAddButtonState();
         }
 
         private void DrawPresetItem(object sender, DrawItemEventArgs e)
@@ -318,31 +561,97 @@ namespace PCMonitor
             if (e.Index < 0 || e.Index >= FilteredPresets.Count) return;
             ButtonPreset p = FilteredPresets[e.Index];
             bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            bool hovered = (!selected && e.Index == HoveredIndex);
 
-            Color bg = selected ? Palette.BtnHover : Palette.Card;
+            Graphics g = e.Graphics;
+            SmoothingMode prevMode = g.SmoothingMode;
+
+            Color bg = selected ? Palette.AccentDim : (hovered ? Palette.BtnHover : Palette.Card);
             using (SolidBrush b = new SolidBrush(bg))
             {
-                e.Graphics.FillRectangle(b, e.Bounds);
+                g.FillRectangle(b, e.Bounds);
             }
+
             if (selected)
             {
                 using (SolidBrush bar = new SolidBrush(Palette.Accent))
                 {
-                    e.Graphics.FillRectangle(bar, e.Bounds.X, e.Bounds.Y + 4, 3, e.Bounds.Height - 8);
+                    g.FillRectangle(bar, e.Bounds.X, e.Bounds.Y + 6, 3, e.Bounds.Height - 12);
                 }
             }
-            using (Pen sep = new Pen(Palette.Border, 1))
+
+            if (e.Index < FilteredPresets.Count - 1)
             {
-                e.Graphics.DrawLine(sep, e.Bounds.X + 8, e.Bounds.Bottom - 1, e.Bounds.Right - 8, e.Bounds.Bottom - 1);
+                using (Pen sep = new Pen(Palette.Border, 1))
+                {
+                    g.DrawLine(sep, e.Bounds.X + 14, e.Bounds.Bottom - 1, e.Bounds.Right - 14, e.Bounds.Bottom - 1);
+                }
             }
 
-            Rectangle titleRect = new Rectangle(e.Bounds.X + 12, e.Bounds.Y + 4, e.Bounds.Width - 110, 18);
-            Rectangle descRect = new Rectangle(e.Bounds.X + 12, e.Bounds.Y + 21, e.Bounds.Width - 20, 17);
-            Rectangle tagRect = new Rectangle(e.Bounds.Right - 96, e.Bounds.Y + 5, 86, 16);
+            // Single-accent category pill (neutral Elevated + Muted; active Accent + AccentText for crisp contrast)
+            string catText = p.Category ?? "";
+            Size catSize = TextRenderer.MeasureText(catText, MetaBoldFont);
+            int pillW = Math.Max(48, catSize.Width + 14);
+            int pillH = 20;
+            int pillX = e.Bounds.Right - pillW - 14;
+            int pillY = e.Bounds.Y + 8;
+            Rectangle pillRect = new Rectangle(pillX, pillY, pillW, pillH);
 
-            TextRenderer.DrawText(e.Graphics, p.Label, ItemTitleFont, titleRect, selected ? Palette.Accent : Palette.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(e.Graphics, p.Description, ItemDescFont, descRect, Palette.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(e.Graphics, p.Category.ToUpperInvariant(), ItemTagFont, tagRect, Palette.Accent2, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            try
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath pillPath = ThemeHelper.CreateRoundedRect(pillRect, 6))
+                {
+                    Color pillFill = selected ? Palette.Accent : Palette.Elevated;
+                    using (SolidBrush pb = new SolidBrush(pillFill))
+                    {
+                        g.FillPath(pb, pillPath);
+                    }
+                    if (!selected)
+                    {
+                        using (Pen ppen = new Pen(Palette.Border, 1))
+                        {
+                            g.DrawPath(ppen, pillPath);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                g.SmoothingMode = prevMode;
+            }
+
+            Color pillFg = selected ? Palette.AccentText : Palette.Muted;
+            TextRenderer.DrawText(
+                g,
+                catText,
+                MetaBoldFont,
+                pillRect,
+                pillFg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+            );
+
+            int textLeft = e.Bounds.X + 14;
+            int titleW = Math.Max(40, pillX - textLeft - 10);
+            Rectangle titleRect = new Rectangle(textLeft, e.Bounds.Y + 7, titleW, 20);
+            Rectangle descRect = new Rectangle(textLeft, e.Bounds.Y + 28, Math.Max(40, e.Bounds.Width - 28), 18);
+
+            TextRenderer.DrawText(
+                g,
+                p.Label,
+                BodyBoldFont,
+                titleRect,
+                Palette.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine
+            );
+            TextRenderer.DrawText(
+                g,
+                p.Description,
+                MetaFont,
+                descRect,
+                selected ? Palette.TextSecondary : Palette.Muted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine
+            );
         }
 
         private static void DisposeFont(ref Font f)
@@ -359,14 +668,11 @@ namespace PCMonitor
             base.Dispose(disposing);
             if (disposing)
             {
-                DisposeFont(ref BaseFont);
                 DisposeFont(ref TitleFont);
-                DisposeFont(ref CatFont);
-                DisposeFont(ref ActionBoldFont);
-                DisposeFont(ref AddBtnFont);
-                DisposeFont(ref ItemTitleFont);
-                DisposeFont(ref ItemDescFont);
-                DisposeFont(ref ItemTagFont);
+                DisposeFont(ref BodyFont);
+                DisposeFont(ref BodyBoldFont);
+                DisposeFont(ref MetaFont);
+                DisposeFont(ref MetaBoldFont);
             }
         }
 

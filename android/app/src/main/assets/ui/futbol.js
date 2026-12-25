@@ -640,7 +640,7 @@
       const btn = document.getElementById('autoRotBtn');
       if (btn) {
         btn.classList.toggle('on', autoRotateOn);
-        btn.textContent = autoRotateOn ? 'AUTO ▶' : 'AUTO';
+        btn.textContent = '↻';
       }
       if (autoRotateTimer) { clearInterval(autoRotateTimer); autoRotateTimer = null; }
       if (autoRotateOn) {

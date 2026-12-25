@@ -97,6 +97,7 @@ if (-not $CsFiles -or $CsFiles.Count -eq 0) { throw "No se encontraron archivos 
     '/r:C:\Windows\System32\WinMetadata\Windows.Media.winmd' `
     '/r:C:\Windows\System32\WinMetadata\Windows.Foundation.winmd' `
     '/r:C:\Windows\System32\WinMetadata\Windows.Storage.winmd' `
+    '/r:C:\Windows\System32\WinMetadata\Windows.Devices.winmd' `
     $CsFiles
 if ($LASTEXITCODE -ne 0) { throw "Error compilando PCMonitor.exe (exit $LASTEXITCODE)" }
 Write-Host "OK -> $ExeOut" -ForegroundColor Green

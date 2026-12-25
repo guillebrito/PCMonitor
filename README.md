@@ -17,7 +17,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 ### 🎛️ Stream Deck + Reproductor OLED contraíble
 - **12 botones en vista normal (`4×3`)** o **18 botones (`6×3`)** al contraer el reproductor a una barra lateral minimalista.
 - Reproductor moderno con fondo difuminado, ecualizador animado, carátula y control de volumen integrado.
-- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps (con **ícono original automático**), webs, macros de teclado, acciones del celular, **panel rápido de Bluetooth de Windows 11** y botones exclusivos para vista contraída.
+- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps (con **ícono original automático**, incl. WhatsApp), webs, macros de teclado, acciones del celular, **panel Bluetooth nativo en el celular** (lista de dispositivos emparejados, batería real, conectar/desconectar, ON/OFF de radio y acceso al panel de Windows 11) y botones exclusivos para vista contraída.
 - **Estética Stealth OLED:** paleta de colores sutil por botón con brillo activo suave pensado para uso nocturno.
 - **Lanzador de juegos unificado** (Steam, Xbox, Epic, EA y Ubisoft) con favoritos y detección del juego abierto.
 - **Hub de Audio & Mezclador** y controles de energía seguros (*mantener para confirmar*).
@@ -40,7 +40,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 
 ### ⚡ Diseñado para vivir en tu escritorio
 - Conexión estable y automática por **USB / ADB** (también funciona por Wi-Fi o desde Chrome como PWA).
-- **3 temas visuales** sincronizados al instante (**OLED**, **Amber** y **Crimson**).
+- **Panel de control de escritorio rediseñado:** ventana redimensionable con barra lateral, estética **Matte Slate + Steel Cobalt (`#5A9BF6`)**, barra unificada de cambios sin guardar, atajos (`Ctrl+1..5`, `Ctrl+S`, `Esc`) y **editor visual de Botonera espejo del celular** (`Expandida 4×3` / `Contraída 6×3`) con **arrastrar y soltar (drag-and-drop)** directo para reordenar botones.
 - Encendido y apagado automático de pantalla al conectar/desconectar la PC.
 - **Modo Demo** integrado y respaldo automático de preferencias.
 
@@ -64,7 +64,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
    powershell -ExecutionPolicy Bypass -File .\build.ps1 -Apk -Install -Run
    ```
    *(Usá solo `-Run` si querés iniciar únicamente la app de Windows.)*
-3. **Configuralo a tu gusto** desde el ícono de **PCMonitor** en la bandeja de Windows: temas, clima, equipos favoritos, alertas, macros, botones y reglas especiales.
+3. **Configuralo a tu gusto** desde el ícono de **PCMonitor** en la bandeja de Windows: estado de conexión, **botonera visual drag-and-drop**, reglas automáticas, clima, equipos favoritos, alertas térmicas y simulador demo.
 
 > **Discord (opcional):** creá una app en el [Discord Developer Portal](https://discord.com/developers/applications), agregá `http://localhost` en *OAuth2 → Redirects* y guardá `clientId`, `clientSecret` y `redirectUri` en `discord.json` junto a `PCMonitor.exe`.
 

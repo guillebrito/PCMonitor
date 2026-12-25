@@ -3,8 +3,8 @@
 Referencia técnica breve para futuras conversaciones y mantenimiento.
 
 ## 1. Arquitectura y mapa de archivos
-- `src/`: servidor HTTP/backend en Windows (**C# 5.0**): telemetría (`nvidia-smi`/RTSS), audio/mezclador, Discord IPC, lanzador y sesiones de juegos, historial térmico, clima/fútbol (`WidgetManager.cs`), simulador demo, respaldo de preferencias y helper JSON (`JsonMini.cs`).
-- `src/ui/`: interfaz WinForms dividida (`StatusForm.*.cs`, `AddButtonDialog.cs` con filtro de presets, paleta oscura compartida).
+- `src/`: servidor HTTP/backend en Windows (**C# 5.0**): telemetría (`nvidia-smi`/RTSS), audio/mezclador, **Bluetooth nativo (`BluetoothManager.cs` vía `BluetoothAPIs.dll`, `setupapi.dll`, `Windows.Devices.Radios` e `IKsControl`)**, Discord IPC, lanzador y sesiones de juegos, historial térmico, clima/fútbol (`WidgetManager.cs`), simulador demo, respaldo de preferencias y helper JSON (`JsonMini.cs`).
+- `src/ui/`: interfaz WinForms rediseñada en **Matte Slate + Steel Cobalt (`#5A9BF6`)** (`StatusForm.*.cs`, `DeckVisualCanvas.cs` espejo móvil `4×3`/`6×3` con drag-and-drop, `AddButtonDialog.cs` con hover y empty state, controles GDI+ `DoubleBuffered` y barra de título oscura vía `DwmSetWindowAttribute`).
 - `ui/`: módulos frontend para WebView/PWA (`core.js`, `futbol.js`, `modals.js`, `styles.css`).
 - `index.html`: shell HTML OLED común para APK y PWA.
 - `trophies/`: imágenes PNG de copas usadas en la pestaña **Torneos**.
@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Apk -Install -Run
 - Flags combinables: `-Run` (inicia `PCMonitor.exe`), `-Apk` (compila debug APK con Gradle), `-Install` (instala por ADB y otorga permisos).
 - **Restricción estricta de C# 5.0** para todo `src/**/*.cs` (compila con `csc.exe` de .NET Framework 4.0):
   - **NO usar**: `$""`, `?.`, miembros con `=>`, `nameof()`, `out var`.
-  - Referencias obligatorias: `System.Runtime.dll`, `System.Runtime.WindowsRuntime.dll` y WinMetadata (`Windows.Media.winmd`, `Windows.Foundation.winmd`, `Windows.Storage.winmd`).
+  - Referencias obligatorias: `System.Runtime.dll`, `System.Runtime.WindowsRuntime.dll` y WinMetadata (`Windows.Media.winmd`, `Windows.Foundation.winmd`, `Windows.Storage.winmd`, `Windows.Devices.winmd`).
 - Validación rápida frontend: `node --check ui/core.js`, `ui/futbol.js`, `ui/modals.js`.
 
 ## 3. Contrato de seguridad HTTP
