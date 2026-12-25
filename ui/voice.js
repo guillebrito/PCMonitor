@@ -1225,6 +1225,90 @@
         };
       }
 
+      // ---------- CATEGORY 4B: BÚSQUEDAS WEB EN CHROME (MONITOR 2) ----------
+      function extractRawSearchTail(raw, normalizedPrefix, fallbackNormalized) {
+        const cleaned = String(raw || '').trim().replace(/^[,.;:!?¡¿\s]+|[,.;:!?¡¿\s]+$/g, '');
+        if (!cleaned) return String(fallbackNormalized || '').trim();
+        // Strip leading words matching the normalized prefix while preserving accents and casing.
+        const rawWords = cleaned.split(/\s+/);
+        const prefWords = String(normalizedPrefix || '').trim().split(/\s+/).filter(Boolean);
+        let skip = 0;
+        for (let i = 0; i < prefWords.length && skip < rawWords.length; i++) {
+          const rwNorm = stripDiacritics(rawWords[skip]).replace(/[^a-z0-9]/g, '');
+          if (rwNorm === prefWords[i] || rwNorm.indexOf(prefWords[i]) === 0) {
+            skip++;
+          } else {
+            break;
+          }
+        }
+        const tail = rawWords.slice(skip).join(' ').replace(/^[,.;:!?¡¿\s]+|[,.;:!?¡¿\s]+$/g, '').trim();
+        return tail || String(fallbackNormalized || '').trim();
+      }
+
+      function runVoiceWebSearch(engine, queryText) {
+        const label = (engine === 'gemini') ? 'Gemini' : ((engine === 'youtube') ? 'YouTube' : 'Google');
+        if (isPcOfflineNow()) return offlineErrResult('no puedo buscar en ' + label);
+        const q = String(queryText || '').trim();
+        if (!q) return { ok: false, message: 'Falta qué buscar en ' + label };
+        apiFetch('/api/search?engine=' + encodeURIComponent(engine) + '&q=' + encodeURIComponent(q), { method: 'POST' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && d.message && !voiceIsListening && !voiceDangerTimer) {
+              setVoiceOverlayState(d.ok === false ? 'error' : 'ok', d.ok === false ? 'No disponible' : 'Listo', d.message, '', 2400);
+            }
+          })
+          .catch(function () {
+            if (!voiceIsListening && !voiceDangerTimer) {
+              setVoiceOverlayState('error', 'Sin conexión', 'No se pudo enviar la búsqueda a la PC', 'Cerrar', 2600);
+            }
+          });
+        const shortQ = q.length > 52 ? (q.slice(0, 49) + '...') : q;
+        return { ok: true, message: 'Buscando en ' + label + ': ' + shortQ };
+      }
+
+      // Gemini Web search (opens Chrome on secondary monitor + extension auto-submits)
+      const gemAlias = '(?:gemini|geminis|gemeni|gemenis|yemini|yeminis|jemini|jeminis|hemini|heminis|xemini|xeminis|g\\s*mini|g\\s*minis)';
+      const gemPrefix = '(?:abri\\w*\\s+(?:el\\s+|la\\s+)?' + gemAlias + '\\s+y\\s+busc\\w*|busc\\w*\\s+(?:en\\s+|a\\s+|al\\s+|con\\s+|por\\s+|para\\s+|el\\s+|la\\s+)*' + gemAlias + '|pregunt\\w*\\s+(?:en\\s+|a\\s+|al\\s+|con\\s+|el\\s+|la\\s+)*' + gemAlias + '|consult\\w*\\s+(?:en\\s+|a\\s+|al\\s+|con\\s+|el\\s+|la\\s+)*' + gemAlias + '|' + gemAlias + ')';
+      const gemRe = new RegExp('^(' + gemPrefix + ')\\s+(.+)$');
+      const gemMatch = s.match(gemRe);
+      if (gemMatch) {
+        const gemQuery = extractRawSearchTail(rawText, gemMatch[1], gemMatch[2]);
+        if (gemQuery) {
+          return { matched: true, run: function () { return runVoiceWebSearch('gemini', gemQuery); } };
+        }
+      }
+      if (new RegExp('^' + gemPrefix + '$').test(s)) {
+        return { matched: true, run: function () { return { ok: false, message: 'Decí qué querés buscar en Gemini' }; } };
+      }
+
+      // YouTube search (Chrome on secondary monitor)
+      const ytAlias = '(?:youtube|you\\s+tube|yutu|yutub)';
+      const ytPrefix = '(?:(?:busc\\w*|pon\\w*|ver|mira\\w*)\\s+(?:en\\s+|por\\s+)?' + ytAlias + ')';
+      const ytMatch = s.match(new RegExp('^(' + ytPrefix + ')\\s+(.+)$'));
+      if (ytMatch) {
+        const ytQuery = extractRawSearchTail(rawText, ytMatch[1], ytMatch[2]);
+        if (ytQuery) {
+          return { matched: true, run: function () { return runVoiceWebSearch('youtube', ytQuery); } };
+        }
+      }
+      if (new RegExp('^' + ytPrefix + '$').test(s)) {
+        return { matched: true, run: function () { return { ok: false, message: 'Decí qué querés buscar en YouTube' }; } };
+      }
+
+      // Google search (Chrome on secondary monitor)
+      const gMatch = s.match(/^(busc\w*\s+(?:en\s+|por\s+)?(?:google|gugle|gugel)|googlea\w*|busca|buscar|buscame|busco)\s+(.+)$/);
+      if (gMatch) {
+        const gNormTail = gMatch[2];
+        const strayGem = new RegExp('^(?:en\\s+|a\\s+|al\\s+|con\\s+|el\\s+|la\\s+)*' + gemAlias + '(?:\\s|$)').test(gNormTail);
+        const strayYt = new RegExp('^(?:en\\s+|por\\s+)?' + ytAlias + '(?:\\s|$)').test(gNormTail);
+        if (!strayGem && !strayYt) {
+          const gQuery = extractRawSearchTail(rawText, gMatch[1], gNormTail);
+          if (gQuery) {
+            return { matched: true, run: function () { return runVoiceWebSearch('google', gQuery); } };
+          }
+        }
+      }
+
       // ---------- CATEGORY 3: APPS, JUEGOS & BOTONERA ----------
       if (/^(captura de pantalla|captura|screenshot|sacar captura|saca una captura)$/.test(s)) {
         return {

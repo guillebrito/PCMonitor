@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "PCMonitor — Gemini Voice Helper",
+  "version": "1.0.0",
+  "description": "Inserta y envía automáticamente consultas enviadas por voz desde PCMonitor en gemini.google.com.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

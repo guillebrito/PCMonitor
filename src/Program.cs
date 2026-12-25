@@ -2194,6 +2194,163 @@ namespace PCMonitor
             return false;
         }
 
+        private static string FindChromeExecutablePath()
+        {
+            string pf = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+            if (File.Exists(pf)) return pf;
+            string pf86 = @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe";
+            if (File.Exists(pf86)) return pf86;
+            try
+            {
+                string local = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    @"Google\Chrome\Application\chrome.exe"
+                );
+                if (File.Exists(local)) return local;
+            }
+            catch { }
+            return "";
+        }
+
+        private static List<IntPtr> FindNormalChromeWindows()
+        {
+            List<IntPtr> all = FindVisibleWindowsForProcess("chrome", null, false);
+            List<IntPtr> result = new List<IntPtr>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                IntPtr h = all[i];
+                if (h == IntPtr.Zero) continue;
+                try
+                {
+                    int len = GetWindowTextLength(h);
+                    if (len <= 0) continue;
+                    StringBuilder sb = new StringBuilder(len + 1);
+                    GetWindowText(h, sb, sb.Capacity);
+                    string title = sb.ToString();
+                    if (string.IsNullOrEmpty(title)) continue;
+                    if (title.IndexOf("YouTube Music", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (title.IndexOf("Picture in picture", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (title.IndexOf("Imagen en imagen", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    result.Add(h);
+                }
+                catch { }
+            }
+            return result;
+        }
+
+        private static void OpenUrlOnSecondaryMonitor(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return;
+            Screen secondary = GetTargetScreen(true);
+            string chromeExe = FindChromeExecutablePath();
+            if (string.IsNullOrEmpty(chromeExe))
+            {
+                ProcessStartInfo fallback = new ProcessStartInfo(url);
+                fallback.UseShellExecute = true;
+                StartDetached(fallback);
+                return;
+            }
+
+            List<IntPtr> chromeWins = FindNormalChromeWindows();
+            IntPtr secHwnd = IntPtr.Zero;
+            Screen[] allScreens = Screen.AllScreens;
+            bool singleMonitor = (allScreens == null || allScreens.Length <= 1);
+            for (int i = 0; i < chromeWins.Count; i++)
+            {
+                try
+                {
+                    Screen ws = Screen.FromHandle(chromeWins[i]);
+                    if (singleMonitor || string.Equals(ws.DeviceName, secondary.DeviceName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        secHwnd = chromeWins[i];
+                        break;
+                    }
+                }
+                catch { }
+            }
+
+            if (secHwnd != IntPtr.Zero)
+            {
+                try
+                {
+                    if (IsIconic(secHwnd)) ShowWindow(secHwnd, SW_RESTORE);
+                    SetForegroundWindow(secHwnd);
+                }
+                catch { }
+                Thread.Sleep(80);
+                ProcessStartInfo tabPsi = new ProcessStartInfo(chromeExe, "\"" + url + "\"");
+                tabPsi.UseShellExecute = false;
+                StartDetached(tabPsi);
+                return;
+            }
+
+            HashSet<long> existing = new HashSet<long>();
+            for (int i = 0; i < chromeWins.Count; i++)
+            {
+                existing.Add(chromeWins[i].ToInt64());
+            }
+            string args = "--new-window --window-position=" + secondary.WorkingArea.Left + "," + secondary.WorkingArea.Top + " \"" + url + "\"";
+            ProcessStartInfo winPsi = new ProcessStartInfo(chromeExe, args);
+            winPsi.UseShellExecute = false;
+            StartDetached(winPsi);
+
+            WaitAndPlaceAsync(delegate
+            {
+                List<IntPtr> nowWins = FindNormalChromeWindows();
+                List<IntPtr> added = new List<IntPtr>();
+                for (int i = 0; i < nowWins.Count; i++)
+                {
+                    if (!existing.Contains(nowWins[i].ToInt64()))
+                    {
+                        added.Add(nowWins[i]);
+                    }
+                }
+                return added;
+            }, true, true);
+        }
+
+        private static string HandleWebSearch(string engine, string query)
+        {
+            string q = (query ?? "").Trim();
+            if (string.IsNullOrEmpty(q))
+            {
+                return "{\"ok\":false,\"message\":\"Falta la consulta de búsqueda\"}";
+            }
+            if (q.Length > 500) q = q.Substring(0, 500);
+
+            string eng = (engine ?? "google").Trim().ToLowerInvariant();
+            string url;
+            string label;
+            if (eng == "gemini")
+            {
+                url = "https://gemini.google.com/app#pcmon_q=" + Uri.EscapeDataString(q);
+                label = "Gemini";
+            }
+            else if (eng == "youtube")
+            {
+                url = "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(q);
+                label = "YouTube";
+            }
+            else
+            {
+                eng = "google";
+                url = "https://www.google.com/search?q=" + Uri.EscapeDataString(q);
+                label = "Google";
+            }
+
+            try
+            {
+                OpenUrlOnSecondaryMonitor(url);
+                string shortQ = q.Length > 60 ? (q.Substring(0, 57) + "...") : q;
+                return "{\"ok\":true,\"engine\":\"" + Esc(eng) + "\",\"message\":\"Buscando en " + label + ": " + Esc(shortQ) + "\"}";
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError("HandleWebSearch", ex);
+                return "{\"ok\":false,\"message\":\"No se pudo abrir Chrome\"}";
+            }
+        }
+
         private static bool IsExclusiveWriteRoute(string path)
         {
             return path == "/api/pip/hide" || path == "/api/pip/stop" ||
@@ -2201,7 +2358,7 @@ namespace PCMonitor
                    path == "/api/volume" || path == "/api/volume/step" ||
                    path == "/api/volume/mute" || path == "/api/audio/select" ||
                    path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
-                   path == "/api/action" || path == "/api/games/launch" ||
+                   path == "/api/action" || path == "/api/search" || path == "/api/games/launch" ||
                    path == "/api/discord/action" || path == "/api/demo/toggle" ||
                    path == "/api/demo/event" || path == "/api/sessions/clear" ||
                    path == "/api/sessions/delete" ||
@@ -2614,6 +2771,13 @@ namespace PCMonitor
                                 string id = GetQueryParam(query, "id");
                                 string mode = GetQueryParam(query, "mode");
                                 string resp = HandleAction(id, mode);
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
+                            }
+                            else if (path == "/api/search")
+                            {
+                                string engine = GetQueryParam(query, "engine");
+                                string q = GetQueryParam(query, "q");
+                                string resp = HandleWebSearch(engine, q);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/games/launch")

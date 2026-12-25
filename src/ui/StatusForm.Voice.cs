@@ -263,7 +263,24 @@ namespace PCMonitor
             );
 
             AddVoiceCategory(
-                "4. Audio, Música y Discord",
+                "4. Búsquedas Web (Chrome · Monitor 2)",
+                "Requiere PC",
+                false,
+                false,
+                new string[] {
+                    "Google",
+                    "YouTube",
+                    "Gemini (extensión)"
+                },
+                new string[] {
+                    "\"Buscá en Google [consulta]\"  ·  \"Googleá [consulta]\"  ·  \"Buscá [consulta]\"",
+                    "\"Buscá en YouTube [consulta]\"  ·  \"Poné en YouTube [consulta]\"",
+                    "\"Buscá en Gemini [consulta]\"  ·  \"Preguntale a Gemini [consulta]\""
+                }
+            );
+
+            AddVoiceCategory(
+                "5. Audio, Música y Discord",
                 "Requiere PC",
                 false,
                 false,
@@ -280,7 +297,7 @@ namespace PCMonitor
             );
 
             AddVoiceCategory(
-                "5. Fútbol, Clima y Pantallas",
+                "6. Fútbol, Clima y Pantallas",
                 "Funciona sin PC",
                 true,
                 false,
@@ -297,7 +314,7 @@ namespace PCMonitor
             );
 
             AddVoiceCategory(
-                "6. Celular y Energía PC",
+                "7. Celular y Energía PC",
                 "Confirmación 5 s",
                 false,
                 true,

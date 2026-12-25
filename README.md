@@ -39,6 +39,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
   - **Aire acondicionado (IR):** encender/apagar, temperatura (`16–30°C`), subir/bajar, modos (*frío, calor, seco, ventilador, auto*), velocidad, *turbo/swing/luz/sueño* y temporizador.
   - **TV Philips (IR):** encender/apagar, volumen, mute, canales, HDMI/fuente, menú/inicio, info y atrás.
   - **Apps, Juegos y Botonera:** abrir o cerrar apps integradas y botones personalizados (`"Abrí <app>"` enfoca sin cerrar si ya está abierta; `"Cerrá <app>"` la cierra), abrir el lanzador de juegos o un juego instalado, capturas, recorte, portapapeles y escritorio.
+  - **Búsquedas Web (Chrome · Monitor 2):** `"Buscá en Google <consulta>"`, `"Googleá <consulta>"`, `"Buscá en YouTube <consulta>"`, `"Buscá en Gemini <consulta>"` y `"Preguntale a Gemini <consulta>"` (siempre se abren en Chrome en el **monitor secundario**). Para el envío automático en Gemini Web, cargá una sola vez la carpeta `chrome-extension-gemini` en `chrome://extensions` (*Modo desarrollador → Cargar descomprimida*).
   - **Audio, Música y Discord:** volumen de PC exacto o relativo, mute, cambio de salida de audio, reproducción multimedia, mute de mic, ensordecer, salir de voz y acceso rápido a hubs.
   - **Fútbol, Clima y Pantallas:** cambiar de pantalla, consultar pronóstico, ver partidos o abrir Modo Estadio de tu equipo favorito.
   - **Celular y Energía PC:** linterna, pantalla apagada, modo noche, brillo, bloquear PC, y **suspender / reiniciar / apagar con confirmación de seguridad (5 s para cancelar)**.
