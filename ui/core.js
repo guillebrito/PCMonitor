@@ -195,18 +195,284 @@
       return nativeDiscoverPcUrl(true);
     }
 
-    function syncSwgohIconSrc(forceReload) {
-      if (IS_NATIVE_APK) {
-        document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (appImg) {
-          const iconId = appImg.getAttribute('data-icon-id');
-          if (!iconId) return;
-          const appUrl = apiUrl('/api/icon/custom?id=' + encodeURIComponent(iconId));
-          if (!appUrl) return;
-          if (forceReload || !appImg.complete || appImg.naturalWidth === 0) {
-            appImg.src = appUrl + (forceReload ? ('?t=' + Date.now()) : '');
+    const ICON_CACHE_KEY = 'pcmon_icon_cache_v1';
+    const ICON_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i;
+    const ICON_MAX_BLOB_BYTES = 524288;
+    const ICON_MAX_DATA_URL_LEN = 720000;
+    let _iconCacheMap = null;
+    const _iconFetchInFlight = {};
+    let _firstPollIconRetryDone = false;
+
+    function loadIconCacheMap() {
+      if (_iconCacheMap !== null) return _iconCacheMap;
+      _iconCacheMap = {};
+      try {
+        const raw = localStorage.getItem(ICON_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(parsed).forEach(function (k) {
+              const v = parsed[k];
+              if (typeof v === 'string' && ICON_DATA_URL_RE.test(v)) {
+                _iconCacheMap[k] = v;
+              }
+            });
           }
-        });
+        }
+      } catch (e) {
+        _iconCacheMap = {};
       }
+      return _iconCacheMap;
+    }
+
+    function getCachedIconDataUrl(iconId) {
+      const k = String(iconId || '').trim();
+      if (!k) return '';
+      const map = loadIconCacheMap();
+      return map[k] || '';
+    }
+
+    function removeCachedIconDataUrl(iconId) {
+      const k = String(iconId || '').trim();
+      if (!k) return;
+      const map = loadIconCacheMap();
+      if (!Object.prototype.hasOwnProperty.call(map, k)) return;
+      delete map[k];
+      try {
+        if (Object.keys(map).length === 0) localStorage.removeItem(ICON_CACHE_KEY);
+        else localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function saveCachedIconDataUrl(iconId, dataUrl) {
+      const k = String(iconId || '').trim();
+      if (!k || typeof dataUrl !== 'string' || !ICON_DATA_URL_RE.test(dataUrl) || dataUrl.length > ICON_MAX_DATA_URL_LEN) return false;
+      const map = loadIconCacheMap();
+      if (map[k] === dataUrl) return true;
+      const hadPrev = Object.prototype.hasOwnProperty.call(map, k);
+      const prevVal = map[k];
+      map[k] = dataUrl;
+      try {
+        localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(map));
+        return true;
+      } catch (e) {
+        const keys = Object.keys(map).filter(function (x) { return x !== k; });
+        while (keys.length > 0) {
+          const drop = keys.shift();
+          delete map[drop];
+          try {
+            localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(map));
+            return true;
+          } catch (_) {}
+        }
+        if (hadPrev) map[k] = prevVal;
+        else delete map[k];
+        try {
+          if (Object.keys(map).length === 0) localStorage.removeItem(ICON_CACHE_KEY);
+          else localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(map));
+        } catch (_) {}
+        return false;
+      }
+    }
+
+    function normalizeIconDataUrl(dataUrl, contentType) {
+      if (typeof dataUrl !== 'string' || !dataUrl) return '';
+      const commaIdx = dataUrl.indexOf(',');
+      if (commaIdx <= 0) return '';
+      const header = dataUrl.slice(0, commaIdx);
+      const b64 = dataUrl.slice(commaIdx + 1).replace(/\s+/g, '');
+      if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) return '';
+      const direct = header + ',' + b64;
+      if (ICON_DATA_URL_RE.test(direct)) return direct;
+      if (/^data:(?:|application\/octet-stream|[^;]*);base64$/i.test(header)) {
+        let mime = '';
+        const ctMatch = /^image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon)\b/i.exec(String(contentType || '').trim());
+        if (ctMatch) {
+          mime = 'image/' + ctMatch[1].toLowerCase();
+        } else if (b64.indexOf('iVBORw0KGgo') === 0) {
+          mime = 'image/png';
+        } else if (b64.indexOf('/9j/') === 0) {
+          mime = 'image/jpeg';
+        } else if (b64.indexOf('R0lGOD') === 0) {
+          mime = 'image/gif';
+        } else if (b64.indexOf('UklGR') === 0) {
+          mime = 'image/webp';
+        } else if (b64.indexOf('AAABAA') === 0) {
+          mime = 'image/x-icon';
+        }
+        if (mime) {
+          const fixed = 'data:' + mime + ';base64,' + b64;
+          if (ICON_DATA_URL_RE.test(fixed)) return fixed;
+        }
+      }
+      return '';
+    }
+
+    function setButtonIconFallbackVisibility(img, showImg) {
+      if (!img) return;
+      img.style.display = showImg ? '' : 'none';
+      const next = img.nextElementSibling;
+      if (next && next.tagName && next.tagName.toLowerCase() === 'svg') {
+        next.style.display = showImg ? 'none' : '';
+        return;
+      }
+      const parent = img.parentNode;
+      if (parent) {
+        const fallbackSvg = parent.querySelector('svg');
+        if (fallbackSvg) fallbackSvg.style.display = showImg ? 'none' : '';
+      }
+    }
+
+    function applyButtonIconImgState(img, dataUrl) {
+      if (!img || !dataUrl || !ICON_DATA_URL_RE.test(dataUrl)) return;
+      img.dataset.iconMode = 'cache';
+      delete img.dataset.directTried;
+      if (img.getAttribute('src') !== dataUrl) {
+        img.src = dataUrl;
+      }
+      setButtonIconFallbackVisibility(img, true);
+    }
+
+    function applyDirectButtonIconFallbackEl(img, iconId, forceRefresh) {
+      if (!img) return;
+      const k = String(iconId || img.getAttribute('data-icon-id') || '').trim();
+      if (!k) {
+        setButtonIconFallbackVisibility(img, false);
+        return;
+      }
+      const rawUrl = apiUrl('/api/icon/custom?id=' + encodeURIComponent(k) + (forceRefresh ? ('&t=' + Date.now()) : ''));
+      const directSrc = safeHttpUrl(rawUrl);
+      if (!directSrc) {
+        setButtonIconFallbackVisibility(img, false);
+        return;
+      }
+      if (!forceRefresh && img.dataset.directTried === directSrc) {
+        if (img.complete && img.naturalWidth > 0) setButtonIconFallbackVisibility(img, true);
+        else setButtonIconFallbackVisibility(img, false);
+        return;
+      }
+      img.dataset.iconMode = 'direct';
+      img.dataset.directTried = directSrc;
+      if (img.getAttribute('src') !== directSrc) {
+        setButtonIconFallbackVisibility(img, false);
+        img.src = directSrc;
+      } else if (img.complete && img.naturalWidth > 0) {
+        setButtonIconFallbackVisibility(img, true);
+      } else {
+        setButtonIconFallbackVisibility(img, false);
+      }
+    }
+
+    function applyDirectButtonIconFallback(iconId, forceRefresh) {
+      const k = String(iconId || '').trim();
+      if (!k) return;
+      document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (el) {
+        if (el.getAttribute('data-icon-id') === k) {
+          applyDirectButtonIconFallbackEl(el, k, forceRefresh);
+        }
+      });
+    }
+
+    function handleButtonIconError(img) {
+      if (!img) return;
+      const iconId = String(img.getAttribute('data-icon-id') || '').trim();
+      const mode = img.dataset.iconMode || '';
+      if (mode === 'cache') {
+        if (iconId) removeCachedIconDataUrl(iconId);
+        img.dataset.iconMode = '';
+        if (iconId && !pcOfflineMode) {
+          applyDirectButtonIconFallbackEl(img, iconId, false);
+          return;
+        }
+      }
+      setButtonIconFallbackVisibility(img, false);
+    }
+
+    function fetchAndCacheButtonIcon(iconId, forceRefresh) {
+      const k = String(iconId || '').trim();
+      if (!k) return;
+      if (pcOfflineMode && !forceRefresh) return;
+      if (_iconFetchInFlight[k]) return;
+      const path = '/api/icon/custom?id=' + encodeURIComponent(k) + (forceRefresh ? ('&t=' + Date.now()) : '');
+      if (!apiUrl(path)) return;
+      _iconFetchInFlight[k] = true;
+      let notFound = false;
+      let resContentType = '';
+      apiFetch(path, { cache: forceRefresh ? 'no-store' : 'reload' })
+        .then(function (res) {
+          if (!res) return null;
+          if (res.status === 404) {
+            notFound = true;
+            removeCachedIconDataUrl(k);
+            return null;
+          }
+          if (!res.ok) return null;
+          resContentType = (res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : '') || '';
+          return res.blob();
+        })
+        .then(function (blob) {
+          if (!blob || !blob.size || blob.size > ICON_MAX_BLOB_BYTES) return '';
+          return new Promise(function (resolve) {
+            try {
+              const reader = new FileReader();
+              reader.onloadend = function () {
+                resolve(typeof reader.result === 'string' ? reader.result : '');
+              };
+              reader.onerror = function () { resolve(''); };
+              reader.readAsDataURL(blob);
+            } catch (e) {
+              resolve('');
+            }
+          });
+        })
+        .then(function (rawDataUrl) {
+          if (notFound) {
+            document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (el) {
+              if (el.getAttribute('data-icon-id') === k) {
+                setButtonIconFallbackVisibility(el, false);
+              }
+            });
+            return;
+          }
+          const dataUrl = normalizeIconDataUrl(rawDataUrl, resContentType);
+          if (dataUrl) {
+            saveCachedIconDataUrl(k, dataUrl);
+            document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (el) {
+              if (el.getAttribute('data-icon-id') === k) {
+                applyButtonIconImgState(el, dataUrl);
+              }
+            });
+            return;
+          }
+          applyDirectButtonIconFallback(k, !!forceRefresh);
+        })
+        .catch(function () {
+          if (!notFound) applyDirectButtonIconFallback(k, !!forceRefresh);
+        })
+        .finally(function () {
+          delete _iconFetchInFlight[k];
+        });
+    }
+
+    function syncSwgohIconSrc(forceReload) {
+      document.querySelectorAll('img.sd-app-icon[data-icon-id]').forEach(function (appImg) {
+        const iconId = appImg.getAttribute('data-icon-id');
+        if (!iconId) return;
+        const cached = getCachedIconDataUrl(iconId);
+        if (cached && !forceReload) {
+          applyButtonIconImgState(appImg, cached);
+          return;
+        }
+        if (cached && forceReload) {
+          applyButtonIconImgState(appImg, cached);
+        }
+        if (!pcOfflineMode && (forceReload || !cached)) {
+          if (!forceReload && appImg.dataset.iconMode === 'direct' && appImg.complete && appImg.naturalWidth > 0) {
+            return;
+          }
+          fetchAndCacheButtonIcon(iconId, !!forceReload);
+        }
+      });
     }
 
     function normalizePcServerInput(raw) {
@@ -308,7 +574,6 @@
         const el = document.getElementById(id);
         if (el) el.classList.add('conn-badge-clickable');
       });
-      syncSwgohIconSrc(false);
     }
 
     const MAX_PTS = 70;
@@ -1087,6 +1352,8 @@
       if (!curtain) return;
       if (active) {
         curtain.classList.add('active');
+        clearInterval(usbSleepCountdownTimer);
+        usbSleepCountdownTimer = null;
         usbSleepRemaining = 0;
         updateUsbSleepToast();
       } else {
@@ -1577,26 +1844,43 @@
             lastCoverVersion = -1;
             setCoversVisible(false);
           } else if (m.coverVersion !== lastCoverVersion) {
-            lastCoverVersion = m.coverVersion;
-            const coverUrl = safeHttpUrl(apiUrl('/api/media/cover?v=' + m.coverVersion));
+            const ver = m.coverVersion;
+            lastCoverVersion = ver;
+            const coverUrl = safeHttpUrl(apiUrl('/api/media/cover?v=' + ver));
             if (coverUrl) {
               if (img) {
                 img.onload = () => {
+                  if (lastCoverVersion !== ver) return;
                   setCoversVisible(true);
                 };
                 img.onerror = () => {
+                  if (lastCoverVersion !== ver) return;
                   setCoversVisible(false);
                 };
                 img.src = coverUrl;
               }
               if (railImg) {
-                railImg.onload = () => { railImg.style.display = 'block'; if (railFb) railFb.style.display = 'none'; };
-                railImg.onerror = () => { railImg.style.display = 'none'; if (railFb) railFb.style.display = 'block'; };
+                railImg.onload = () => {
+                  if (lastCoverVersion !== ver) return;
+                  railImg.style.display = 'block';
+                  if (railFb) railFb.style.display = 'none';
+                };
+                railImg.onerror = () => {
+                  if (lastCoverVersion !== ver) return;
+                  railImg.style.display = 'none';
+                  if (railFb) railFb.style.display = 'block';
+                };
                 railImg.src = coverUrl;
               }
               if (backdrop) {
-                backdrop.onload = () => { backdrop.classList.add('is-visible'); };
-                backdrop.onerror = () => { backdrop.classList.remove('is-visible'); };
+                backdrop.onload = () => {
+                  if (lastCoverVersion !== ver) return;
+                  backdrop.classList.add('is-visible');
+                };
+                backdrop.onerror = () => {
+                  if (lastCoverVersion !== ver) return;
+                  backdrop.classList.remove('is-visible');
+                };
                 backdrop.src = coverUrl;
               }
             } else {
@@ -1672,6 +1956,17 @@
         const connText2 = document.getElementById('connText2');
         if (connText2) connText2.textContent = 'USB LIVE';
 
+        if (wasOffline) {
+          syncSwgohIconSrc(true);
+        } else if (!_firstPollIconRetryDone) {
+          _firstPollIconRetryDone = true;
+          const hasMissingIcon = Array.prototype.some.call(
+            document.querySelectorAll('img.sd-app-icon[data-icon-id]'),
+            function (el) { return !el.complete || el.naturalWidth === 0; }
+          );
+          if (hasMissingIcon) syncSwgohIconSrc(false);
+        }
+
         if (IS_NATIVE_APK) {
           if (typeof window.PCMonitorNative.clearTvAutoOffSuppression === 'function') {
             try { window.PCMonitorNative.clearTvAutoOffSuppression(); } catch (e) {}
@@ -1689,7 +1984,6 @@
             }
           }
           if (wasOffline) {
-            syncSwgohIconSrc(true);
             if (typeof pollWidgets === 'function') pollWidgets();
           }
         }

@@ -606,10 +606,10 @@ namespace PCMonitor
                 try
                 {
                     string json = File.ReadAllText(items[i], Encoding.UTF8);
-                    string displayName = AppConfig.ExtractJsonString(json, "DisplayName");
-                    string appName = AppConfig.ExtractJsonString(json, "AppName");
-                    string installLoc = AppConfig.ExtractJsonString(json, "InstallLocation");
-                    string launchExe = AppConfig.ExtractJsonString(json, "LaunchExecutable");
+                    string displayName = JsonMini.ExtractString(json, "DisplayName");
+                    string appName = JsonMini.ExtractString(json, "AppName");
+                    string installLoc = JsonMini.ExtractString(json, "InstallLocation");
+                    string launchExe = JsonMini.ExtractString(json, "LaunchExecutable");
 
                     if (string.IsNullOrEmpty(displayName) || string.IsNullOrEmpty(appName)) continue;
                     if (seen.Contains(appName)) continue;

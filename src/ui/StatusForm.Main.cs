@@ -252,32 +252,55 @@ namespace PCMonitor
             }
         }
 
+        public void StopTimersForShutdown()
+        {
+            if (RefreshTimer != null)
+            {
+                try { RefreshTimer.Stop(); } catch { }
+            }
+            if (SleepSaveTimer != null)
+            {
+                bool pendingSave = SleepSaveTimer.Enabled;
+                try { SleepSaveTimer.Stop(); } catch { }
+                if (pendingSave)
+                {
+                    try { AppConfig.Save(Program.BaseDir); } catch { }
+                }
+            }
+            if (CopyFeedbackTimer != null)
+            {
+                try { CopyFeedbackTimer.Stop(); } catch { }
+            }
+            if (IconRefreshTimer != null)
+            {
+                try { IconRefreshTimer.Stop(); } catch { }
+            }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                StopTimersForShutdown();
                 if (RefreshTimer != null)
                 {
-                    try { RefreshTimer.Stop(); } catch { }
                     try { RefreshTimer.Dispose(); } catch { }
                     RefreshTimer = null;
                 }
                 if (SleepSaveTimer != null)
                 {
-                    bool pendingSave = SleepSaveTimer.Enabled;
-                    try { SleepSaveTimer.Stop(); } catch { }
                     try { SleepSaveTimer.Dispose(); } catch { }
                     SleepSaveTimer = null;
-                    if (pendingSave)
-                    {
-                        try { AppConfig.Save(Program.BaseDir); } catch { }
-                    }
                 }
                 if (CopyFeedbackTimer != null)
                 {
-                    try { CopyFeedbackTimer.Stop(); } catch { }
                     try { CopyFeedbackTimer.Dispose(); } catch { }
                     CopyFeedbackTimer = null;
+                }
+                if (IconRefreshTimer != null)
+                {
+                    try { IconRefreshTimer.Dispose(); } catch { }
+                    IconRefreshTimer = null;
                 }
             }
             base.Dispose(disposing);

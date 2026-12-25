@@ -364,7 +364,7 @@ namespace PCMonitor
             }
         }
 
-        public static void StreamMjpeg(TcpClient client, NetworkStream stream, string mode)
+        public static void StreamMjpeg(TcpClient client, NetworkStream stream, string mode, string allowedOrigin)
         {
             int frameMs = 50;
             int maxW = 720;
@@ -407,12 +407,18 @@ namespace PCMonitor
             try
             {
                 client.SendTimeout = 5000;
+                string corsHdr = !string.IsNullOrEmpty(allowedOrigin)
+                    ? ("Access-Control-Allow-Origin: " + allowedOrigin + "\r\n" +
+                       "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                       "Access-Control-Allow-Headers: Content-Type, X-PCMonitor-Token\r\n")
+                    : "";
                 byte[] hdr = Encoding.ASCII.GetBytes(
                     "HTTP/1.1 200 OK\r\n" +
                     "Content-Type: multipart/x-mixed-replace; boundary=pcmframe\r\n" +
                     "Cache-Control: no-store, no-cache, must-revalidate\r\n" +
                     "Pragma: no-cache\r\n" +
-                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Vary: Origin\r\n" +
+                    corsHdr +
                     "Cross-Origin-Resource-Policy: cross-origin\r\n" +
                     "Connection: close\r\n\r\n");
                 stream.Write(hdr, 0, hdr.Length);

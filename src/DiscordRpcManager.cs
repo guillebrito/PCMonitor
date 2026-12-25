@@ -94,7 +94,7 @@ namespace PCMonitor
         private static string MatchStr(string json, string key)
         {
             if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return "";
-            string v = AppConfig.ExtractJsonString(json, key);
+            string v = JsonMini.ExtractString(json, key);
             return v ?? "";
         }
 
@@ -297,11 +297,12 @@ namespace PCMonitor
             return true;
         }
 
-        private static bool ExchangeToken(string grantType, string paramName, string paramVal)
+        private static bool ExchangeToken(string grantType, string paramName, string paramVal, out bool authRejected)
         {
+            authRejected = false;
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
                 using (WebClient wc = new WebClient())
                 {
                     wc.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
@@ -322,6 +323,15 @@ namespace PCMonitor
                         return true;
                     }
                 }
+            }
+            catch (WebException wex)
+            {
+                HttpWebResponse hresp = wex.Response as HttpWebResponse;
+                if (hresp != null && (hresp.StatusCode == HttpStatusCode.BadRequest || hresp.StatusCode == HttpStatusCode.Unauthorized))
+                {
+                    authRejected = true;
+                }
+                AppLogger.LogError("DiscordRpcManager.ExchangeToken", wex);
             }
             catch (Exception ex)
             {
@@ -345,8 +355,7 @@ namespace PCMonitor
 
         private static bool HasJsonKey(string json, string key)
         {
-            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return false;
-            return Regex.IsMatch(json, "\"" + Regex.Escape(key) + "\"\\s*:");
+            return JsonMini.HasTopLevelKey(json, key);
         }
 
         private static int Clamp(int val, int min, int max)
@@ -378,7 +387,7 @@ namespace PCMonitor
             int outVol = hasOutVol ? Clamp(ExtractJsonRoundedInt(outputObj, "volume", OutputVolume), 0, 200) : OutputVolume;
 
             bool hasNoise = HasJsonKey(dataObj, "noise_suppression");
-            bool noiseVal = hasNoise ? AppConfig.ExtractJsonBool(dataObj, "noise_suppression", NoiseSuppression) : NoiseSuppression;
+            bool noiseVal = hasNoise ? JsonMini.ExtractBool(dataObj, "noise_suppression", NoiseSuppression) : NoiseSuppression;
 
             if (mm.Success || md.Success || !string.IsNullOrEmpty(modeType) || hasInVol || hasOutVol || hasNoise)
             {
@@ -413,25 +422,18 @@ namespace PCMonitor
                 avatarUrl = "https://cdn.discordapp.com/avatars/" + userId + "/" + avatarHash + "." + ext + "?size=64";
             }
 
-            string stateObj = ExtractJsonObject(vsJson, "voice_state") ?? vsJson;
+            string stateObj = JsonMini.ExtractObject(vsJson, "voice_state") ?? vsJson;
             VoiceParticipant vp = new VoiceParticipant();
             vp.UserId = userId;
             vp.Username = displayName;
             vp.AvatarUrl = avatarUrl;
-            vp.Mute = AppConfig.ExtractJsonBool(stateObj, "mute", false);
-            vp.Deaf = AppConfig.ExtractJsonBool(stateObj, "deaf", false);
-            vp.SelfMute = AppConfig.ExtractJsonBool(stateObj, "self_mute", false);
-            vp.SelfDeaf = AppConfig.ExtractJsonBool(stateObj, "self_deaf", false);
+            vp.Mute = JsonMini.ExtractBool(stateObj, "mute", false);
+            vp.Deaf = JsonMini.ExtractBool(stateObj, "deaf", false);
+            vp.SelfMute = JsonMini.ExtractBool(stateObj, "self_mute", false);
+            vp.SelfDeaf = JsonMini.ExtractBool(stateObj, "self_deaf", false);
             vp.Volume = Clamp(ExtractJsonRoundedInt(vsJson, "volume", 100), 0, 200);
-            // Top-level "mute" outside voice_state represents local mute for this user
-            string topOnly = vsJson;
-            int vsIdx = topOnly.IndexOf("\"voice_state\"", StringComparison.OrdinalIgnoreCase);
-            if (vsIdx >= 0)
-            {
-                string nestedVs = ExtractJsonObject(topOnly, "voice_state");
-                if (!string.IsNullOrEmpty(nestedVs)) topOnly = topOnly.Replace(nestedVs, "{}");
-            }
-            vp.LocalMute = AppConfig.ExtractJsonBool(topOnly, "mute", false);
+            // Top-level "mute" outside nested voice_state/user objects represents local mute for this user
+            vp.LocalMute = JsonMini.ExtractBool(vsJson, "mute", false);
             vp.Speaking = false;
             return vp;
         }
@@ -582,10 +584,7 @@ namespace PCMonitor
                         Participants[i].SelfMute = vp.SelfMute;
                         Participants[i].SelfDeaf = vp.SelfDeaf;
                         if (HasJsonKey(dataObj, "volume")) Participants[i].Volume = vp.Volume;
-                        string topOnly = dataObj;
-                        string nestedVs = ExtractJsonObject(topOnly, "voice_state");
-                        if (!string.IsNullOrEmpty(nestedVs)) topOnly = topOnly.Replace(nestedVs, "{}");
-                        if (HasJsonKey(topOnly, "mute")) Participants[i].LocalMute = vp.LocalMute;
+                        if (JsonMini.HasTopLevelKey(dataObj, "mute")) Participants[i].LocalMute = vp.LocalMute;
                         Participants[i].Speaking = (vp.Mute || vp.Deaf || vp.SelfMute || vp.SelfDeaf || Participants[i].LocalMute) ? false : wasSpeaking;
                         return;
                     }
@@ -917,8 +916,7 @@ namespace PCMonitor
             try
             {
                 string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":\"" + Program.Esc(channelId) + "\",\"force\":true},\"nonce\":\"jvc_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                SendFrame(1, json);
-                return true;
+                return SendFrame(1, json);
             }
             catch (Exception ex)
             {
@@ -989,8 +987,10 @@ namespace PCMonitor
                                 Thread.Sleep(15000);
                                 break;
                             }
-                            string code = MatchStr(msg, "code");
-                            if (!string.IsNullOrEmpty(code) && ExchangeToken("authorization_code", "code", code))
+                            string authData = ExtractJsonObject(msg, "data") ?? msg;
+                            string code = MatchStr(authData, "code");
+                            bool authRejected;
+                            if (!string.IsNullOrEmpty(code) && ExchangeToken("authorization_code", "code", code, out authRejected))
                             {
                                 SendAuthenticate();
                             }
@@ -1001,17 +1001,23 @@ namespace PCMonitor
                         {
                             if (msg.Contains("\"evt\":\"ERROR\""))
                             {
-                                // Access token expired -> try refresh token, else re-authorize
-                                if (!string.IsNullOrEmpty(RefreshToken) && ExchangeToken("refresh_token", "refresh_token", RefreshToken))
+                                // Access token expired -> try refresh token; only clear tokens on explicit 400/401 rejection
+                                bool refreshRejected = false;
+                                if (!string.IsNullOrEmpty(RefreshToken) && ExchangeToken("refresh_token", "refresh_token", RefreshToken, out refreshRejected))
                                 {
                                     SendAuthenticate();
                                 }
-                                else
+                                else if (string.IsNullOrEmpty(RefreshToken) || refreshRejected)
                                 {
                                     AccessToken = "";
                                     RefreshToken = "";
                                     SaveConfig();
                                     RequestAuthorize();
+                                }
+                                else
+                                {
+                                    Thread.Sleep(5000);
+                                    break;
                                 }
                             }
                             else
@@ -1104,37 +1110,67 @@ namespace PCMonitor
 
         public static bool ToggleMute()
         {
+            bool prevMuted;
+            bool prevDeafened;
             bool target;
             lock (StateLock)
             {
+                if (!Connected) return Muted;
+                prevMuted = Muted;
+                prevDeafened = Deafened;
                 target = !Muted;
                 Muted = target;
                 if (!target) Deafened = false; // unmuting also undeafens in Discord
             }
+            bool sent = false;
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mute\":" + (target ? "true" : "false") + "},\"nonce\":\"sm_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                SendFrame(1, json);
+                sent = SendFrame(1, json);
             }
-            catch { }
+            catch { sent = false; }
+            if (!sent)
+            {
+                lock (StateLock)
+                {
+                    Muted = prevMuted;
+                    Deafened = prevDeafened;
+                }
+                return prevMuted;
+            }
             return target;
         }
 
         public static bool ToggleDeafen()
         {
+            bool prevMuted;
+            bool prevDeafened;
             bool target;
             lock (StateLock)
             {
+                if (!Connected) return Deafened;
+                prevMuted = Muted;
+                prevDeafened = Deafened;
                 target = !Deafened;
                 Deafened = target;
                 if (target) Muted = true; // deafening also mutes in Discord
             }
+            bool sent = false;
             try
             {
                 string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"deaf\":" + (target ? "true" : "false") + "},\"nonce\":\"sd_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                SendFrame(1, json);
+                sent = SendFrame(1, json);
             }
-            catch { }
+            catch { sent = false; }
+            if (!sent)
+            {
+                lock (StateLock)
+                {
+                    Muted = prevMuted;
+                    Deafened = prevDeafened;
+                }
+                return prevDeafened;
+            }
             return target;
         }
 
@@ -1144,13 +1180,16 @@ namespace PCMonitor
             lock (StateLock)
             {
                 isConn = Connected;
-                ResetVoiceStateLocked();
             }
             if (!isConn) return false;
             try
             {
                 string json = "{\"cmd\":\"SELECT_VOICE_CHANNEL\",\"args\":{\"channel_id\":null,\"force\":true},\"nonce\":\"lvc_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                SendFrame(1, json);
+                if (!SendFrame(1, json)) return false;
+                lock (StateLock)
+                {
+                    ResetVoiceStateLocked();
+                }
                 return true;
             }
             catch (Exception ex)
@@ -1249,14 +1288,21 @@ namespace PCMonitor
         {
             if (string.IsNullOrEmpty(userId)) return false;
             int clamped = Clamp(volume, 0, 200);
-            bool isConn;
+            bool foundParticipant = false;
+            int prevVol = 100;
+            bool prevMute = false;
+            bool prevSpeaking = false;
             lock (StateLock)
             {
-                isConn = Connected;
+                if (!Connected) return false;
                 for (int i = 0; i < Participants.Count; i++)
                 {
                     if (string.Equals(Participants[i].UserId, userId, StringComparison.Ordinal))
                     {
+                        foundParticipant = true;
+                        prevVol = Participants[i].Volume;
+                        prevMute = Participants[i].LocalMute;
+                        prevSpeaking = Participants[i].Speaking;
                         Participants[i].Volume = clamped;
                         Participants[i].LocalMute = mute;
                         if (mute) Participants[i].Speaking = false;
@@ -1264,20 +1310,36 @@ namespace PCMonitor
                     }
                 }
             }
-            if (!isConn) return false;
+            bool sent = false;
             try
             {
                 string json = "{\"cmd\":\"SET_USER_VOICE_SETTINGS\",\"args\":{\"user_id\":\"" + Program.Esc(userId) +
                               "\",\"volume\":" + clamped + ",\"mute\":" + (mute ? "true" : "false") +
                               "},\"nonce\":\"uv_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                SendFrame(1, json);
-                return true;
+                sent = SendFrame(1, json);
             }
             catch (Exception ex)
             {
                 AppLogger.LogError("DiscordRpcManager.SetUserVoice", ex);
-                return false;
+                sent = false;
             }
+            if (!sent && foundParticipant)
+            {
+                lock (StateLock)
+                {
+                    for (int i = 0; i < Participants.Count; i++)
+                    {
+                        if (string.Equals(Participants[i].UserId, userId, StringComparison.Ordinal))
+                        {
+                            Participants[i].Volume = prevVol;
+                            Participants[i].LocalMute = prevMute;
+                            Participants[i].Speaking = prevSpeaking;
+                            break;
+                        }
+                    }
+                }
+            }
+            return sent;
         }
 
         public static string BuildJson()

@@ -124,6 +124,9 @@ namespace PCMonitor
         private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
 
         [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
         [DllImport("user32.dll")]
@@ -166,10 +169,6 @@ namespace PCMonitor
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
-
-        private static readonly object SwgohIconLock = new object();
-        private static DateTime SwgohIconMtime = DateTime.MinValue;
-        private static byte[] SwgohIconPng = null;
 
         public static void WriteFileAtomically(string path, string content)
         {
@@ -679,51 +678,7 @@ namespace PCMonitor
 
         private static byte[] GetSwgohIconPng()
         {
-            string exePath = AppConfig.SwgohPath;
-            if (!File.Exists(exePath)) return null;
-            DateTime mtime = File.GetLastWriteTimeUtc(exePath);
-            lock (SwgohIconLock)
-            {
-                if (SwgohIconPng != null && mtime == SwgohIconMtime) return SwgohIconPng;
-                try
-                {
-                    IntPtr[] hIcons = new IntPtr[1];
-                    uint[] ids = new uint[1];
-                    uint extracted = PrivateExtractIcons(exePath, 0, 128, 128, hIcons, ids, 1, 0);
-                    Bitmap bmp = null;
-                    if (extracted > 0 && hIcons[0] != IntPtr.Zero)
-                    {
-                        try
-                        {
-                            using (Icon ico = Icon.FromHandle(hIcons[0]))
-                            {
-                                bmp = ico.ToBitmap();
-                            }
-                        }
-                        finally { DestroyIcon(hIcons[0]); }
-                    }
-                    if (bmp == null)
-                    {
-                        using (Icon ico = Icon.ExtractAssociatedIcon(exePath))
-                        {
-                            if (ico != null) bmp = ico.ToBitmap();
-                        }
-                    }
-                    if (bmp != null)
-                    {
-                        using (bmp)
-                        using (MemoryStream ms = new MemoryStream())
-                        {
-                            bmp.Save(ms, ImageFormat.Png);
-                            SwgohIconPng = ms.ToArray();
-                            SwgohIconMtime = mtime;
-                            return SwgohIconPng;
-                        }
-                    }
-                }
-                catch (Exception ex) { AppLogger.LogError("GetSwgohIconPng", ex); }
-                return SwgohIconPng;
-            }
+            return LoadCachedIconPng(AppConfig.SwgohPath);
         }
 
         private static void StartBackgroundWorkers()
@@ -921,6 +876,28 @@ namespace PCMonitor
             return null;
         }
 
+        private static string FindDiscordExecutablePath()
+        {
+            string discordDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Discord");
+            string rootExe = Path.Combine(discordDir, "Discord.exe");
+            if (File.Exists(rootExe)) return rootExe;
+            try
+            {
+                if (Directory.Exists(discordDir))
+                {
+                    string[] appDirs = Directory.GetDirectories(discordDir, "app-*");
+                    Array.Sort(appDirs);
+                    for (int i = appDirs.Length - 1; i >= 0; i--)
+                    {
+                        string candidate = Path.Combine(appDirs[i], "Discord.exe");
+                        if (File.Exists(candidate)) return candidate;
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
         private static string ResolveBuiltinAppIconPath(string id)
         {
             if (string.IsNullOrEmpty(id)) return "";
@@ -936,9 +913,7 @@ namespace PCMonitor
             {
                 string ico = Path.Combine(localApp, @"Discord\app.ico");
                 if (File.Exists(ico)) return ico;
-                string exe = Path.Combine(localApp, @"Discord\Discord.exe");
-                if (File.Exists(exe)) return exe;
-                return "";
+                return FindDiscordExecutablePath();
             }
             if (key == "ytmusic")
             {
@@ -1088,6 +1063,10 @@ namespace PCMonitor
             {
                 sourcePath = ResolveBuiltinAppIconPath(btn.Id);
             }
+            if (string.IsNullOrEmpty(sourcePath) && !string.IsNullOrEmpty(btn.Icon))
+            {
+                sourcePath = ResolveBuiltinAppIconPath(btn.Icon);
+            }
             return LoadCachedIconPng(sourcePath);
         }
 
@@ -1200,24 +1179,8 @@ namespace PCMonitor
                         lock (StatsLock) { AppDiscord = false; }
                         return "{\"ok\":true,\"message\":\"Discord minimizado a la bandeja\"}";
                     }
-                    string discordDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Discord");
-                    string rootExe = Path.Combine(discordDir, "Discord.exe");
-                    string exeToRun = null;
-                    if (File.Exists(rootExe))
-                    {
-                        exeToRun = rootExe;
-                    }
-                    else if (Directory.Exists(discordDir))
-                    {
-                        string[] appDirs = Directory.GetDirectories(discordDir, "app-*");
-                        Array.Sort(appDirs);
-                        for (int i = appDirs.Length - 1; i >= 0; i--)
-                        {
-                            string candidate = Path.Combine(appDirs[i], "Discord.exe");
-                            if (File.Exists(candidate)) { exeToRun = candidate; break; }
-                        }
-                    }
-                    if (exeToRun == null) return "{\"ok\":false,\"message\":\"No se encontró Discord.exe\"}";
+                    string exeToRun = FindDiscordExecutablePath();
+                    if (string.IsNullOrEmpty(exeToRun)) return "{\"ok\":false,\"message\":\"No se encontró Discord.exe\"}";
                     ProcessStartInfo psi = new ProcessStartInfo(exeToRun);
                     psi.WorkingDirectory = Path.GetDirectoryName(exeToRun);
                     psi.UseShellExecute = true;
@@ -1234,6 +1197,11 @@ namespace PCMonitor
                         lock (StremioAudioLock) { LastStremioOpen = false; }
                         bool restored = AppConfig.StremioAutoAudio ? RestoreStremioAudioIfNeeded() : false;
                         return "{\"ok\":true,\"message\":\"Cerrando Stremio" + (restored ? " · Audio restaurado" : "") + "\"}";
+                    }
+
+                    if (string.IsNullOrEmpty(AppConfig.StremioPath) || !File.Exists(AppConfig.StremioPath))
+                    {
+                        return "{\"ok\":false,\"message\":\"No se encontró Stremio\"}";
                     }
 
                     bool switched = false;
@@ -1268,18 +1236,21 @@ namespace PCMonitor
                         {
                             try
                             {
-                                for (int i = 0; i < 60; i++)
+                                for (int i = 0; i < 60 && Running; i++)
                                 {
                                     List<IntPtr> w = FindVisibleWindowsForProcess("stremio", null, false);
                                     if (w.Count == 0) w = FindVisibleWindowsForProcess("stremio-shell", null, false);
                                     if (w.Count > 0)
                                     {
+                                        IntPtr targetHwnd = w[0];
                                         bool stremioUseSec = ResolveBuiltinUseSecondary("stremio", false);
-                                        PlaceWindowOnScreen(w[0], stremioUseSec, true);
+                                        PlaceWindowOnScreen(targetHwnd, stremioUseSec, true);
                                         Thread.Sleep(3000);
-                                        ShowWindow(w[0], SW_MAXIMIZE);
-                                        SetForegroundWindow(w[0]);
+                                        if (!Running || !IsWindow(targetHwnd) || !IsWindowVisible(targetHwnd)) break;
+                                        ShowWindow(targetHwnd, SW_MAXIMIZE);
+                                        SetForegroundWindow(targetHwnd);
                                         Thread.Sleep(250);
+                                        if (!Running || !IsWindow(targetHwnd) || !IsWindowVisible(targetHwnd)) break;
                                         keybd_event(VK_F, 0, 0, UIntPtr.Zero);
                                         Thread.Sleep(50);
                                         keybd_event(VK_F, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
@@ -2095,8 +2066,9 @@ namespace PCMonitor
                         else if (path == "/api/widgets")
                         {
                             TouchClient();
-                            byte[] payload = WidgetManager.GetCachedWidgetsBytes(acceptGzip);
-                            WriteHttpResponse(stream, "200 OK", "application/json; charset=utf-8", payload, acceptGzip, keepAlive, 0, allowedOrigin);
+                            bool useGzip;
+                            byte[] payload = WidgetManager.GetCachedWidgetsBytes(acceptGzip, out useGzip);
+                            WriteHttpResponse(stream, "200 OK", "application/json; charset=utf-8", payload, useGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/league")
                         {
@@ -2121,11 +2093,12 @@ namespace PCMonitor
                             string mode = GetQueryParam(query, "mode");
                             TcpClient pipClient = client;
                             NetworkStream pipStream = stream;
+                            string pipOrigin = allowedOrigin;
                             Thread pipThread = new Thread(delegate()
                             {
                                 try
                                 {
-                                    PipManager.StreamMjpeg(pipClient, pipStream, mode);
+                                    PipManager.StreamMjpeg(pipClient, pipStream, mode, pipOrigin);
                                 }
                                 catch { }
                                 finally
@@ -2682,10 +2655,7 @@ namespace PCMonitor
                 ? "Connection: keep-alive\r\nKeep-Alive: timeout=15, max=100\r\n"
                 : "Connection: close\r\n";
             string gzHdr = useGzip ? "Content-Encoding: gzip\r\n" : "";
-            string varyHdr = "";
-            if (useGzip && !string.IsNullOrEmpty(allowedOrigin)) varyHdr = "Vary: Accept-Encoding, Origin\r\n";
-            else if (useGzip) varyHdr = "Vary: Accept-Encoding\r\n";
-            else if (!string.IsNullOrEmpty(allowedOrigin)) varyHdr = "Vary: Origin\r\n";
+            string varyHdr = useGzip ? "Vary: Accept-Encoding, Origin\r\n" : "Vary: Origin\r\n";
             string corsHdr = !string.IsNullOrEmpty(allowedOrigin)
                 ? ("Access-Control-Allow-Origin: " + allowedOrigin + "\r\n" +
                    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +

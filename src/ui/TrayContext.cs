@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace PCMonitor
@@ -23,6 +24,7 @@ namespace PCMonitor
         private ToolStripMenuItem ThemeStealthItem;
         private HotkeyWindow Hotkeys;
         private Font openItemFont;
+        private readonly SynchronizationContext UiSyncCtx;
         private bool Exiting = false;
 
         private static string FormatStatusHeaderText()
@@ -35,6 +37,7 @@ namespace PCMonitor
             ActiveInstance = this;
             AppIcon = Program.CreateAppIcon();
             StatusWin = new StatusForm(AppIcon, this);
+            UiSyncCtx = SynchronizationContext.Current;
             try { Hotkeys = new HotkeyWindow(); } catch { }
 
             UiPalette p = UiPalette.FromTheme(Program.CurrentTheme);
@@ -193,9 +196,22 @@ namespace PCMonitor
                 }
                 catch { }
             }
+            else if (UiSyncCtx != null && SynchronizationContext.Current != UiSyncCtx)
+            {
+                try
+                {
+                    UiSyncCtx.Post(delegate { ExitApp(); }, null);
+                    return;
+                }
+                catch { }
+            }
             if (Exiting) return;
             Exiting = true;
             Program.AllowExit = true;
+            if (StatusWin != null && !StatusWin.IsDisposed)
+            {
+                try { StatusWin.StopTimersForShutdown(); } catch { }
+            }
             if (!Program.SystemShutdownInProgress)
             {
                 try { UsbPhoneWatcher.NotifyPhoneSuppressTvOff(); } catch { }

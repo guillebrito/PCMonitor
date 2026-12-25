@@ -209,8 +209,9 @@ namespace PCMonitor
                 string src = FriendlySource(session.SourceAppUserModelId);
 
                 var props = AwaitOp(session.TryGetMediaPropertiesAsync());
-                string title = (props != null && props.Title != null) ? props.Title.Trim() : "";
-                string artist = (props != null && props.Artist != null) ? props.Artist.Trim() : "";
+                if (props == null) return;
+                string title = props.Title != null ? props.Title.Trim() : "";
+                string artist = props.Artist != null ? props.Artist.Trim() : "";
 
                 var tl = session.GetTimelineProperties();
                 double posSec = 0, durSec = 0;
@@ -223,7 +224,9 @@ namespace PCMonitor
                 }
 
                 string trackKey = title + "|" + artist;
-                bool trackChanged = (trackKey != LastTrackKey);
+                string prevTrackKey;
+                lock (LockObj) { prevTrackKey = LastTrackKey; }
+                bool trackChanged = (trackKey != prevTrackKey);
                 byte[] newCover = null;
                 string newMime = "image/jpeg";
 

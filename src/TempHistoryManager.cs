@@ -21,6 +21,9 @@ namespace PCMonitor
         private const int WeeklyViewCount = 105;
 
         private static readonly object DataLock = new object();
+        private static readonly object SaveFileLock = new object();
+        private static long PersistGen = 0;
+        private static long LastWrittenPersistGen = -1;
 
         private static readonly string[] MonthNamesEs = new string[]
         {
@@ -532,12 +535,15 @@ namespace PCMonitor
         public static string GetHistoryJson()
         {
             Init();
+            string snapshotToSave = null;
+            long snapshotGen = 0;
+            string result;
             lock (DataLock)
             {
                 if (PruneRetentionLocked(DateTime.UtcNow, DateTime.Now))
                 {
                     CachedHistoryTailJson = null;
-                    try { SaveLocked(); } catch { }
+                    snapshotToSave = BuildPersistJsonLocked(out snapshotGen);
                 }
                 if (CachedHistoryTailJson == null)
                 {
@@ -670,8 +676,13 @@ namespace PCMonitor
                 sb.Append("\"lastSampleTs\":").Append(LastSampleTsMs.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append("\"nextSampleInSec\":").Append(nextSec.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append(CachedHistoryTailJson);
-                return sb.ToString();
+                result = sb.ToString();
             }
+            if (snapshotToSave != null)
+            {
+                try { WritePersistJson(snapshotToSave, snapshotGen); } catch { }
+            }
+            return result;
         }
 
         // ==================== PERSISTENCE ====================
@@ -686,8 +697,10 @@ namespace PCMonitor
             sb.Append("}");
         }
 
-        private static void SaveLocked()
+        private static string BuildPersistJsonLocked(out long gen)
         {
+            PersistGen++;
+            gen = PersistGen;
             StringBuilder sb = new StringBuilder();
             sb.Append("{\r\n");
             sb.Append("  \"lastSampleTs\": ").Append(LastSampleTsMs.ToString(CultureInfo.InvariantCulture)).Append(",\r\n");
@@ -719,14 +732,30 @@ namespace PCMonitor
             }
             sb.Append("  ]\r\n");
             sb.Append("}\r\n");
+            return sb.ToString();
+        }
 
-            string path = HistoryPath;
-            string dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+        private static void WritePersistJson(string json, long gen)
+        {
+            lock (SaveFileLock)
             {
-                Directory.CreateDirectory(dir);
+                if (gen < LastWrittenPersistGen) return;
+                string path = HistoryPath;
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                Program.WriteFileAtomically(path, json);
+                LastWrittenPersistGen = gen;
             }
-            Program.WriteFileAtomically(path, sb.ToString());
+        }
+
+        private static void SaveLocked()
+        {
+            long gen;
+            string json = BuildPersistJsonLocked(out gen);
+            WritePersistJson(json, gen);
         }
 
         private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)
@@ -880,10 +909,10 @@ namespace PCMonitor
                 }
 
                 bool pruned = PruneRetentionLocked(DateTime.UtcNow, DateTime.Now);
-                if (Recent.Count > 0)
+                LastLiveSample = Recent.Count > 0 ? Recent[Recent.Count - 1] : null;
+                if (LastLiveSample != null && LastSampleTsMs <= 0)
                 {
-                    LastLiveSample = Recent[Recent.Count - 1];
-                    if (LastSampleTsMs <= 0) LastSampleTsMs = LastLiveSample.Ts;
+                    LastSampleTsMs = LastLiveSample.Ts;
                 }
                 if (pruned)
                 {

@@ -32,6 +32,10 @@ public class AcTimerReceiver extends BroadcastReceiver {
 
                     SharedPreferences prefs = appCtx.getSharedPreferences(
                             PCMonitorBridge.PREFS_NAME, Context.MODE_PRIVATE);
+                    long triggerAt = prefs.getLong(PCMonitorBridge.KEY_AC_TIMER_TRIGGER, 0L);
+                    if (triggerAt <= 0L) {
+                        return;
+                    }
                     String action = prefs.getString(PCMonitorBridge.KEY_AC_TIMER_ACTION, "off");
                     boolean powerOn = "on".equalsIgnoreCase(action);
                     int mode = prefs.getInt(PCMonitorBridge.KEY_AC_TIMER_MODE, 1);

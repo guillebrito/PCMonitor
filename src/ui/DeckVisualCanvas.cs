@@ -57,6 +57,8 @@ namespace PCMonitor
         private readonly List<Rectangle> EmptySlots = new List<Rectangle>();
         private readonly List<ChipSlot> HiddenChips = new List<ChipSlot>();
         private readonly Dictionary<string, Bitmap> IconCache = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, long> IconRetryAfterTicks = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        private static readonly long NegativeIconRetryTicks = TimeSpan.FromSeconds(10).Ticks;
 
         private Rectangle BezelRect;
         private Rectangle LeftPanelRect;
@@ -168,6 +170,12 @@ namespace PCMonitor
 
         public void InvalidateIconCacheKey(string id, string icon, string target, string kind)
         {
+            RemoveIconCacheKey(id, icon, target, kind);
+            this.Invalidate();
+        }
+
+        public void RemoveIconCacheKey(string id, string icon, string target, string kind)
+        {
             string key = (id ?? "") + "|" + (icon ?? "") + "|" + (target ?? "") + "|" + (kind ?? "");
             Bitmap existing;
             if (IconCache.TryGetValue(key, out existing))
@@ -178,7 +186,7 @@ namespace PCMonitor
                     try { existing.Dispose(); } catch { }
                 }
             }
-            this.Invalidate();
+            IconRetryAfterTicks.Remove(key);
         }
 
         private void ClearIconCache()
@@ -191,6 +199,7 @@ namespace PCMonitor
                 }
             }
             IconCache.Clear();
+            IconRetryAfterTicks.Clear();
         }
 
         protected override void Dispose(bool disposing)
@@ -409,7 +418,17 @@ namespace PCMonitor
             Bitmap cached;
             if (IconCache.TryGetValue(key, out cached))
             {
-                return cached;
+                if (cached != null)
+                {
+                    return cached;
+                }
+                long retryAfter;
+                if (IconRetryAfterTicks.TryGetValue(key, out retryAfter) && DateTime.UtcNow.Ticks < retryAfter)
+                {
+                    return null;
+                }
+                IconCache.Remove(key);
+                IconRetryAfterTicks.Remove(key);
             }
 
             Bitmap loaded = null;
@@ -444,6 +463,14 @@ namespace PCMonitor
                 ClearIconCache();
             }
             IconCache[key] = loaded;
+            if (loaded == null)
+            {
+                IconRetryAfterTicks[key] = DateTime.UtcNow.Ticks + NegativeIconRetryTicks;
+            }
+            else
+            {
+                IconRetryAfterTicks.Remove(key);
+            }
             return loaded;
         }
 

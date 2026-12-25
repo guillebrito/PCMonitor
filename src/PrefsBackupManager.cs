@@ -55,9 +55,9 @@ namespace PCMonitor
                     return "{\"ok\":false,\"error\":\"Body vacio\"}";
                 }
                 string trimmed = rawJson.Trim();
-                if (trimmed.Length == 0 || trimmed[0] != '{')
+                if (!JsonMini.IsPlausibleJsonObject(trimmed))
                 {
-                    return "{\"ok\":false,\"error\":\"JSON invalido (debe iniciar con '{')\"}";
+                    return "{\"ok\":false,\"error\":\"JSON invalido\"}";
                 }
                 byte[] bytes = new UTF8Encoding(false).GetBytes(trimmed);
                 if (bytes.Length >= MaxBackupBytes)

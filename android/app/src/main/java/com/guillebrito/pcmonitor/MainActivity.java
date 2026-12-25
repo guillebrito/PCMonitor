@@ -55,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean powerReceiverRegistered = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
+    private final Object wakeLockGuard = new Object();
     private boolean inStandbyBlackout = false;
     private boolean sleepScheduled = false;
     private boolean isResumed = false;
@@ -137,7 +138,10 @@ public class MainActivity extends AppCompatActivity {
 
         bridge = new PCMonitorBridge(this, webView);
         bridge.applySavedBrightness();
-        handleTvAutoIrIntent(getIntent());
+        String initAutoIr = handleTvAutoIrIntent(getIntent());
+        if ("off".equalsIgnoreCase(initAutoIr) || "suppress".equalsIgnoreCase(initAutoIr)) {
+            suppressNextResumeWake = true;
+        }
         webView.addJavascriptInterface(bridge, "PCMonitorNative");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -160,11 +164,20 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
+                Uri uri = (request != null) ? request.getUrl() : null;
                 if (uri != null && ASSET_ORIGIN.equalsIgnoreCase(uri.getHost())) {
                     return false;
                 }
-                return super.shouldOverrideUrlLoading(view, request);
+                if (uri != null) {
+                    String scheme = uri.getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                return true;
             }
 
             @Override
@@ -263,6 +276,7 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (isFinishing() || isDestroyed()) return;
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                     setShowWhenLocked(true);
@@ -280,22 +294,43 @@ public class MainActivity extends AppCompatActivity {
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
-                if (wakeLock != null && wakeLock.isHeld()) {
-                    wakeLock.release();
+                synchronized (wakeLockGuard) {
+                    if (wakeLock != null && wakeLock.isHeld()) {
+                        wakeLock.release();
+                    }
+                    wakeLock = pm.newWakeLock(
+                            PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                                    | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                                    | PowerManager.ON_AFTER_RELEASE,
+                            "pcmonitor:usb_wake");
+                    wakeLock.setReferenceCounted(false);
+                    wakeLock.acquire(8000L);
                 }
-                wakeLock = pm.newWakeLock(
-                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                                | PowerManager.ACQUIRE_CAUSES_WAKEUP
-                                | PowerManager.ON_AFTER_RELEASE,
-                        "pcmonitor:usb_wake");
-                wakeLock.acquire(8000L);
             }
         } catch (Exception ignored) {
         }
     }
 
+    private boolean isScreenInteractive() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+                return pm.isInteractive();
+            }
+            return isScreenOnLegacy(pm);
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean isScreenOnLegacy(PowerManager pm) {
+        return pm.isScreenOn();
+    }
+
     public void scheduleDisconnectSleep(int seconds) {
-        if (!isResumed) return;
+        if (!isResumed && !isScreenInteractive()) return;
         int sec = Math.max(5, Math.min(300, seconds));
         cancelDisconnectSleepInternal(false);
         sleepScheduled = true;
@@ -328,7 +363,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void enterStandbySleep() {
-        if (!isResumed) return;
+        if (isFinishing() || isDestroyed()) return;
+        if (!isResumed && !isScreenInteractive()) return;
         inStandbyBlackout = true;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         try {
@@ -445,7 +481,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         isResumed = true;
-        boolean skipWake = suppressNextResumeWake && inStandbyBlackout;
+        boolean skipWake = suppressNextResumeWake;
         suppressNextResumeWake = false;
         if (!skipWake) {
             if (inStandbyBlackout || sleepScheduled) {
@@ -453,11 +489,11 @@ public class MainActivity extends AppCompatActivity {
             }
             restoreScreenOffTimeout();
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (bridge != null) {
+                bridge.applySavedBrightness();
+            }
         }
         applyImmersiveFullscreen();
-        if (bridge != null) {
-            bridge.applySavedBrightness();
-        }
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
@@ -477,8 +513,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         isResumed = false;
-        mainHandler.removeCallbacks(disconnectSleepRunnable);
-        sleepScheduled = false;
+        if (!isScreenInteractive()) {
+            mainHandler.removeCallbacks(disconnectSleepRunnable);
+            sleepScheduled = false;
+        }
         if (bridge != null) {
             bridge.notifyVisibilityImmediate(false);
         }
@@ -509,8 +547,13 @@ public class MainActivity extends AppCompatActivity {
         mainHandler.removeCallbacks(disconnectSleepRunnable);
         mainHandler.removeCallbacks(restoreTimeoutRunnable);
         restoreScreenOffTimeout();
-        if (wakeLock != null && wakeLock.isHeld()) {
-            try { wakeLock.release(); } catch (Exception ignored) {}
+        synchronized (wakeLockGuard) {
+            if (wakeLock != null) {
+                if (wakeLock.isHeld()) {
+                    try { wakeLock.release(); } catch (Exception ignored) {}
+                }
+                wakeLock = null;
+            }
         }
         if (powerReceiverRegistered) {
             try {

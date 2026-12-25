@@ -1267,6 +1267,35 @@
       }
     }
 
+    function buildMatchDetailsTimeline(comp, homeTeamId, awayTeamId) {
+      const details = (comp && Array.isArray(comp.details)) ? comp.details : [];
+      const baseTimeline = details.map((dt, idx) => {
+        const clk = (dt.clock && dt.clock.displayValue) ? dt.clock.displayValue : '';
+        const tId = dt.team ? String(dt.team.id || '') : '';
+        const isAway = awayTeamId && tId === awayTeamId && tId !== homeTeamId;
+        const ath = (dt.athletesInvolved && dt.athletesInvolved[0] && dt.athletesInvolved[0].displayName) || '';
+        const typeTxt = (dt.type && dt.type.text) || '';
+        let icon = '•';
+        if (dt.scoringPlay) icon = dt.ownGoal ? '⚽ (EC)' : (dt.penaltyKick ? '⚽ (P)' : '⚽');
+        else if (dt.redCard || /red/i.test(typeTxt)) icon = '🟥';
+        else if (dt.yellowCard || /yellow/i.test(typeTxt)) icon = '🟨';
+        const label = escMd(ath ? `${ath}` : typeTxt);
+        const html = isAway
+          ? `<div class="md-ev away"><span>${label}</span><span class="md-ev-min">${escMd(clk)}</span><span>${icon}</span></div>`
+          : `<div class="md-ev"><span>${icon}</span><span class="md-ev-min">${escMd(clk)}</span><span>${label}</span></div>`;
+        return { order: parseClockOrder(clk), seq: idx, html: html };
+      });
+      baseTimeline.sort((a, b) => (a.order - b.order) || (a.seq - b.seq));
+      const detailsSig = details.map(dt => {
+        const clk = (dt.clock && dt.clock.displayValue) || '';
+        const tId = (dt.team && dt.team.id) || '';
+        const ath = (dt.athletesInvolved && dt.athletesInvolved[0] && dt.athletesInvolved[0].displayName) || '';
+        const ty = (dt.type && dt.type.text) || '';
+        return [clk, tId, ath, ty, dt.scoringPlay ? 1 : 0, dt.redCard ? 1 : 0, dt.yellowCard ? 1 : 0].join(':');
+      }).join('|');
+      return { baseTimeline, detailsSig };
+    }
+
     function syncOpenMatchDetailHeader(w) {
       const modal = document.getElementById('matchDetailModal');
       if (!modal || !modal.classList.contains('open') || !currentDetailMatch || !w || !w.futbolLists) return;
@@ -1294,6 +1323,7 @@
       const isPost = st.state === 'post';
       currentDetailMatch.isLive = isLive;
       currentDetailMatch.isPost = isPost;
+      if (currentDetailMatch.item) currentDetailMatch.item.ev = foundEv;
 
       const scoreObj = buildScoreDigitsHtml(home, away, isLive, isPost);
       const digitsEl = document.getElementById('mdScoreDigits');
@@ -1306,6 +1336,15 @@
       if (badgeEl) {
         badgeEl.className = 'md-clock-badge ' + clk.cls;
         badgeEl.innerHTML = clk.html;
+      }
+
+      const tlObj = buildMatchDetailsTimeline(comp, currentDetailMatch.homeTeamId, currentDetailMatch.awayTeamId);
+      if (tlObj.detailsSig !== currentDetailMatch.detailsSig) {
+        currentDetailMatch.detailsSig = tlObj.detailsSig;
+        currentDetailMatch.baseTimeline = tlObj.baseTimeline;
+        if (currentDetailMatch.activeView === 'events') {
+          renderMatchDetailContent();
+        }
       }
     }
 
@@ -1346,24 +1385,8 @@
       const venueTopEl = document.getElementById('mdVenueTop');
       if (venueTopEl) venueTopEl.textContent = venueTxt;
 
-      const details = Array.isArray(comp.details) ? comp.details : [];
-      const baseTimeline = details.map((dt, idx) => {
-        const clk = (dt.clock && dt.clock.displayValue) ? dt.clock.displayValue : '';
-        const tId = dt.team ? String(dt.team.id || '') : '';
-        const isAway = awayTeamId && tId === awayTeamId && tId !== homeTeamId;
-        const ath = (dt.athletesInvolved && dt.athletesInvolved[0] && dt.athletesInvolved[0].displayName) || '';
-        const typeTxt = (dt.type && dt.type.text) || '';
-        let icon = '•';
-        if (dt.scoringPlay) icon = dt.ownGoal ? '⚽ (EC)' : (dt.penaltyKick ? '⚽ (P)' : '⚽');
-        else if (dt.redCard || /red/i.test(typeTxt)) icon = '🟥';
-        else if (dt.yellowCard || /yellow/i.test(typeTxt)) icon = '🟨';
-        const label = escMd(ath ? `${ath}` : typeTxt);
-        const html = isAway
-          ? `<div class="md-ev away"><span>${label}</span><span class="md-ev-min">${escMd(clk)}</span><span>${icon}</span></div>`
-          : `<div class="md-ev"><span>${icon}</span><span class="md-ev-min">${escMd(clk)}</span><span>${label}</span></div>`;
-        return { order: parseClockOrder(clk), seq: idx, html: html };
-      });
-      baseTimeline.sort((a, b) => (a.order - b.order) || (a.seq - b.seq));
+      const tlObj = buildMatchDetailsTimeline(comp, homeTeamId, awayTeamId);
+      const baseTimeline = tlObj.baseTimeline;
 
       const cachedEntry = matchSummaryCache[evIdStr];
       const hasValidCache = cachedEntry && (isPost || (Date.now() - cachedEntry.ts) < (isLive ? 45000 : 180000));
@@ -1382,6 +1405,7 @@
         isLive,
         isPost,
         baseTimeline,
+        detailsSig: tlObj.detailsSig,
         summary: hasValidCache ? cachedEntry.summary : null,
         summaryLoading: false,
         summaryError: false,
@@ -2709,7 +2733,7 @@
         const raw = localStorage.getItem(FAV_TEAMS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         }
       } catch (e) {}
       return DEFAULT_FAV_TEAMS.slice();
@@ -2793,8 +2817,10 @@
       if (typeof stadiumMatchId !== 'undefined' && stadiumMatchId) return;
       FUTBOL_TAB_ORDER.forEach(tab => {
         if (stadiumMatchId) return;
+        const hidden = getHiddenSet(tab);
         collectEventsForTab(w, tab).forEach(item => {
           if (stadiumMatchId) return;
+          if (hidden.has(item.id)) return;
           const st = getEventStatus(item.ev);
           if (!st || st.state !== 'in') return;
           if (autoStadiumTriggeredIds.has(item.id)) return;
@@ -3363,9 +3389,17 @@
 
           const dtLast = new Date(evLast.date);
           let subTxt = '';
+          let subIsToday = false;
           if (anyLive) subTxt = 'EN VIVO';
           else if (allPost) subTxt = group.events.length > 1 ? 'Global' : 'Final';
-          else if (!isNaN(dtLast.getTime())) subTxt = isSameLocalDay(dtLast) ? '<span class="bk-today">HOY</span>' : `${dtLast.getDate()} ${MONTHS_ES[dtLast.getMonth()]}`;
+          else if (!isNaN(dtLast.getTime())) {
+            if (isSameLocalDay(dtLast)) {
+              subTxt = 'HOY';
+              subIsToday = true;
+            } else {
+              subTxt = `${dtLast.getDate()} ${MONTHS_ES[dtLast.getMonth()]}`;
+            }
+          }
 
           const primaryEv = group.events.find(e => (getEventStatus(e).state === 'in')) || evLast;
           return {
@@ -3373,6 +3407,7 @@
             tB,
             state: anyLive ? 'in' : (allPost ? 'post' : 'pre'),
             subTxt,
+            subIsToday,
             primaryEv,
             dateMs: new Date(ev1.date).getTime() || 0
           };
@@ -3506,10 +3541,15 @@
       };
 
       const cls = ['bk-match', tie.state === 'in' ? 'is-live' : '', isFinal ? 'is-final' : ''].filter(Boolean).join(' ');
+      const subHtml = tie.subTxt
+        ? (tie.subIsToday
+            ? `<div class="bk-match-sub"><span class="bk-today">${escMd(tie.subTxt)}</span></div>`
+            : `<div class="bk-match-sub">${escMd(tie.subTxt)}</div>`)
+        : '';
       return `<div class="${cls}" onclick="openMatchDetailModal(window._leagueBracketItems[${bIdx}], false)">
         ${row(tie.tA)}
         ${row(tie.tB)}
-        ${tie.subTxt ? `<div class="bk-match-sub">${escMd(tie.subTxt)}</div>` : ''}
+        ${subHtml}
       </div>`;
     }
 

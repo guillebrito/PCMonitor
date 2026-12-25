@@ -110,12 +110,14 @@ namespace PCMonitor
         private static readonly object SaveLock = new object();
         private static readonly object ClientConfigCacheLock = new object();
         private static string CachedClientConfigJson = null;
+        private static long ClientConfigGen = 0;
         public static List<CustomButtonConfig> CustomButtons = CreateDefaultButtons();
 
         public static void InvalidateClientConfigCache()
         {
             lock (ClientConfigCacheLock)
             {
+                ClientConfigGen++;
                 CachedClientConfigJson = null;
             }
         }
@@ -332,20 +334,22 @@ namespace PCMonitor
 
                 DemoMode = ExtractJsonBool(json, "demoMode", DemoMode);
 
-                StremioAutoAudio = ExtractJsonBool(json, "stremioAutoAudio", StremioAutoAudio);
-                StremioMonitor2Fullscreen = ExtractJsonBool(json, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
-                SwgohHideEaApp = ExtractJsonBool(json, "swgohHideEaApp", SwgohHideEaApp);
+                string specialRulesObj = JsonMini.ExtractObject(json, "specialRules") ?? json;
+                StremioAutoAudio = ExtractJsonBool(specialRulesObj, "stremioAutoAudio", StremioAutoAudio);
+                StremioMonitor2Fullscreen = ExtractJsonBool(specialRulesObj, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
+                SwgohHideEaApp = ExtractJsonBool(specialRulesObj, "swgohHideEaApp", SwgohHideEaApp);
 
+                string favRulesObj = JsonMini.ExtractObject(json, "favFootballRules") ?? json;
                 AutoStadiumFavorites = ExtractJsonBool(json, "autoStadiumFavorites", AutoStadiumFavorites);
-                FavAutoAlerts = ExtractJsonBool(json, "favAutoAlerts", FavAutoAlerts);
-                FavAlertGoals = ExtractJsonBool(json, "favAlertGoals", FavAlertGoals);
-                FavAlertKickoff = ExtractJsonBool(json, "favAlertKickoff", FavAlertKickoff);
-                FavAlertRedCards = ExtractJsonBool(json, "favAlertRedCards", FavAlertRedCards);
-                FavAlertYellowCards = ExtractJsonBool(json, "favAlertYellowCards", FavAlertYellowCards);
-                FavFinalOverlay = ExtractJsonBool(json, "favFinalOverlay", FavFinalOverlay);
-                FavChampionOverlay = ExtractJsonBool(json, "favChampionOverlay", FavChampionOverlay);
-                FavGoalJumpScreen = ExtractJsonBool(json, "favGoalJumpScreen", FavGoalJumpScreen);
-                FavAlertVibration = ExtractJsonBool(json, "favAlertVibration", FavAlertVibration);
+                FavAutoAlerts = ExtractJsonBool(favRulesObj, "favAutoAlerts", FavAutoAlerts);
+                FavAlertGoals = ExtractJsonBool(favRulesObj, "favAlertGoals", FavAlertGoals);
+                FavAlertKickoff = ExtractJsonBool(favRulesObj, "favAlertKickoff", FavAlertKickoff);
+                FavAlertRedCards = ExtractJsonBool(favRulesObj, "favAlertRedCards", FavAlertRedCards);
+                FavAlertYellowCards = ExtractJsonBool(favRulesObj, "favAlertYellowCards", FavAlertYellowCards);
+                FavFinalOverlay = ExtractJsonBool(favRulesObj, "favFinalOverlay", FavFinalOverlay);
+                FavChampionOverlay = ExtractJsonBool(favRulesObj, "favChampionOverlay", FavChampionOverlay);
+                FavGoalJumpScreen = ExtractJsonBool(favRulesObj, "favGoalJumpScreen", FavGoalJumpScreen);
+                FavAlertVibration = ExtractJsonBool(favRulesObj, "favAlertVibration", FavAlertVibration);
                 HwAlertsEnabled = ExtractJsonBool(json, "hwAlertsEnabled", HwAlertsEnabled);
                 int cAlert = ExtractJsonInt(json, "cpuTempAlertC", CpuTempAlertC);
                 if (cAlert >= 50 && cAlert <= 110) CpuTempAlertC = cAlert;
@@ -496,9 +500,11 @@ namespace PCMonitor
 
         public static string BuildClientConfigJson()
         {
+            long genAtStart;
             lock (ClientConfigCacheLock)
             {
                 if (CachedClientConfigJson != null) return CachedClientConfigJson;
+                genAtStart = ClientConfigGen;
             }
 
             string[] teams = GetFavoriteTeamsList();
@@ -569,90 +575,32 @@ namespace PCMonitor
             string result = sb.ToString();
             lock (ClientConfigCacheLock)
             {
-                CachedClientConfigJson = result;
+                if (ClientConfigGen == genAtStart)
+                {
+                    CachedClientConfigJson = result;
+                }
             }
             return result;
         }
 
         private static int FindKeyValueStart(string json, string key)
         {
-            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return -1;
-            string needle = "\"" + key + "\"";
-            int idx = 0;
-            while (idx < json.Length)
-            {
-                int pos = json.IndexOf(needle, idx, StringComparison.OrdinalIgnoreCase);
-                if (pos < 0) return -1;
-                int p = pos + needle.Length;
-                while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                if (p < json.Length && json[p] == ':')
-                {
-                    p++;
-                    while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                    return p;
-                }
-                idx = pos + needle.Length;
-            }
-            return -1;
+            return JsonMini.FindTopLevelKeyValueStart(json, key);
         }
 
         public static string ExtractJsonString(string json, string key)
         {
-            int p = FindKeyValueStart(json, key);
-            if (p < 0 || p >= json.Length || json[p] != '"') return null;
-            p++;
-            StringBuilder sb = new StringBuilder();
-            while (p < json.Length)
-            {
-                char ch = json[p++];
-                if (ch == '"') break;
-                if (ch == '\\' && p < json.Length)
-                {
-                    char esc = json[p++];
-                    if (esc == '"' || esc == '\\' || esc == '/') sb.Append(esc);
-                    else if (esc == 'n') sb.Append('\n');
-                    else if (esc == 'r') sb.Append('\r');
-                    else if (esc == 't') sb.Append('\t');
-                    else if (esc == 'b') sb.Append('\b');
-                    else if (esc == 'f') sb.Append('\f');
-                    else if (esc == 'u' && p + 4 <= json.Length)
-                    {
-                        int code;
-                        if (int.TryParse(json.Substring(p, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out code))
-                        {
-                            sb.Append((char)code);
-                        }
-                        p += 4;
-                    }
-                    else sb.Append(esc);
-                }
-                else
-                {
-                    sb.Append(ch);
-                }
-            }
-            return sb.ToString();
+            return JsonMini.ExtractString(json, key);
         }
 
         public static int ExtractJsonInt(string json, string key, int defaultValue)
         {
-            int p = FindKeyValueStart(json, key);
-            if (p < 0 || p >= json.Length) return defaultValue;
-            int start = p;
-            if (json[p] == '-') p++;
-            while (p < json.Length && char.IsDigit(json[p])) p++;
-            if (p <= start) return defaultValue;
-            int val;
-            return int.TryParse(json.Substring(start, p - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out val) ? val : defaultValue;
+            return JsonMini.ExtractInt(json, key, defaultValue);
         }
 
         public static bool ExtractJsonBool(string json, string key, bool defaultValue)
         {
-            int p = FindKeyValueStart(json, key);
-            if (p < 0 || p >= json.Length) return defaultValue;
-            if (string.Compare(json, p, "true", 0, 4, StringComparison.OrdinalIgnoreCase) == 0) return true;
-            if (string.Compare(json, p, "false", 0, 5, StringComparison.OrdinalIgnoreCase) == 0) return false;
-            return defaultValue;
+            return JsonMini.ExtractBool(json, key, defaultValue);
         }
     }
 

@@ -164,5 +164,87 @@ namespace PCMonitor
             int endQuote;
             return DecodeStringAt(jsonObj, p, out endQuote);
         }
+
+        public static bool HasTopLevelKey(string jsonObj, string key)
+        {
+            return FindTopLevelKeyValueStart(jsonObj, key) >= 0;
+        }
+
+        public static int ExtractInt(string jsonObj, string key, int defaultValue)
+        {
+            int p = FindTopLevelKeyValueStart(jsonObj, key);
+            if (p < 0 || p >= jsonObj.Length) return defaultValue;
+            int start = p;
+            if (jsonObj[p] == '-') p++;
+            while (p < jsonObj.Length && char.IsDigit(jsonObj[p])) p++;
+            if (p <= start) return defaultValue;
+            int val;
+            return int.TryParse(jsonObj.Substring(start, p - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out val) ? val : defaultValue;
+        }
+
+        public static bool ExtractBool(string jsonObj, string key, bool defaultValue)
+        {
+            int p = FindTopLevelKeyValueStart(jsonObj, key);
+            if (p < 0 || p >= jsonObj.Length) return defaultValue;
+            if (string.Compare(jsonObj, p, "true", 0, 4, StringComparison.OrdinalIgnoreCase) == 0) return true;
+            if (string.Compare(jsonObj, p, "false", 0, 5, StringComparison.OrdinalIgnoreCase) == 0) return false;
+            return defaultValue;
+        }
+
+        public static string ExtractObject(string jsonObj, string key)
+        {
+            int p = FindTopLevelKeyValueStart(jsonObj, key);
+            if (p < 0 || p >= jsonObj.Length || jsonObj[p] != '{') return null;
+            int end = FindBalancedEnd(jsonObj, p, '{', '}');
+            return end > p ? jsonObj.Substring(p, end - p + 1) : null;
+        }
+
+        public static bool IsPlausibleJsonObject(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            string t = s.Trim();
+            if (t.Length < 2 || t[0] != '{' || t[t.Length - 1] != '}') return false;
+
+            int depth = 0;
+            bool inStr = false;
+            bool esc = false;
+            for (int i = 0; i < t.Length; i++)
+            {
+                char ch = t[i];
+                if (inStr)
+                {
+                    if (esc)
+                    {
+                        esc = false;
+                    }
+                    else if (ch == '\\')
+                    {
+                        esc = true;
+                    }
+                    else if (ch == '"')
+                    {
+                        inStr = false;
+                    }
+                }
+                else
+                {
+                    if (ch == '"')
+                    {
+                        inStr = true;
+                    }
+                    else if (ch == '{')
+                    {
+                        depth++;
+                    }
+                    else if (ch == '}')
+                    {
+                        depth--;
+                        if (depth < 0) return false;
+                        if (depth == 0 && i < t.Length - 1) return false;
+                    }
+                }
+            }
+            return (!inStr && !esc && depth == 0);
+        }
     }
 }

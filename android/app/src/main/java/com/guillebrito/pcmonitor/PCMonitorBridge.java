@@ -119,7 +119,7 @@ public class PCMonitorBridge {
     private volatile boolean flashlightOn = false;
     private boolean tvIrToggle = false;
     private CameraManager cameraManager;
-    private String torchCameraId;
+    private volatile String torchCameraId;
     private boolean torchCallbackRegistered = false;
     private final CameraManager.TorchCallback torchCallback = new CameraManager.TorchCallback() {
         @Override
@@ -414,7 +414,6 @@ public class PCMonitorBridge {
     private String discoverPcUrlInternal(boolean deepScan) {
         // Priority 0: fixed USB ADB reverse tunnel (never changes with DHCP)
         if (probePcStats(DEFAULT_SERVER_URL, 450)) {
-            setServerUrl(DEFAULT_SERVER_URL);
             return DEFAULT_SERVER_URL;
         }
 
@@ -443,7 +442,9 @@ public class PCMonitorBridge {
 
         String found = probeUrlsParallel(new ArrayList<>(phase1), 700, 6);
         if (found != null) {
-            setServerUrl(found);
+            if (!DEFAULT_SERVER_URL.equals(found)) {
+                setServerUrl(found);
+            }
             return found;
         }
 
@@ -725,7 +726,10 @@ public class PCMonitorBridge {
             @Override
             public void run() {
                 if (!destroyed) {
-                    webView.evaluateJavascript(script, null);
+                    try {
+                        webView.evaluateJavascript(script, null);
+                    } catch (Exception ignored) {
+                    }
                 }
             }
         });
@@ -1150,6 +1154,10 @@ public class PCMonitorBridge {
                     + "\",\"triggerAt\":" + triggerAt
                     + ",\"remainingSec\":" + remSec + "}";
         } catch (Exception e) {
+            try {
+                prefs.edit().putLong(KEY_AC_TIMER_TRIGGER, 0L).commit();
+            } catch (Exception ignored) {
+            }
             return "{\"ok\":false,\"message\":\"No se pudo programar el temporizador\"}";
         }
     }

@@ -71,6 +71,7 @@ namespace PCMonitor
         private int SelectedBtnIndex = -1;
         private bool SuppressBtnEdit = false;
         private bool SuppressRuleEvents = false;
+        private System.Windows.Forms.Timer IconRefreshTimer;
 
         // ==================== VIEW 2: CLIMA Y FÚTBOL ====================
         private Label WfPageTitleLbl;
@@ -426,7 +427,7 @@ namespace PCMonitor
             BtnTargetBox = new TextBox();
             BtnTargetBox.BorderStyle = BorderStyle.None;
             BtnTargetBox.Font = BodyFont;
-            BtnTargetBox.TextChanged += delegate { ApplyEditorToSelected(); };
+            BtnTargetBox.TextChanged += delegate { ApplyEditorToSelected(true); };
             BtnTargetHost = MakeInputHost(InspectorCard, BtnTargetBox, 16, 158, 174, 30);
 
             BtnBrowse = MakeFlatButton(InspectorCard, "Examinar", 196, 158, 74, 30, "secondary");
@@ -441,8 +442,16 @@ namespace PCMonitor
             BtnIconBox = new TextBox();
             BtnIconBox.BorderStyle = BorderStyle.None;
             BtnIconBox.Font = MetaFont;
-            BtnIconBox.TextChanged += delegate { ApplyEditorToSelected(); };
+            BtnIconBox.TextChanged += delegate { ApplyEditorToSelected(true); };
             BtnIconHost = MakeInputHost(InspectorCard, BtnIconBox, 16, 210, 254, 30);
+
+            IconRefreshTimer = new System.Windows.Forms.Timer();
+            IconRefreshTimer.Interval = 250;
+            IconRefreshTimer.Tick += delegate
+            {
+                if (IconRefreshTimer != null) IconRefreshTimer.Stop();
+                SyncDeckCanvas();
+            };
 
             BtnColorCaption = MakeMutedLabel(InspectorCard, "Color", 16, 246, 60, 16);
             BtnColorSwatch = new Panel();
@@ -538,7 +547,7 @@ namespace PCMonitor
             DeckPageSubLbl.Size = new Size(Math.Max(220, totalW - DeckDirtyBar.Width - 16), 20);
             DeckPageDivider.SetBounds(pad, 72, totalW, 1);
 
-            int countX = 560;
+            int countX = (BtnRestoreDefaults != null) ? (BtnRestoreDefaults.Right + 8) : 560;
             int countW = Math.Max(80, pad + totalW - countX);
             DeckCountLbl.SetBounds(countX, 91, countW, 18);
 
@@ -628,6 +637,7 @@ namespace PCMonitor
 
         private void LoadButtonsFromConfig()
         {
+            if (IconRefreshTimer != null) IconRefreshTimer.Stop();
             WorkingButtons = AppConfig.GetCustomButtonsSnapshot();
             SelectedBtnIndex = WorkingButtons.Count > 0 ? 0 : -1;
             if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
@@ -670,7 +680,7 @@ namespace PCMonitor
                     BtnKindBadge.Text = "NINGUNO";
                     BtnTargetBox.Enabled = false;
                     BtnTargetHost.Visible = true;
-                    BtnTargetHost.Size = new Size(174, 28);
+                    BtnTargetHost.Size = new Size(174, 30);
                     BtnBrowse.Enabled = false;
                     BtnBrowse.Visible = true;
                     BtnConfigureFree.Visible = false;
@@ -759,7 +769,7 @@ namespace PCMonitor
                 BtnBrowse.Visible = false;
                 BtnBrowse.Enabled = false;
                 BtnTargetHost.Visible = true;
-                BtnTargetHost.Size = new Size(254, 28);
+                BtnTargetHost.Size = new Size(254, 30);
                 BtnTargetBox.Enabled = true;
                 BtnKindBadge.Text = "MACRO";
             }
@@ -768,7 +778,7 @@ namespace PCMonitor
                 BtnTargetLbl.Text = isBuiltin ? "Destino (integrado)" : "Destino (.exe o URL)";
                 BtnConfigureFree.Visible = false;
                 BtnTargetHost.Visible = true;
-                BtnTargetHost.Size = new Size(174, 28);
+                BtnTargetHost.Size = new Size(174, 30);
                 BtnBrowse.Visible = true;
                 BtnTargetBox.Enabled = !isBuiltin;
                 BtnBrowse.Enabled = !isBuiltin;
@@ -870,6 +880,11 @@ namespace PCMonitor
 
         private void ApplyEditorToSelected()
         {
+            ApplyEditorToSelected(false);
+        }
+
+        private void ApplyEditorToSelected(bool debounceIconRefresh)
+        {
             if (SuppressBtnEdit) return;
             int idx = SelectedBtnIndex;
             if (idx < 0 || idx >= WorkingButtons.Count) return;
@@ -893,6 +908,8 @@ namespace PCMonitor
                 return;
             }
 
+            string prevId = b.Id ?? "";
+            string prevKind = b.Kind ?? "";
             string prevIcon = b.Icon ?? "";
             string prevTarget = b.Target ?? "";
 
@@ -963,14 +980,28 @@ namespace PCMonitor
             int mIdx = BtnMonitorCombo.SelectedIndex;
             b.Monitor = (mIdx == 1) ? "primary" : ((mIdx == 2) ? "secondary" : "auto");
 
-            if (!string.Equals(prevIcon, b.Icon ?? "", StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(prevTarget, b.Target ?? "", StringComparison.OrdinalIgnoreCase))
-            {
-                if (DeckCanvas != null) DeckCanvas.InvalidateIconCacheKey(b.Id, prevIcon, prevTarget, b.Kind);
-            }
+            bool iconKeyChanged =
+                !string.Equals(prevId, b.Id ?? "", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(prevKind, b.Kind ?? "", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(prevIcon, b.Icon ?? "", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(prevTarget, b.Target ?? "", StringComparison.OrdinalIgnoreCase);
 
             SetDeckDirty(true);
-            SyncDeckCanvas();
+            if (debounceIconRefresh && iconKeyChanged && IconRefreshTimer != null)
+            {
+                if (DeckCanvas != null) DeckCanvas.RemoveIconCacheKey(prevId, prevIcon, prevTarget, prevKind);
+                IconRefreshTimer.Stop();
+                IconRefreshTimer.Start();
+            }
+            else
+            {
+                if (iconKeyChanged && DeckCanvas != null)
+                {
+                    DeckCanvas.InvalidateIconCacheKey(prevId, prevIcon, prevTarget, prevKind);
+                }
+                if (IconRefreshTimer != null) IconRefreshTimer.Stop();
+                SyncDeckCanvas();
+            }
             UpdateDeckCountText("Cambios sin guardar");
         }
 
@@ -1259,6 +1290,7 @@ namespace PCMonitor
             AppConfig.SetCustomButtons(toSave);
             if (AppConfig.Save(Program.BaseDir))
             {
+                if (IconRefreshTimer != null) IconRefreshTimer.Stop();
                 Program.InvalidateStatsCache();
                 if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
                 SetDeckDirty(false);
@@ -1538,7 +1570,8 @@ namespace PCMonitor
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<WidgetManager.CityOption> results = WidgetManager.SearchCities(q);
-                if (this.IsDisposed || this.Disposing) return;
+                if (results == null) results = new List<WidgetManager.CityOption>();
+                if (this.IsDisposed || this.Disposing || !this.IsHandleCreated) return;
                 try
                 {
                     this.BeginInvoke(new MethodInvoker(delegate
@@ -1571,6 +1604,13 @@ namespace PCMonitor
                         }
                         else
                         {
+                            if (!WeatherAutoToggle.Checked)
+                            {
+                                SelectedCityName = "";
+                                SelectedCityLat = "";
+                                SelectedCityLon = "";
+                                LastCitySearchQuery = "";
+                            }
                             WeatherFeedbackLbl.Text = "Sin resultados para '" + q + "'.";
                         }
                     }));

@@ -94,24 +94,32 @@ namespace PCMonitor
         private static readonly object GeoLock = new object();
         private static bool HasReady = false;
         private static byte[] CachedJsonBytes = Encoding.UTF8.GetBytes("{\"ready\":false}");
-        private static byte[] CachedJsonGzipBytes = GzipBytes(Encoding.UTF8.GetBytes("{\"ready\":false}"));
+        private static byte[] CachedJsonGzipBytes = null;
+        private static bool CachedJsonGzipUsed = false;
         private static string City = "Tucumán";
         private static string Lat = "-26.816";
         private static string Lon = "-65.2154";
         private static bool GeoLoaded = false;
         private static volatile bool WeatherDirty = false;
 
-        private static byte[] GzipBytes(byte[] raw)
+        private static byte[] GzipIfSmaller(byte[] raw, out bool usedGzip)
         {
-            if (raw == null || raw.Length == 0) return new byte[0];
+            usedGzip = false;
+            if (raw == null || raw.Length < 1024) return null;
             using (MemoryStream gzMs = new MemoryStream())
             {
                 using (GZipStream gz = new GZipStream(gzMs, CompressionMode.Compress, true))
                 {
                     gz.Write(raw, 0, raw.Length);
                 }
-                return gzMs.ToArray();
+                byte[] compressed = gzMs.ToArray();
+                if (compressed.Length > 0 && compressed.Length < raw.Length)
+                {
+                    usedGzip = true;
+                    return compressed;
+                }
             }
+            return null;
         }
 
         public class CityOption
@@ -198,50 +206,7 @@ namespace PCMonitor
 
         private static bool IsPlausibleJsonObject(string s)
         {
-            if (string.IsNullOrEmpty(s)) return false;
-            string t = s.Trim();
-            if (t.Length < 2 || t[0] != '{' || t[t.Length - 1] != '}') return false;
-
-            int depth = 0;
-            bool inStr = false;
-            bool esc = false;
-            for (int i = 0; i < t.Length; i++)
-            {
-                char ch = t[i];
-                if (inStr)
-                {
-                    if (esc)
-                    {
-                        esc = false;
-                    }
-                    else if (ch == '\\')
-                    {
-                        esc = true;
-                    }
-                    else if (ch == '"')
-                    {
-                        inStr = false;
-                    }
-                }
-                else
-                {
-                    if (ch == '"')
-                    {
-                        inStr = true;
-                    }
-                    else if (ch == '{')
-                    {
-                        depth++;
-                    }
-                    else if (ch == '}')
-                    {
-                        depth--;
-                        if (depth < 0) return false;
-                        if (depth == 0 && i < t.Length - 1) return false;
-                    }
-                }
-            }
-            return (!inStr && !esc && depth == 0);
+            return JsonMini.IsPlausibleJsonObject(s);
         }
 
         private static string FetchUrl(string url)
@@ -461,6 +426,7 @@ namespace PCMonitor
             string smtArg2Schedule = "null";
             string smtAllFixtures = "null";
             string arg2Board = "null";
+            Dictionary<string, List<string>> extraFavByTeam = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             List<string> extraFavSchedules = new List<string>();
             string lastFavScheduleSig = null;
             DateTime lastFavScheduleUtc = DateTime.MinValue;
@@ -665,34 +631,74 @@ namespace PCMonitor
                         List<FavScheduleSpec> favSpecs = ResolveExtraFavTeamSchedules(favTeamsNow);
                         if (favSpecs.Count == 0)
                         {
+                            extraFavByTeam.Clear();
                             extraFavSchedules = new List<string>();
                             lastFavScheduleSig = curFavSig;
                             lastFavScheduleUtc = DateTime.UtcNow;
                         }
                         else
                         {
+                            HashSet<string> activeIds = new HashSet<string>(StringComparer.Ordinal);
                             List<string> favUrls = new List<string>();
+                            List<string> favUrlTeamIds = new List<string>();
                             for (int f = 0; f < favSpecs.Count; f++)
                             {
                                 FavScheduleSpec spec = favSpecs[f];
+                                activeIds.Add(spec.TeamId);
                                 favUrls.Add("https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/" + spec.TeamId + "/schedule?fixture=true");
+                                favUrlTeamIds.Add(spec.TeamId);
                                 if (!string.IsNullOrEmpty(spec.LeagueSlug) && spec.LeagueSlug != "all")
                                 {
                                     favUrls.Add("https://site.api.espn.com/apis/site/v2/sports/soccer/" + spec.LeagueSlug + "/teams/" + spec.TeamId + "/schedule");
+                                    favUrlTeamIds.Add(spec.TeamId);
                                 }
                             }
+
+                            List<string> staleIds = new List<string>();
+                            foreach (string existingId in extraFavByTeam.Keys)
+                            {
+                                if (!activeIds.Contains(existingId)) staleIds.Add(existingId);
+                            }
+                            for (int s = 0; s < staleIds.Count; s++) extraFavByTeam.Remove(staleIds[s]);
+
                             string[] favRes = FetchUrlsParallel(favUrls, 6);
-                            List<string> newExtraFav = new List<string>();
+                            Dictionary<string, List<string>> fetchedByTeam = new Dictionary<string, List<string>>(StringComparer.Ordinal);
                             for (int i = 0; i < favRes.Length; i++)
                             {
                                 if (IsPlausibleJsonObject(favRes[i]))
                                 {
-                                    newExtraFav.Add("{\"tag\":\"FAV\",\"data\":" + favRes[i] + "}");
+                                    string tid = favUrlTeamIds[i];
+                                    List<string> bucket;
+                                    if (!fetchedByTeam.TryGetValue(tid, out bucket))
+                                    {
+                                        bucket = new List<string>();
+                                        fetchedByTeam[tid] = bucket;
+                                    }
+                                    bucket.Add("{\"tag\":\"FAV\",\"data\":" + favRes[i] + "}");
                                 }
                             }
-                            if (newExtraFav.Count > 0)
+                            foreach (KeyValuePair<string, List<string>> kv in fetchedByTeam)
                             {
-                                extraFavSchedules = newExtraFav;
+                                extraFavByTeam[kv.Key] = kv.Value;
+                            }
+
+                            List<string> rebuilt = new List<string>();
+                            bool allPresent = true;
+                            for (int f = 0; f < favSpecs.Count; f++)
+                            {
+                                List<string> teamEntries;
+                                if (extraFavByTeam.TryGetValue(favSpecs[f].TeamId, out teamEntries))
+                                {
+                                    rebuilt.AddRange(teamEntries);
+                                }
+                                else
+                                {
+                                    allPresent = false;
+                                }
+                            }
+                            extraFavSchedules = rebuilt;
+                            if (allPresent)
+                            {
                                 lastFavScheduleSig = curFavSig;
                                 lastFavScheduleUtc = DateTime.UtcNow;
                             }
@@ -921,12 +927,14 @@ namespace PCMonitor
 
                     string freshJson = sb.ToString();
                     byte[] freshBytes = Encoding.UTF8.GetBytes(freshJson);
-                    byte[] freshGzip = GzipBytes(freshBytes);
+                    bool freshGzUsed;
+                    byte[] freshGzip = GzipIfSmaller(freshBytes, out freshGzUsed);
                     lock (LockObj)
                     {
                         HasReady = true;
                         CachedJsonBytes = freshBytes;
                         CachedJsonGzipBytes = freshGzip;
+                        CachedJsonGzipUsed = freshGzUsed;
                     }
                 }
                 catch { }
@@ -942,16 +950,23 @@ namespace PCMonitor
             }
         }
 
-        public static byte[] GetCachedWidgetsBytes(bool gzip)
+        public static byte[] GetCachedWidgetsBytes(bool acceptGzip, out bool usedGzip)
         {
             if (DemoSimulator.Enabled)
             {
                 byte[] demoBytes = Encoding.UTF8.GetBytes(DemoSimulator.BuildWidgetsJson());
-                return gzip ? GzipBytes(demoBytes) : demoBytes;
+                if (acceptGzip)
+                {
+                    byte[] demoGz = GzipIfSmaller(demoBytes, out usedGzip);
+                    if (usedGzip && demoGz != null) return demoGz;
+                }
+                usedGzip = false;
+                return demoBytes;
             }
             lock (LockObj)
             {
-                return gzip ? CachedJsonGzipBytes : CachedJsonBytes;
+                usedGzip = (acceptGzip && CachedJsonGzipUsed && CachedJsonGzipBytes != null);
+                return usedGzip ? CachedJsonGzipBytes : CachedJsonBytes;
             }
         }
 

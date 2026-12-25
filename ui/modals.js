@@ -515,7 +515,7 @@
     function renderDeckButtonsForCurrentMode() {
       lastCustomButtonsSig = '';
       if (Array.isArray(lastCustomButtonsList) && lastCustomButtonsList.length) {
-        applyCustomButtons(lastCustomButtonsList);
+        applyCustomButtons(lastCustomButtonsList, true);
       }
     }
 
@@ -1036,34 +1036,55 @@
     }
 
     const BUILTIN_NATIVE_ICON_IDS = new Set(['stremio', 'ytmusic', 'discord', 'taskmgr', 'explorer', 'calc', 'notepad', 'whatsapp', 'preset_whatsapp']);
+    const DECK_BUTTONS_CACHE_KEY = 'pcmon_deck_buttons_v1';
+    let lastCustomIconsSig = '';
 
     function ensureBuiltinNativeIcon(el, key) {
       if (!el || !BUILTIN_NATIVE_ICON_IDS.has(key)) return;
       const existingImg = el.querySelector('img.sd-builtin-icon');
       const svg = el.querySelector('svg');
+      const cached = (typeof getCachedIconDataUrl === 'function') ? getCachedIconDataUrl(key) : '';
       if (existingImg) {
-        if (existingImg.complete && existingImg.naturalWidth > 0) {
+        if (cached && existingImg.getAttribute('src') !== cached) {
+          if (typeof applyButtonIconImgState === 'function') {
+            applyButtonIconImgState(existingImg, cached);
+          } else {
+            existingImg.dataset.iconMode = 'cache';
+            existingImg.src = cached;
+            existingImg.style.display = '';
+            if (svg) svg.style.display = 'none';
+          }
+        } else if (existingImg.complete && existingImg.naturalWidth > 0) {
           existingImg.style.display = '';
           if (svg) svg.style.display = 'none';
         }
         return;
       }
-      const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(key)));
-      if (!src) return;
       const img = document.createElement('img');
       img.className = 'sd-app-icon sd-builtin-icon';
       img.setAttribute('data-icon-id', key);
       img.alt = '';
-      img.style.display = 'none';
+      if (cached) {
+        img.dataset.iconMode = 'cache';
+        img.src = cached;
+        img.style.display = '';
+        if (svg) svg.style.display = 'none';
+      } else {
+        img.style.display = 'none';
+        if (svg) svg.style.display = '';
+      }
       img.onload = function () {
         img.style.display = '';
         if (svg) svg.style.display = 'none';
       };
       img.onerror = function () {
+        if (typeof handleButtonIconError === 'function') {
+          handleButtonIconError(img);
+          return;
+        }
         img.style.display = 'none';
         if (svg) svg.style.display = '';
       };
-      img.src = src;
       el.insertBefore(img, svg || el.firstChild);
     }
 
@@ -1082,37 +1103,38 @@
       el.style.setProperty('--bc-glow', `rgba(${r}, ${g}, ${b}, 0.10)`);
     }
 
+    function buildCachedAppIconHtml(iconId, extraClass, fallbackSvg) {
+      const safeId = escMd(iconId);
+      const cached = (typeof getCachedIconDataUrl === 'function') ? getCachedIconDataUrl(iconId) : '';
+      const cls = extraClass ? ('sd-app-icon ' + extraClass) : 'sd-app-icon';
+      const onLoadJs = "this.style.display=''; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='none';";
+      const onErrJs = "if(typeof handleButtonIconError==='function'){handleButtonIconError(this);}else{this.style.display='none'; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='';}";
+      if (cached) {
+        const hiddenSvg = fallbackSvg.replace('<svg ', '<svg style="display:none;" ');
+        return `<img class="${cls}" data-icon-id="${safeId}" data-icon-mode="cache" src="${cached}" alt="" onload="${onLoadJs}" onerror="${onErrJs}" />${hiddenSvg}`;
+      }
+      return `<img class="${cls}" data-icon-id="${safeId}" alt="" style="display:none;" onload="${onLoadJs}" onerror="${onErrJs}" />${fallbackSvg}`;
+    }
+
     function buildCustomButtonIconHtml(btn) {
       const rawIcon = String(btn.icon || '').trim().replace(/^["']+|["']+$/g, '');
       const iconKey = String(rawIcon || btn.id || '').trim().toLowerCase();
       const kindLc = String(btn.kind || '').toLowerCase();
       if (BUILTIN_NATIVE_ICON_IDS.has(iconKey)) {
-        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(iconKey)));
         const fallbackSvg = PRESET_ICON_SVGS[iconKey] || (iconKey === 'preset_whatsapp' ? PRESET_ICON_SVGS.whatsapp : APP_FALLBACK_SVG);
-        if (src) {
-          return `<img class="sd-app-icon sd-builtin-icon" data-icon-id="${escMd(iconKey)}" src="${escMd(src)}" alt="" style="display:none;" onload="this.style.display=''; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='none';" onerror="this.style.display='none'; const n=this.nextElementSibling; if(n && n.tagName && n.tagName.toLowerCase()==='svg') n.style.display='';" />${fallbackSvg}`;
-        }
-        return fallbackSvg;
+        return buildCachedAppIconHtml(iconKey, 'sd-builtin-icon', fallbackSvg);
       }
       if (PRESET_ICON_SVGS[iconKey]) return PRESET_ICON_SVGS[iconKey];
       if (rawIcon && (/^[a-z]:[\\/]/i.test(rawIcon) || /\.(exe|ico|png|dll|lnk)$/i.test(rawIcon))) {
-        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id)));
-        const fallbackExpr = (kindLc === 'macro') ? 'PRESET_ICON_SVGS.macro' : 'APP_FALLBACK_SVG';
-        if (src) {
-          return `<img class="sd-app-icon" src="${escMd(src)}" alt="" onerror="this.style.display='none'; this.insertAdjacentHTML('afterend', ${fallbackExpr});" />`;
-        }
-        return (kindLc === 'macro') ? PRESET_ICON_SVGS.macro : APP_FALLBACK_SVG;
+        const fallbackSvg = (kindLc === 'macro') ? PRESET_ICON_SVGS.macro : APP_FALLBACK_SVG;
+        return buildCachedAppIconHtml(btn.id, '', fallbackSvg);
       }
       if (rawIcon && rawIcon.length <= 4) {
         return `<span style="font-size:clamp(18px,5.2vh,24px); line-height:1; color:inherit;">${escMd(rawIcon)}</span>`;
       }
       if (kindLc === 'macro') return PRESET_ICON_SVGS.macro;
       if (kindLc === 'app') {
-        const src = safeHttpUrl(apiUrl('/api/icon/custom?id=' + encodeURIComponent(btn.id)));
-        if (src) {
-          return `<img class="sd-app-icon" src="${escMd(src)}" alt="" onerror="this.style.display='none'; this.insertAdjacentHTML('afterend', APP_FALLBACK_SVG);" />`;
-        }
-        return APP_FALLBACK_SVG;
+        return buildCachedAppIconHtml(btn.id, '', APP_FALLBACK_SVG);
       }
       if (btn.kind === 'url') {
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
@@ -1120,14 +1142,23 @@
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>';
     }
 
-    function applyCustomButtons(buttons) {
+    function applyCustomButtons(buttons, fromLocalCache) {
       if (!Array.isArray(buttons) || !buttons.length) return;
       lastCustomButtonsList = buttons;
+      if (!fromLocalCache) {
+        try { localStorage.setItem(DECK_BUTTONS_CACHE_KEY, JSON.stringify(buttons)); } catch (e) {}
+      }
       const container = document.getElementById('deckButtons');
       if (!container) return;
+      const iconSig = buttons.map(b => [b.id, b.kind, b.target, b.icon || ''].join(':')).join('|');
+      const iconsChanged = !fromLocalCache && !!lastCustomIconsSig && iconSig !== lastCustomIconsSig;
+      if (!fromLocalCache) lastCustomIconsSig = iconSig;
       const isCollapsed = (typeof playerCollapsed !== 'undefined' && !!playerCollapsed);
       const sig = buttons.map(b => [b.id, b.label, b.kind, b.target, b.enabled ? 1 : 0, b.icon || '', b.monitor || '', b.color || '', b.collapsedOnly ? 1 : 0].join(':')).join('|') + '#' + (isCollapsed ? 'C' : 'E');
-      if (sig === lastCustomButtonsSig) return;
+      if (sig === lastCustomButtonsSig) {
+        if (iconsChanged && typeof syncSwgohIconSrc === 'function') syncSwgohIconSrc(true);
+        return;
+      }
       lastCustomButtonsSig = sig;
 
       const enabledList = buttons.filter(b => b && b.id && b.enabled !== false);
@@ -1192,8 +1223,28 @@
       const rows = Math.max(3, Math.ceil(visibleList.length / cols));
       container.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
       bindDiscordLongPress();
+      if (typeof syncSwgohIconSrc === 'function') {
+        syncSwgohIconSrc(iconsChanged);
+      }
       if (lastStatsData && currentPageIdx === 1) renderPage1Stats(lastStatsData);
     }
+
+    (function bootCachedDeckButtons() {
+      try {
+        const raw = localStorage.getItem(DECK_BUTTONS_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) {
+            applyCustomButtons(parsed, true);
+            return;
+          }
+        }
+      } catch (e) {}
+      Object.keys(builtinDeckNodes).forEach(function (key) {
+        ensureBuiltinNativeIcon(builtinDeckNodes[key], key);
+      });
+      if (typeof syncSwgohIconSrc === 'function') syncSwgohIconSrc(false);
+    })();
 
     // ==================== FEATURE #5: HOLD-TO-CONFIRM POWER ACTIONS ====================
     (function initPowerHoldButtons() {
@@ -1490,7 +1541,7 @@
         const uid = String(p.id || '');
         const name = String(p.name || 'Usuario');
         const initial = name.charAt(0).toUpperCase();
-        const avatarUrl = String(p.avatar || '').trim();
+        const avatarUrl = safeHttpUrl(p.avatar);
         const speaking = !!p.speaking;
         const vol = (typeof p.volume === 'number') ? p.volume : 100;
         const localMute = !!p.localMute;
@@ -2208,8 +2259,8 @@
       document.getElementById('stadiumAwayName').textContent = (away.team && (away.team.shortDisplayName || away.team.displayName)) || 'Visitante';
       document.getElementById('stadiumScore').textContent = `${hScore} - ${aScore}`;
 
-      const hLogo = getCompLogo(home);
-      const aLogo = getCompLogo(away);
+      const hLogo = safeHttpUrl(getCompLogo(home));
+      const aLogo = safeHttpUrl(getCompLogo(away));
       const hImg = document.getElementById('stadiumHomeLogo');
       const aImg = document.getElementById('stadiumAwayLogo');
       if (hImg) {

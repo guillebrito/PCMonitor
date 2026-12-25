@@ -54,8 +54,8 @@ $RunningProcs = Get-Process PCMonitor -ErrorAction SilentlyContinue
 if ($RunningProcs) {
     try {
         $AdbPreCmd = Get-Command adb -ErrorAction SilentlyContinue
-        $AdbPre = if ($AdbPreCmd) { $AdbPreCmd.Source } else { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' }
-        if (-not (Test-Path $AdbPre)) { $AdbPre = 'C:\Android\Sdk\platform-tools\adb.exe' }
+        $AdbPre = if ($AdbPreCmd) { $AdbPreCmd.Source } elseif (-not [string]::IsNullOrEmpty($env:ANDROID_HOME)) { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' } else { '' }
+        if ([string]::IsNullOrEmpty($AdbPre) -or -not (Test-Path $AdbPre)) { $AdbPre = 'C:\Android\Sdk\platform-tools\adb.exe' }
         if (Test-Path $AdbPre) {
             $AdbPreArgs = @()
             if ($Device) { $AdbPreArgs += '-s', $Device }
