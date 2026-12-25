@@ -117,6 +117,7 @@ namespace PCMonitor
         private static long LastSampleTsMs = 0;
         private static DateTime NextSampleUtc = DateTime.UtcNow.AddSeconds(20);
         private static RecentSample LastLiveSample = null;
+        private static string CachedHistoryTailJson = null;
         private static bool Initialized = false;
 
         private static string HistoryPath
@@ -355,6 +356,7 @@ namespace PCMonitor
                 PruneRetentionLocked(nowUtc, nowLocal);
                 LastSampleTsMs = sample.Ts;
                 LastLiveSample = sample;
+                CachedHistoryTailJson = null;
                 SaveLocked();
             }
 
@@ -443,6 +445,7 @@ namespace PCMonitor
                     Days.Clear();
                     LastSampleTsMs = 0;
                     LastLiveSample = null;
+                    CachedHistoryTailJson = null;
                     SaveLocked();
                     return "{\"ok\":true}";
                 }
@@ -533,133 +536,140 @@ namespace PCMonitor
             {
                 if (PruneRetentionLocked(DateTime.UtcNow, DateTime.Now))
                 {
+                    CachedHistoryTailJson = null;
                     try { SaveLocked(); } catch { }
                 }
-                List<string> dayKeys = new List<string>(Days.Keys);
-                dayKeys.Sort(StringComparer.Ordinal);
-
-                // Daily (last 30 days)
-                int dStart = dayKeys.Count > DailyViewCount ? dayKeys.Count - DailyViewCount : 0;
-                StringBuilder dailySb = new StringBuilder();
-                dailySb.Append("[");
-                for (int i = dStart; i < dayKeys.Count; i++)
+                if (CachedHistoryTailJson == null)
                 {
-                    if (i > dStart) dailySb.Append(",");
-                    DayRecord d = Days[dayKeys[i]];
-                    dailySb.Append("{\"key\":\"").Append(Program.Esc(d.DateKey)).Append("\",");
-                    dailySb.Append("\"label\":\"").Append(Program.Esc(FormatDayLabel(d.DateKey))).Append("\",");
-                    dailySb.Append("\"idle\":").Append(FormatTierViewJson(d.Idle)).Append(",");
-                    dailySb.Append("\"medium\":").Append(FormatTierViewJson(d.Medium)).Append(",");
-                    dailySb.Append("\"high\":").Append(FormatTierViewJson(d.High)).Append("}");
-                }
-                dailySb.Append("]");
+                    List<string> dayKeys = new List<string>(Days.Keys);
+                    dayKeys.Sort(StringComparer.Ordinal);
 
-                // Weekly (last 16 ISO weeks, average of daily averages)
-                Dictionary<string, DayRecord> weekMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
-                Dictionary<string, string> weekLabels = new Dictionary<string, string>(StringComparer.Ordinal);
-                Calendar cal = CultureInfo.InvariantCulture.Calendar;
-                for (int i = 0; i < dayKeys.Count; i++)
-                {
-                    DateTime dt;
-                    if (!DateTime.TryParseExact(dayKeys[i], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt)) continue;
-                    DateTime mon = StartOfIsoWeek(dt);
-                    DateTime sun = mon.AddDays(6);
-                    DateTime thu = mon.AddDays(3);
-                    int isoWeek = cal.GetWeekOfYear(thu, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
-                    string wKey = thu.Year.ToString("0000", CultureInfo.InvariantCulture) + "-W" + isoWeek.ToString("00", CultureInfo.InvariantCulture);
-
-                    DayRecord wRec;
-                    if (!weekMap.TryGetValue(wKey, out wRec))
+                    // Daily (last 30 days)
+                    int dStart = dayKeys.Count > DailyViewCount ? dayKeys.Count - DailyViewCount : 0;
+                    StringBuilder dailySb = new StringBuilder();
+                    dailySb.Append("[");
+                    for (int i = dStart; i < dayKeys.Count; i++)
                     {
-                        wRec = new DayRecord();
-                        wRec.DateKey = wKey;
-                        weekMap[wKey] = wRec;
-                        weekLabels[wKey] = mon.ToString("dd/MM", CultureInfo.InvariantCulture) + "\u2013" + sun.ToString("dd/MM", CultureInfo.InvariantCulture);
+                        if (i > dStart) dailySb.Append(",");
+                        DayRecord d = Days[dayKeys[i]];
+                        dailySb.Append("{\"key\":\"").Append(Program.Esc(d.DateKey)).Append("\",");
+                        dailySb.Append("\"label\":\"").Append(Program.Esc(FormatDayLabel(d.DateKey))).Append("\",");
+                        dailySb.Append("\"idle\":").Append(FormatTierViewJson(d.Idle)).Append(",");
+                        dailySb.Append("\"medium\":").Append(FormatTierViewJson(d.Medium)).Append(",");
+                        dailySb.Append("\"high\":").Append(FormatTierViewJson(d.High)).Append("}");
                     }
-                    DayRecord d = Days[dayKeys[i]];
-                    wRec.Idle.AddAggregateFromDay(d.Idle);
-                    wRec.Medium.AddAggregateFromDay(d.Medium);
-                    wRec.High.AddAggregateFromDay(d.High);
-                }
+                    dailySb.Append("]");
 
-                List<string> weekKeys = new List<string>(weekMap.Keys);
-                weekKeys.Sort(StringComparer.Ordinal);
-                int wStart = weekKeys.Count > WeeklyViewCount ? weekKeys.Count - WeeklyViewCount : 0;
-                StringBuilder weeklySb = new StringBuilder();
-                weeklySb.Append("[");
-                for (int i = wStart; i < weekKeys.Count; i++)
-                {
-                    if (i > wStart) weeklySb.Append(",");
-                    string wk = weekKeys[i];
-                    DayRecord w = weekMap[wk];
-                    weeklySb.Append("{\"key\":\"").Append(Program.Esc(wk)).Append("\",");
-                    weeklySb.Append("\"label\":\"").Append(Program.Esc(weekLabels[wk])).Append("\",");
-                    weeklySb.Append("\"idle\":").Append(FormatTierViewJson(w.Idle)).Append(",");
-                    weeklySb.Append("\"medium\":").Append(FormatTierViewJson(w.Medium)).Append(",");
-                    weeklySb.Append("\"high\":").Append(FormatTierViewJson(w.High)).Append("}");
-                }
-                weeklySb.Append("]");
-
-                // Monthly (average of daily averages)
-                Dictionary<string, DayRecord> monthMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
-                for (int i = 0; i < dayKeys.Count; i++)
-                {
-                    string dk = dayKeys[i];
-                    if (dk.Length < 7) continue;
-                    string mk = dk.Substring(0, 7);
-                    DayRecord mRec;
-                    if (!monthMap.TryGetValue(mk, out mRec))
+                    // Weekly (last 16 ISO weeks, average of daily averages)
+                    Dictionary<string, DayRecord> weekMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
+                    Dictionary<string, string> weekLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+                    Calendar cal = CultureInfo.InvariantCulture.Calendar;
+                    for (int i = 0; i < dayKeys.Count; i++)
                     {
-                        mRec = new DayRecord();
-                        mRec.DateKey = mk;
-                        monthMap[mk] = mRec;
+                        DateTime dt;
+                        if (!DateTime.TryParseExact(dayKeys[i], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt)) continue;
+                        DateTime mon = StartOfIsoWeek(dt);
+                        DateTime sun = mon.AddDays(6);
+                        DateTime thu = mon.AddDays(3);
+                        int isoWeek = cal.GetWeekOfYear(thu, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+                        string wKey = thu.Year.ToString("0000", CultureInfo.InvariantCulture) + "-W" + isoWeek.ToString("00", CultureInfo.InvariantCulture);
+
+                        DayRecord wRec;
+                        if (!weekMap.TryGetValue(wKey, out wRec))
+                        {
+                            wRec = new DayRecord();
+                            wRec.DateKey = wKey;
+                            weekMap[wKey] = wRec;
+                            weekLabels[wKey] = mon.ToString("dd/MM", CultureInfo.InvariantCulture) + "\u2013" + sun.ToString("dd/MM", CultureInfo.InvariantCulture);
+                        }
+                        DayRecord d = Days[dayKeys[i]];
+                        wRec.Idle.AddAggregateFromDay(d.Idle);
+                        wRec.Medium.AddAggregateFromDay(d.Medium);
+                        wRec.High.AddAggregateFromDay(d.High);
                     }
-                    DayRecord d = Days[dk];
-                    mRec.Idle.AddAggregateFromDay(d.Idle);
-                    mRec.Medium.AddAggregateFromDay(d.Medium);
-                    mRec.High.AddAggregateFromDay(d.High);
-                }
 
-                List<string> monthKeys = new List<string>(monthMap.Keys);
-                monthKeys.Sort(StringComparer.Ordinal);
-                int mStart = monthKeys.Count > RetentionMonths ? monthKeys.Count - RetentionMonths : 0;
-                StringBuilder monthlySb = new StringBuilder();
-                monthlySb.Append("[");
-                for (int i = mStart; i < monthKeys.Count; i++)
-                {
-                    if (i > mStart) monthlySb.Append(",");
-                    DayRecord m = monthMap[monthKeys[i]];
-                    monthlySb.Append("{\"key\":\"").Append(Program.Esc(m.DateKey)).Append("\",");
-                    monthlySb.Append("\"label\":\"").Append(Program.Esc(FormatMonthLabel(m.DateKey))).Append("\",");
-                    monthlySb.Append("\"idle\":").Append(FormatTierViewJson(m.Idle)).Append(",");
-                    monthlySb.Append("\"medium\":").Append(FormatTierViewJson(m.Medium)).Append(",");
-                    monthlySb.Append("\"high\":").Append(FormatTierViewJson(m.High)).Append("}");
-                }
-                monthlySb.Append("]");
+                    List<string> weekKeys = new List<string>(weekMap.Keys);
+                    weekKeys.Sort(StringComparer.Ordinal);
+                    int wStart = weekKeys.Count > WeeklyViewCount ? weekKeys.Count - WeeklyViewCount : 0;
+                    StringBuilder weeklySb = new StringBuilder();
+                    weeklySb.Append("[");
+                    for (int i = wStart; i < weekKeys.Count; i++)
+                    {
+                        if (i > wStart) weeklySb.Append(",");
+                        string wk = weekKeys[i];
+                        DayRecord w = weekMap[wk];
+                        weeklySb.Append("{\"key\":\"").Append(Program.Esc(wk)).Append("\",");
+                        weeklySb.Append("\"label\":\"").Append(Program.Esc(weekLabels[wk])).Append("\",");
+                        weeklySb.Append("\"idle\":").Append(FormatTierViewJson(w.Idle)).Append(",");
+                        weeklySb.Append("\"medium\":").Append(FormatTierViewJson(w.Medium)).Append(",");
+                        weeklySb.Append("\"high\":").Append(FormatTierViewJson(w.High)).Append("}");
+                    }
+                    weeklySb.Append("]");
 
-                // Recent (newest first for table)
-                StringBuilder recentSb = new StringBuilder();
-                recentSb.Append("[");
-                for (int i = Recent.Count - 1; i >= 0; i--)
-                {
-                    if (i < Recent.Count - 1) recentSb.Append(",");
-                    recentSb.Append(FormatSampleJson(Recent[i]));
+                    // Monthly (average of daily averages)
+                    Dictionary<string, DayRecord> monthMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
+                    for (int i = 0; i < dayKeys.Count; i++)
+                    {
+                        string dk = dayKeys[i];
+                        if (dk.Length < 7) continue;
+                        string mk = dk.Substring(0, 7);
+                        DayRecord mRec;
+                        if (!monthMap.TryGetValue(mk, out mRec))
+                        {
+                            mRec = new DayRecord();
+                            mRec.DateKey = mk;
+                            monthMap[mk] = mRec;
+                        }
+                        DayRecord d = Days[dk];
+                        mRec.Idle.AddAggregateFromDay(d.Idle);
+                        mRec.Medium.AddAggregateFromDay(d.Medium);
+                        mRec.High.AddAggregateFromDay(d.High);
+                    }
+
+                    List<string> monthKeys = new List<string>(monthMap.Keys);
+                    monthKeys.Sort(StringComparer.Ordinal);
+                    int mStart = monthKeys.Count > RetentionMonths ? monthKeys.Count - RetentionMonths : 0;
+                    StringBuilder monthlySb = new StringBuilder();
+                    monthlySb.Append("[");
+                    for (int i = mStart; i < monthKeys.Count; i++)
+                    {
+                        if (i > mStart) monthlySb.Append(",");
+                        DayRecord m = monthMap[monthKeys[i]];
+                        monthlySb.Append("{\"key\":\"").Append(Program.Esc(m.DateKey)).Append("\",");
+                        monthlySb.Append("\"label\":\"").Append(Program.Esc(FormatMonthLabel(m.DateKey))).Append("\",");
+                        monthlySb.Append("\"idle\":").Append(FormatTierViewJson(m.Idle)).Append(",");
+                        monthlySb.Append("\"medium\":").Append(FormatTierViewJson(m.Medium)).Append(",");
+                        monthlySb.Append("\"high\":").Append(FormatTierViewJson(m.High)).Append("}");
+                    }
+                    monthlySb.Append("]");
+
+                    // Recent (newest first for table)
+                    StringBuilder recentSb = new StringBuilder();
+                    recentSb.Append("[");
+                    for (int i = Recent.Count - 1; i >= 0; i--)
+                    {
+                        if (i < Recent.Count - 1) recentSb.Append(",");
+                        recentSb.Append(FormatSampleJson(Recent[i]));
+                    }
+                    recentSb.Append("]");
+
+                    StringBuilder tailSb = new StringBuilder();
+                    tailSb.Append("\"current\":").Append(LastLiveSample != null ? FormatSampleJson(LastLiveSample) : "null").Append(",");
+                    tailSb.Append("\"daily\":").Append(dailySb.ToString()).Append(",");
+                    tailSb.Append("\"weekly\":").Append(weeklySb.ToString()).Append(",");
+                    tailSb.Append("\"monthly\":").Append(monthlySb.ToString()).Append(",");
+                    tailSb.Append("\"recent\":").Append(recentSb.ToString());
+                    tailSb.Append("}");
+                    CachedHistoryTailJson = tailSb.ToString();
                 }
-                recentSb.Append("]");
 
                 int nextSec = (int)Math.Max(0, Math.Round((NextSampleUtc - DateTime.UtcNow).TotalSeconds));
-
-                StringBuilder sb = new StringBuilder();
+                StringBuilder sb = new StringBuilder(CachedHistoryTailJson.Length + 128);
                 sb.Append("{\"ok\":true,");
                 sb.Append("\"sampleIntervalMin\":5,");
                 sb.Append("\"lastSampleTs\":").Append(LastSampleTsMs.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append("\"nextSampleInSec\":").Append(nextSec.ToString(CultureInfo.InvariantCulture)).Append(",");
-                sb.Append("\"current\":").Append(LastLiveSample != null ? FormatSampleJson(LastLiveSample) : "null").Append(",");
-                sb.Append("\"daily\":").Append(dailySb.ToString()).Append(",");
-                sb.Append("\"weekly\":").Append(weeklySb.ToString()).Append(",");
-                sb.Append("\"monthly\":").Append(monthlySb.ToString()).Append(",");
-                sb.Append("\"recent\":").Append(recentSb.ToString());
-                sb.Append("}");
+                sb.Append(CachedHistoryTailJson);
                 return sb.ToString();
             }
         }
@@ -817,6 +827,7 @@ namespace PCMonitor
             Days.Clear();
             LastSampleTsMs = 0;
             LastLiveSample = null;
+            CachedHistoryTailJson = null;
 
             try
             {

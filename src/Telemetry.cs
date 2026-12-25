@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.IO.MemoryMappedFiles;
 using System.Management;
 using System.Net.NetworkInformation;
@@ -660,6 +661,8 @@ namespace PCMonitor
             bool eaOpen = false;
             bool ubiOpen = false;
             HashSet<string> activeCustom = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            StringBuilder winClassSb = new StringBuilder(64);
+            StringBuilder winTitleSb = new StringBuilder(256);
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
@@ -699,9 +702,10 @@ namespace PCMonitor
                     int len = GetWindowTextLength(hWnd);
                     if (len > 0)
                     {
-                        StringBuilder sb = new StringBuilder(len + 1);
-                        GetWindowText(hWnd, sb, sb.Capacity);
-                        if (sb.ToString().IndexOf("YouTube Music", StringComparison.OrdinalIgnoreCase) >= 0)
+                        winTitleSb.Clear();
+                        if (winTitleSb.Capacity < len + 1) winTitleSb.EnsureCapacity(len + 1);
+                        GetWindowText(hWnd, winTitleSb, winTitleSb.Capacity);
+                        if (winTitleSb.ToString().IndexOf("YouTube Music", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             ytOpen = true;
                         }
@@ -736,16 +740,17 @@ namespace PCMonitor
                 }
                 else if ((!settingsOpen && settingsPids.Count > 0) || !xboxOpen)
                 {
-                    StringBuilder cb = new StringBuilder(64);
-                    if (GetClassName(hWnd, cb, cb.Capacity) > 0 &&
-                        string.Equals(cb.ToString(), "ApplicationFrameWindow", StringComparison.OrdinalIgnoreCase))
+                    winClassSb.Clear();
+                    if (GetClassName(hWnd, winClassSb, winClassSb.Capacity) > 0 &&
+                        string.Equals(winClassSb.ToString(), "ApplicationFrameWindow", StringComparison.OrdinalIgnoreCase))
                     {
                         int len = GetWindowTextLength(hWnd);
                         if (len > 0)
                         {
-                            StringBuilder sb = new StringBuilder(len + 1);
-                            GetWindowText(hWnd, sb, sb.Capacity);
-                            string title = sb.ToString().Trim();
+                            winTitleSb.Clear();
+                            if (winTitleSb.Capacity < len + 1) winTitleSb.EnsureCapacity(len + 1);
+                            GetWindowText(hWnd, winTitleSb, winTitleSb.Capacity);
+                            string title = winTitleSb.ToString().Trim();
                             if (!settingsOpen && settingsPids.Count > 0 && !IsIconic(hWnd) &&
                                 (string.Equals(title, "Configuración", StringComparison.OrdinalIgnoreCase) ||
                                  string.Equals(title, "Settings", StringComparison.OrdinalIgnoreCase)))
@@ -1304,31 +1309,56 @@ namespace PCMonitor
             return "NVIDIA: " + (nv ? "OK" : "No") + "   |   Afterburner: " + (ab.Count > 0 ? "OK" : "No") + "   |   USB: " + UsbPhoneWatcher.GetStatusText();
         }
 
-        public static string GetStatsJsonCached()
+        public static byte[] GetStatsBytesCached(bool acceptGzip, out bool usedGzip)
         {
             DateTime now = DateTime.UtcNow;
             long genAtStart;
             lock (StatsCacheLock)
             {
-                if (!string.IsNullOrEmpty(CachedStatsJson) && (now - CachedStatsUtc).TotalMilliseconds < 250.0)
+                if (CachedStatsUtf8 != null && (now - CachedStatsUtc).TotalMilliseconds < 250.0)
                 {
                     StatsCacheHits++;
-                    return CachedStatsJson;
+                    usedGzip = (acceptGzip && CachedStatsGzipUsed && CachedStatsGzip != null);
+                    return usedGzip ? CachedStatsGzip : CachedStatsUtf8;
                 }
                 StatsCacheMisses++;
                 genAtStart = StatsCacheGen;
             }
 
             string fresh = BuildStatsJson();
+            byte[] utf8 = Encoding.UTF8.GetBytes(fresh);
+            byte[] gz = null;
+            bool gzOk = false;
+            if (utf8.Length >= 1024)
+            {
+                using (MemoryStream gzMs = new MemoryStream())
+                {
+                    using (GZipStream gzStream = new GZipStream(gzMs, CompressionMode.Compress, true))
+                    {
+                        gzStream.Write(utf8, 0, utf8.Length);
+                    }
+                    byte[] compressed = gzMs.ToArray();
+                    if (compressed.Length < utf8.Length)
+                    {
+                        gz = compressed;
+                        gzOk = true;
+                    }
+                }
+            }
+
             lock (StatsCacheLock)
             {
                 if (StatsCacheGen == genAtStart)
                 {
                     CachedStatsJson = fresh;
+                    CachedStatsUtf8 = utf8;
+                    CachedStatsGzip = gz;
+                    CachedStatsGzipUsed = gzOk;
                     CachedStatsUtc = DateTime.UtcNow;
                 }
             }
-            return fresh;
+            usedGzip = (acceptGzip && gzOk && gz != null);
+            return usedGzip ? gz : utf8;
         }
 
         public static string BuildStatsJson()

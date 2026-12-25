@@ -966,7 +966,7 @@ namespace PCMonitor
             if (!string.Equals(prevIcon, b.Icon ?? "", StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(prevTarget, b.Target ?? "", StringComparison.OrdinalIgnoreCase))
             {
-                if (DeckCanvas != null) DeckCanvas.InvalidateIconCache();
+                if (DeckCanvas != null) DeckCanvas.InvalidateIconCacheKey(b.Id, prevIcon, prevTarget, b.Kind);
             }
 
             SetDeckDirty(true);

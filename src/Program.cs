@@ -53,6 +53,9 @@ namespace PCMonitor
         // 250ms /api/stats frame cache
         private static readonly object StatsCacheLock = new object();
         private static string CachedStatsJson = "";
+        private static byte[] CachedStatsUtf8 = null;
+        private static byte[] CachedStatsGzip = null;
+        private static bool CachedStatsGzipUsed = false;
         private static DateTime CachedStatsUtc = DateTime.MinValue;
         private static long StatsCacheGen = 0;
         private static long StatsCacheHits = 0;
@@ -249,7 +252,11 @@ namespace PCMonitor
             {
                 StatsCacheGen++;
                 CachedStatsUtc = DateTime.MinValue;
+                CachedStatsUtf8 = null;
+                CachedStatsGzip = null;
+                CachedStatsGzipUsed = false;
             }
+            AppConfig.InvalidateClientConfigCache();
         }
 
         private static void UpdateCachedUiVersion()
@@ -2065,8 +2072,9 @@ namespace PCMonitor
                                 LastClientPage = pg;
                             }
                             TouchClient();
-                            string json = GetStatsJsonCached();
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
+                            bool useGzip;
+                            byte[] payload = GetStatsBytesCached(acceptGzip, out useGzip);
+                            WriteHttpResponse(stream, "200 OK", "application/json; charset=utf-8", payload, useGzip, keepAlive, 0, allowedOrigin);
                         }
                         else if (path == "/api/diag")
                         {

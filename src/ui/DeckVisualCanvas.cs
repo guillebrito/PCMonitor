@@ -166,6 +166,21 @@ namespace PCMonitor
             this.Invalidate();
         }
 
+        public void InvalidateIconCacheKey(string id, string icon, string target, string kind)
+        {
+            string key = (id ?? "") + "|" + (icon ?? "") + "|" + (target ?? "") + "|" + (kind ?? "");
+            Bitmap existing;
+            if (IconCache.TryGetValue(key, out existing))
+            {
+                IconCache.Remove(key);
+                if (existing != null)
+                {
+                    try { existing.Dispose(); } catch { }
+                }
+            }
+            this.Invalidate();
+        }
+
         private void ClearIconCache()
         {
             foreach (KeyValuePair<string, Bitmap> kv in IconCache)
@@ -424,6 +439,10 @@ namespace PCMonitor
                 }
             }
 
+            if (IconCache.Count >= 64)
+            {
+                ClearIconCache();
+            }
             IconCache[key] = loaded;
             return loaded;
         }

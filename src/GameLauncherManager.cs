@@ -30,6 +30,8 @@ namespace PCMonitor
             public string RemoteCover = "";  // Remote fallback URL (Steam CDN)
             public long SizeBytes = 0;
             public long LastPlayed = 0;      // Unix seconds (Steam LastPlayed or recent_games.json)
+            public string NormalizedDirPrefix = "";
+            public string CleanExeName = "";
         }
 
         public class RunningGameInfo
@@ -83,6 +85,10 @@ namespace PCMonitor
 
         private static readonly object IconCacheLock = new object();
         private static readonly Dictionary<string, byte[]> ExtractedIconCache = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly object PidPathCacheLock = new object();
+        private static readonly Dictionary<uint, string> PidPathCache = new Dictionary<uint, string>();
+        private static readonly Dictionary<uint, string> PidProcNameCache = new Dictionary<uint, string>();
 
         private static string RecentGamesPath
         {
@@ -762,7 +768,27 @@ namespace PCMonitor
             Dictionary<string, GameEntry> map = new Dictionary<string, GameEntry>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < list.Count; i++)
             {
-                if (!map.ContainsKey(list[i].Id)) map[list[i].Id] = list[i];
+                GameEntry g = list[i];
+                g.NormalizedDirPrefix = "";
+                g.CleanExeName = "";
+                if (!string.IsNullOrEmpty(g.InstallDir))
+                {
+                    string norm = g.InstallDir.Replace('/', '\\').TrimEnd('\\');
+                    if (norm.Length > 3) g.NormalizedDirPrefix = norm + "\\";
+                }
+                if (!string.IsNullOrEmpty(g.ExePath))
+                {
+                    try
+                    {
+                        string fn = Path.GetFileName(g.ExePath);
+                        if (!string.IsNullOrEmpty(fn) && !IsJunkExeName(fn))
+                        {
+                            g.CleanExeName = Path.GetFileNameWithoutExtension(g.ExePath);
+                        }
+                    }
+                    catch { }
+                }
+                if (!map.ContainsKey(g.Id)) map[g.Id] = g;
             }
 
             lock (LibraryLock)
@@ -822,29 +848,27 @@ namespace PCMonitor
 
             if (candidateProcs != null && candidateProcs.Count > 0 && games.Count > 0)
             {
-                // Precompute normalized InstallDir prefixes and exact exe names
-                string[] dirPrefixes = new string[games.Count];
-                string[] exeNames = new string[games.Count];
-                for (int g = 0; g < games.Count; g++)
+                // Prune vanished PIDs from PidPathCache to prevent unbounded growth and stale PID reuse
+                lock (PidPathCacheLock)
                 {
-                    string d = games[g].InstallDir;
-                    if (!string.IsNullOrEmpty(d))
+                    List<uint> deadPids = null;
+                    foreach (KeyValuePair<uint, string> entry in PidProcNameCache)
                     {
-                        string norm = d.Replace('/', '\\').TrimEnd('\\');
-                        if (norm.Length > 3) dirPrefixes[g] = norm + "\\";
-                    }
-                    string ex = games[g].ExePath;
-                    if (!string.IsNullOrEmpty(ex))
-                    {
-                        try
+                        string curName;
+                        if (!candidateProcs.TryGetValue(entry.Key, out curName) ||
+                            !string.Equals(curName, entry.Value, StringComparison.OrdinalIgnoreCase))
                         {
-                            string fn = Path.GetFileName(ex);
-                            if (!string.IsNullOrEmpty(fn) && !IsJunkExeName(fn))
-                            {
-                                exeNames[g] = Path.GetFileNameWithoutExtension(ex);
-                            }
+                            if (deadPids == null) deadPids = new List<uint>();
+                            deadPids.Add(entry.Key);
                         }
-                        catch { }
+                    }
+                    if (deadPids != null)
+                    {
+                        for (int i = 0; i < deadPids.Count; i++)
+                        {
+                            PidPathCache.Remove(deadPids[i]);
+                            PidProcNameCache.Remove(deadPids[i]);
+                        }
                     }
                 }
 
@@ -854,7 +878,32 @@ namespace PCMonitor
                     if (string.IsNullOrEmpty(procName) || IgnoredRunningProcNames.Contains(procName)) continue;
                     if (IsJunkExeName(procName + ".exe")) continue;
 
-                    string imgPath = TryGetProcessImagePath(kv.Key);
+                    string imgPath;
+                    bool cacheHit = false;
+                    lock (PidPathCacheLock)
+                    {
+                        string cachedName;
+                        if (PidProcNameCache.TryGetValue(kv.Key, out cachedName) &&
+                            string.Equals(cachedName, procName, StringComparison.OrdinalIgnoreCase) &&
+                            PidPathCache.TryGetValue(kv.Key, out imgPath))
+                        {
+                            cacheHit = true;
+                        }
+                        else
+                        {
+                            imgPath = null;
+                        }
+                    }
+                    if (!cacheHit)
+                    {
+                        imgPath = TryGetProcessImagePath(kv.Key);
+                        lock (PidPathCacheLock)
+                        {
+                            PidPathCache[kv.Key] = imgPath;
+                            PidProcNameCache[kv.Key] = procName;
+                        }
+                    }
+
                     string matchedId = null;
                     string matchedPlat = null;
 
@@ -866,7 +915,7 @@ namespace PCMonitor
 
                         for (int g = 0; g < games.Count; g++)
                         {
-                            string pfx = dirPrefixes[g];
+                            string pfx = games[g].NormalizedDirPrefix;
                             if (!string.IsNullOrEmpty(pfx) && imgPath.StartsWith(pfx, StringComparison.OrdinalIgnoreCase))
                             {
                                 matchedId = games[g].Id;
@@ -880,7 +929,7 @@ namespace PCMonitor
                     {
                         for (int g = 0; g < games.Count; g++)
                         {
-                            string exName = exeNames[g];
+                            string exName = games[g].CleanExeName;
                             if (!string.IsNullOrEmpty(exName) && string.Equals(exName, procName, StringComparison.OrdinalIgnoreCase))
                             {
                                 matchedId = games[g].Id;
@@ -898,6 +947,14 @@ namespace PCMonitor
                         info.Platform = matchedPlat ?? "";
                         found.Add(info);
                     }
+                }
+            }
+            else
+            {
+                lock (PidPathCacheLock)
+                {
+                    if (PidPathCache.Count > 0) PidPathCache.Clear();
+                    if (PidProcNameCache.Count > 0) PidProcNameCache.Clear();
                 }
             }
 
@@ -927,6 +984,18 @@ namespace PCMonitor
                 games = new List<GameEntry>(CachedGames);
             }
 
+            Dictionary<string, long> recentSnap;
+            lock (RecentLock)
+            {
+                recentSnap = new Dictionary<string, long>(LoadRecentGamesLocked(), StringComparer.OrdinalIgnoreCase);
+            }
+
+            HashSet<string> runningSnap;
+            lock (RunningLock)
+            {
+                runningSnap = new HashSet<string>(RunningGameIds, StringComparer.OrdinalIgnoreCase);
+            }
+
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"ok\":true,");
             sb.Append("\"games\":[");
@@ -935,9 +1004,10 @@ namespace PCMonitor
                 GameEntry g = games[i];
                 if (i > 0) sb.Append(",");
                 bool hasLocalCover = !string.IsNullOrEmpty(g.CoverPath) || !string.IsNullOrEmpty(g.IconExePath);
-                long recentTs = GetRecentLaunchTs(g.Id);
+                long recentTs = 0;
+                if (!string.IsNullOrEmpty(g.Id)) recentSnap.TryGetValue(g.Id, out recentTs);
                 long lastPlayed = Math.Max(g.LastPlayed, recentTs);
-                bool isRun = IsGameRunning(g.Id);
+                bool isRun = !string.IsNullOrEmpty(g.Id) && runningSnap.Contains(g.Id);
                 sb.Append("{\"id\":\"").Append(Program.Esc(g.Id))
                   .Append("\",\"title\":\"").Append(Program.Esc(g.Title))
                   .Append("\",\"platform\":\"").Append(Program.Esc(g.Platform))

@@ -506,13 +506,21 @@
         else if (idx === 3 && typeof updatePipMediaUI === 'function') updatePipMediaUI(lastStatsData.media, lastStatsData.audio);
       }
       if (idx === 2) {
+        if (typeof startClockTimer === 'function') startClockTimer();
+        if (typeof syncAutoRotateUI === 'function') syncAutoRotateUI();
         if (typeof flushFutbolRenderIfDirty === 'function') flushFutbolRenderIfDirty();
+        if (IS_NATIVE_APK && pcOfflineMode && typeof standaloneState !== 'undefined' && standaloneState.historyTs === 0 && typeof pollWidgets === 'function') {
+          pollWidgets();
+        }
         if (typeof updateClock === 'function') {
           updateClock();
           if (typeof syncMatchListScrollAnchor === 'function') {
             requestAnimationFrame(() => syncMatchListScrollAnchor());
           }
         }
+      } else if (prev === 2) {
+        if (typeof stopClockTimer === 'function') stopClockTimer();
+        if (typeof stopAutoRotateTimer === 'function') stopAutoRotateTimer();
       }
       if (idx === 0 && typeof schedulePoll === 'function') {
         schedulePoll(true);
@@ -827,8 +835,7 @@
       return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
     }
 
-    let audioHubDevTimer = null;
-    let audioHubSessTimer = null;
+    let audioHubTimer = null;
     let lastAudioDevsSig = '';
     let lastMixerSessSig = '';
     let mixerDraggingProc = null;
@@ -843,16 +850,14 @@
       lastMixerSessSig = '';
       loadAudioHubDevices(false);
       loadAudioHubSessions(false);
-      clearInterval(audioHubDevTimer);
-      clearInterval(audioHubSessTimer);
-      audioHubDevTimer = setInterval(() => {
+      clearInterval(audioHubTimer);
+      audioHubTimer = setInterval(() => {
         if (appHidden || document.hidden || pcOfflineMode) return;
-        if (modal.classList.contains('open')) loadAudioHubDevices(true);
-      }, 2000);
-      audioHubSessTimer = setInterval(() => {
-        if (appHidden || document.hidden || pcOfflineMode) return;
-        if (modal.classList.contains('open')) loadAudioHubSessions(true);
-      }, 2500);
+        if (modal.classList.contains('open')) {
+          loadAudioHubDevices(true);
+          loadAudioHubSessions(true);
+        }
+      }, 2200);
     }
 
     function refreshAudioHubNow() {
@@ -865,10 +870,8 @@
     function closeAudioHubModal() {
       const modal = document.getElementById('audioHubModal');
       if (modal) modal.classList.remove('open');
-      clearInterval(audioHubDevTimer);
-      clearInterval(audioHubSessTimer);
-      audioHubDevTimer = null;
-      audioHubSessTimer = null;
+      clearInterval(audioHubTimer);
+      audioHubTimer = null;
       mixerDraggingProc = null;
     }
 
@@ -1380,12 +1383,17 @@
         badge.textContent = d.activeApp ? d.activeApp.toUpperCase() : 'ACTIVO';
         badge.className = 'pill live';
 
-        const calc = computeRollingFpsStats(sessionFpsSamples);
-        const avgV = (d.fpsAvg !== null && d.fpsAvg > 0) ? Math.round(d.fpsAvg) : calc.avg;
-        const minV = (d.fpsMin !== null && d.fpsMin > 0) ? Math.round(d.fpsMin) : calc.min;
-        const maxV = (d.fpsMax !== null && d.fpsMax > 0) ? Math.round(d.fpsMax) : calc.max;
-        const p1V  = (d.fps1Low !== null && d.fps1Low > 0) ? Math.round(d.fps1Low) : calc.p1;
-        const p01V = (d.fps01Low !== null && d.fps01Low > 0) ? Math.round(d.fps01Low) : calc.p01;
+        const needCalc = !(d.fpsAvg !== null && d.fpsAvg > 0 &&
+          d.fpsMin !== null && d.fpsMin > 0 &&
+          d.fpsMax !== null && d.fpsMax > 0 &&
+          d.fps1Low !== null && d.fps1Low > 0 &&
+          d.fps01Low !== null && d.fps01Low > 0);
+        const calc = needCalc ? computeRollingFpsStats(sessionFpsSamples) : null;
+        const avgV = (d.fpsAvg !== null && d.fpsAvg > 0) ? Math.round(d.fpsAvg) : (calc ? calc.avg : null);
+        const minV = (d.fpsMin !== null && d.fpsMin > 0) ? Math.round(d.fpsMin) : (calc ? calc.min : null);
+        const maxV = (d.fpsMax !== null && d.fpsMax > 0) ? Math.round(d.fpsMax) : (calc ? calc.max : null);
+        const p1V  = (d.fps1Low !== null && d.fps1Low > 0) ? Math.round(d.fps1Low) : (calc ? calc.p1 : null);
+        const p01V = (d.fps01Low !== null && d.fps01Low > 0) ? Math.round(d.fps01Low) : (calc ? calc.p01 : null);
 
         document.getElementById('fpsAvg').textContent = avgV !== null ? avgV : '--';
         document.getElementById('fpsMin').textContent = minV !== null ? minV : '--';
@@ -1509,8 +1517,6 @@
             el.classList.toggle('is-open', !!d.apps.custom[idKey]);
           });
         }
-        if (typeof updateLauncherIndicators === 'function') updateLauncherIndicators(d.apps);
-        if (typeof updateRunningGameIndicators === 'function') updateRunningGameIndicators(d.runningGames);
       }
       const dcBtn = document.getElementById('btn-discord');
       if (dcBtn) {
@@ -1617,8 +1623,8 @@
       inFlight = true;
       let statsTimer = null;
       try {
-        const statsUrl = apiUrl('/api/stats?page=' + encodeURIComponent(currentPageIdx));
-        if (!statsUrl) throw new Error('PC URL empty');
+        const statsPath = '/api/stats?page=' + encodeURIComponent(currentPageIdx);
+        if (!apiUrl(statsPath)) throw new Error('PC URL empty');
         let fetchOpts = { cache: 'no-store' };
         if (typeof AbortController !== 'undefined') {
           const ac = new AbortController();
@@ -1626,7 +1632,7 @@
           statsTimer = setTimeout(() => { try { ac.abort(); } catch (_) {} }, abortMs);
           fetchOpts.signal = ac.signal;
         }
-        const res = await apiFetch('/api/stats?page=' + encodeURIComponent(currentPageIdx), fetchOpts);
+        const res = await apiFetch(statsPath, fetchOpts);
         if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const d = await res.json();

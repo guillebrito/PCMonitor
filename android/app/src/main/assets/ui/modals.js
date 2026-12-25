@@ -389,6 +389,10 @@
 
     function applyEcoModeUI() {
       document.body.classList.toggle('eco-mode', ecoModeOn);
+      if (ecoModeOn) {
+        const pg = document.getElementById('pager');
+        if (pg) pg.style.transform = 'translate(0px, 0px)';
+      }
       const btn = document.getElementById('ecoModeBtn');
       if (btn) {
         btn.classList.toggle('on', ecoModeOn);
@@ -414,7 +418,7 @@
       if (appHidden || document.hidden) return;
       const pg = document.getElementById('pager');
       if (!pg) return;
-      if (currentPageIdx === 3) {
+      if (ecoModeOn || currentPageIdx === 3) {
         pg.style.transform = 'translate(0px, 0px)';
         return;
       }
@@ -471,12 +475,14 @@
         clearTimeout(widgetsPollTimer);
         widgetsPollTimer = null;
         if (typeof stopClockTimer === 'function') stopClockTimer();
+        if (typeof stopAutoRotateTimer === 'function') stopAutoRotateTimer();
         if (pipActiveMode) stopPipMode(true);
       } else {
         if (typeof startClockTimer === 'function') startClockTimer();
         else if (currentPageIdx === 2 && typeof updateClock === 'function') updateClock();
+        if (typeof syncAutoRotateUI === 'function') syncAutoRotateUI();
         if (currentPageIdx === 3) startPipMode();
-    schedulePoll(true);
+        schedulePoll(true);
         if (typeof pollWidgets === 'function') pollWidgets();
       }
     }
@@ -1582,11 +1588,10 @@
       modal.classList.add('open');
       renderDiscordModal(lastDiscordData);
       refreshDiscordDetails();
-      clearInterval(discordModalPollTimer);
-      discordModalPollTimer = setInterval(() => {
-        if (appHidden || document.hidden || pcOfflineMode) return;
-        if (modal.classList.contains('open')) refreshDiscordDetails();
-      }, 1500);
+      if (discordModalPollTimer) {
+        clearInterval(discordModalPollTimer);
+        discordModalPollTimer = null;
+      }
     }
 
     function closeDiscordModal() {
@@ -1746,6 +1751,7 @@
       if (!modal) return;
       updateGamesSortBtn();
       modal.classList.add('open');
+      if (lastStatsData && lastStatsData.apps) updateLauncherIndicators(lastStatsData.apps);
       loadGamesLibrary();
     }
 
@@ -2094,6 +2100,7 @@
     // ==================== FEATURE #10: STADIUM MODE OVERLAY ====================
     let stadiumMatchId = null;
     let stadiumLastScoreSig = '';
+    let stadiumLastRenderSig = '';
     let stadiumControlsTimer = null;
 
     function findMatchByIdInWidgets(w, matchId) {
@@ -2128,6 +2135,7 @@
       if (!matchId) return;
       stadiumMatchId = String(matchId);
       stadiumLastScoreSig = '';
+      stadiumLastRenderSig = '';
       const overlay = document.getElementById('stadiumOverlay');
       if (!overlay) return;
       overlay.classList.add('open');
@@ -2138,6 +2146,7 @@
     function closeStadiumMode() {
       stadiumMatchId = null;
       stadiumLastScoreSig = '';
+      stadiumLastRenderSig = '';
       stadiumEventsOpen = false;
       const drawer = document.getElementById('stadiumEventsDrawer');
       if (drawer) drawer.classList.remove('open');
@@ -2185,6 +2194,14 @@
       const hScore = (isLive || isPost) ? String(getCompScore(home)) : '-';
       const aScore = (isLive || isPost) ? String(getCompScore(away)) : '-';
       const scoreSig = hScore + '-' + aScore;
+      const watched = isMatchWatched(stadiumMatchId, ev);
+      const detailsCount = Array.isArray(comp.details) ? comp.details.length : 0;
+      const renderSig = String(found.id) + '|' + String(found.tag || '') + '|' + scoreSig + '|' + st.state + '|' + String(st.shortDetail || '') + '|' + (watched ? '1' : '0') + '|' + detailsCount;
+      if (renderSig === stadiumLastRenderSig) {
+        if (stadiumEventsOpen) refreshStadiumEventsDrawer(found, comp);
+        return;
+      }
+      stadiumLastRenderSig = renderSig;
 
       document.getElementById('stadiumTourneyTag').textContent = found.tag || 'PARTIDO';
       document.getElementById('stadiumHomeName').textContent = (home.team && (home.team.shortDisplayName || home.team.displayName)) || 'Local';
@@ -2195,8 +2212,22 @@
       const aLogo = getCompLogo(away);
       const hImg = document.getElementById('stadiumHomeLogo');
       const aImg = document.getElementById('stadiumAwayLogo');
-      if (hImg) { hImg.src = hLogo || ''; hImg.style.display = hLogo ? 'block' : 'none'; }
-      if (aImg) { aImg.src = aLogo || ''; aImg.style.display = aLogo ? 'block' : 'none'; }
+      if (hImg) {
+        const nextH = hLogo || '';
+        if (hImg.getAttribute('data-src') !== nextH) {
+          hImg.setAttribute('data-src', nextH);
+          hImg.src = nextH;
+        }
+        hImg.style.display = nextH ? 'block' : 'none';
+      }
+      if (aImg) {
+        const nextA = aLogo || '';
+        if (aImg.getAttribute('data-src') !== nextA) {
+          aImg.setAttribute('data-src', nextA);
+          aImg.src = nextA;
+        }
+        aImg.style.display = nextA ? 'block' : 'none';
+      }
 
       const pill = document.getElementById('stadiumClockPill');
       if (pill) {
@@ -2214,7 +2245,6 @@
 
       const wBtn = document.getElementById('stadiumWatchBtn');
       if (wBtn) {
-        const watched = isMatchWatched(stadiumMatchId, ev);
         wBtn.classList.toggle('on', watched);
         wBtn.textContent = watched ? 'Alertas ON' : 'Alertas';
       }
@@ -2580,6 +2610,8 @@
 
     // ==================== LAUNCHER ACTIVE INDICATORS (GAMES MODAL) ====================
     function updateLauncherIndicators(apps) {
+      const modal = document.getElementById('gamesModal');
+      if (!modal || !modal.classList.contains('open')) return;
       document.querySelectorAll('#gamesModal .gl-btn[data-app]').forEach(btn => {
         const k = btn.getAttribute('data-app');
         btn.classList.toggle('is-active', !!(apps && apps[k]));
@@ -2594,6 +2626,8 @@
         });
       }
       runningGameIdSet = next;
+      const modal = document.getElementById('gamesModal');
+      if (!modal || !modal.classList.contains('open')) return;
       document.querySelectorAll('#gamesScroll .game-card[data-game-id]').forEach(card => {
         const gid = card.getAttribute('data-game-id');
         card.classList.toggle('is-running', !!(gid && runningGameIdSet.has(gid)));
@@ -2788,9 +2822,7 @@
       closeTempDataModal();
       syncTempHistoryPills();
       modal.classList.add('open');
-      loadTempHistory().then(() => {
-        requestAnimationFrame(() => { if (thData) renderTempHistory(); });
-      });
+      loadTempHistory(true);
     }
 
     function closeTempHistoryModal() {
@@ -2837,7 +2869,7 @@
       }
     });
 
-    async function loadTempHistory() {
+    async function loadTempHistory(deferRaf) {
       const chart = document.getElementById('thChartWrap');
       const table = document.getElementById('thTableWrap');
       if (!thData && chart) {
@@ -2848,7 +2880,11 @@
         const d = await res.json();
         if (d && d.ok) {
           thData = d;
-          renderTempHistory();
+          if (deferRaf) {
+            requestAnimationFrame(() => { if (thData) renderTempHistory(); });
+          } else {
+            renderTempHistory();
+          }
         } else if (chart) {
           chart.innerHTML = '<div class="th-empty">No se pudo leer el historial térmico.</div>';
         }
@@ -3193,7 +3229,10 @@
       }
 
       renderTempHistoryChart(list, thSensor);
-      renderTempHistoryTableOnly();
+      const dataModal = document.getElementById('tempDataModal');
+      if (dataModal && dataModal.classList.contains('open')) {
+        renderTempHistoryTableOnly();
+      }
     }
 
     async function triggerManualTempSample() {

@@ -374,6 +374,7 @@ namespace PCMonitor
                     ResetMatchesLocked();
                 }
             }
+            AppConfig.InvalidateClientConfigCache();
             Program.InvalidateStatsCache();
         }
 
@@ -468,6 +469,7 @@ namespace PCMonitor
                     return "{\"ok\":false,\"error\":\"Evento no soportado: " + Program.Esc(kind) + "\"}";
                 }
             }
+            AppConfig.InvalidateClientConfigCache();
             Program.InvalidateStatsCache();
             return "{\"ok\":true,\"event\":\"" + Program.Esc(kind) + "\",\"message\":\"" + Program.Esc(msg) + "\"}";
         }
@@ -480,6 +482,7 @@ namespace PCMonitor
                 DiscordOpen = !DiscordOpen;
                 openNow = DiscordOpen;
             }
+            AppConfig.InvalidateClientConfigCache();
             Program.InvalidateStatsCache();
             return openNow;
         }
@@ -557,7 +560,8 @@ namespace PCMonitor
                     DemoActiveChannelName = chName;
                     DiscordInVoice = true;
                     DiscordOpen = true;
-                    Program.InvalidateStatsCache();
+                    AppConfig.InvalidateClientConfigCache();
+            Program.InvalidateStatsCache();
                     return "{\"ok\":true,\"channelId\":\"" + Program.Esc(targetCid) + "\",\"channelName\":\"" + Program.Esc(chName) + "\",\"message\":\"Demo: Unido a " + Program.Esc(chName) + "\"}";
                 }
                 if (c == "mute")

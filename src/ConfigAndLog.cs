@@ -108,7 +108,17 @@ namespace PCMonitor
 
         private static readonly object ButtonsLock = new object();
         private static readonly object SaveLock = new object();
+        private static readonly object ClientConfigCacheLock = new object();
+        private static string CachedClientConfigJson = null;
         public static List<CustomButtonConfig> CustomButtons = CreateDefaultButtons();
+
+        public static void InvalidateClientConfigCache()
+        {
+            lock (ClientConfigCacheLock)
+            {
+                CachedClientConfigJson = null;
+            }
+        }
 
         private static string LastBaseDir = "";
 
@@ -145,6 +155,7 @@ namespace PCMonitor
             {
                 CustomButtons = CreateDefaultButtons();
             }
+            InvalidateClientConfigCache();
         }
 
         public static List<CustomButtonConfig> GetCustomButtonsSnapshot()
@@ -174,6 +185,7 @@ namespace PCMonitor
                 }
                 CustomButtons = copy;
             }
+            InvalidateClientConfigCache();
         }
 
         public static CustomButtonConfig FindCustomButton(string id)
@@ -356,6 +368,10 @@ namespace PCMonitor
             {
                 AppLogger.LogError("AppConfig.Load", ex);
             }
+            finally
+            {
+                InvalidateClientConfigCache();
+            }
         }
 
         public static bool Save(string baseDir)
@@ -441,7 +457,11 @@ namespace PCMonitor
                     ok = false;
                 }
             }
-            if (ok) Program.InvalidateStatsCache();
+            if (ok)
+            {
+                InvalidateClientConfigCache();
+                Program.InvalidateStatsCache();
+            }
             return ok;
         }
 
@@ -476,6 +496,11 @@ namespace PCMonitor
 
         public static string BuildClientConfigJson()
         {
+            lock (ClientConfigCacheLock)
+            {
+                if (CachedClientConfigJson != null) return CachedClientConfigJson;
+            }
+
             string[] teams = GetFavoriteTeamsList();
             string[] alertTeams = GetAlertTeamsList();
             StringBuilder sb = new StringBuilder();
@@ -541,7 +566,12 @@ namespace PCMonitor
                   .Append("}");
             }
             sb.Append("]}");
-            return sb.ToString();
+            string result = sb.ToString();
+            lock (ClientConfigCacheLock)
+            {
+                CachedClientConfigJson = result;
+            }
+            return result;
         }
 
         private static int FindKeyValueStart(string json, string key)

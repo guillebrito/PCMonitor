@@ -51,7 +51,7 @@
     }
     let clockTimer = null;
     function startClockTimer() {
-      if (appHidden || document.hidden) return;
+      if (appHidden || document.hidden || currentPageIdx !== 2) return;
       updateClock();
       if (!clockTimer) {
         clockTimer = setInterval(updateClock, 1000);
@@ -636,14 +636,21 @@
       return liveTabs;
     }
 
+    function stopAutoRotateTimer() {
+      if (autoRotateTimer) {
+        clearInterval(autoRotateTimer);
+        autoRotateTimer = null;
+      }
+    }
+
     function syncAutoRotateUI() {
       const btn = document.getElementById('autoRotBtn');
       if (btn) {
         btn.classList.toggle('on', autoRotateOn);
         btn.textContent = '↻';
       }
-      if (autoRotateTimer) { clearInterval(autoRotateTimer); autoRotateTimer = null; }
-      if (autoRotateOn) {
+      stopAutoRotateTimer();
+      if (autoRotateOn && !appHidden && !document.hidden && currentPageIdx === 2) {
         autoRotateTimer = setInterval(() => {
           // Skip while hidden or off Screen 3 or while user is browsing TORNEOS
           if (appHidden || document.hidden || currentPageIdx !== 2 || activeFutbolTab === 'torneos') return;
@@ -2878,7 +2885,19 @@
       return pts;
     }
 
+    let collectEventsCacheSig = '';
+    let collectEventsCacheMap = {};
+
     function collectEventsForTab(w, tab) {
+      const cacheSig = String((w && w.updatedAt) || 0) + '|' + (Array.isArray(configuredFavTeamsNorm) ? configuredFavTeamsNorm.join(',') : '');
+      if (cacheSig !== collectEventsCacheSig) {
+        collectEventsCacheSig = cacheSig;
+        collectEventsCacheMap = {};
+      }
+      if (Object.prototype.hasOwnProperty.call(collectEventsCacheMap, tab)) {
+        return collectEventsCacheMap[tab];
+      }
+
       const lists = w && w.futbolLists ? w.futbolLists : null;
       const arg1Set = new Set(Array.isArray(w && w.arg1TeamIds) ? w.arg1TeamIds.map(String) : []);
       const seenIds = new Set();
@@ -2929,6 +2948,7 @@
           pushGroup(lists[tab], null);
         }
       }
+      collectEventsCacheMap[tab] = out;
       return out;
     }
 
@@ -4316,6 +4336,20 @@
       };
     }
 
+    function eventHasTeamId(ev, targetId) {
+      const comps = ev && ev.competitions;
+      if (!Array.isArray(comps)) return false;
+      for (let i = 0; i < comps.length; i++) {
+        const c = comps[i] && comps[i].competitors;
+        if (!Array.isArray(c)) continue;
+        for (let j = 0; j < c.length; j++) {
+          const tid = c[j] && c[j].team && c[j].team.id;
+          if (String(tid || '') === targetId) return true;
+        }
+      }
+      return false;
+    }
+
     async function fetchStandaloneHistoryAndTeams() {
       const s = standaloneState;
       const [bLpf, bFix, sArg2, sFix] = await Promise.all([
@@ -4401,7 +4435,7 @@
         }
       }
 
-      const fetched = await mapLimit(histTasks, 6, async (t) => {
+      const fetched = await mapLimit(histTasks, 4, async (t) => {
         const d = await safeNativeJson(t.url);
         return (d && Array.isArray(d.events) && d.events.length) ? { list: t.list, tag: t.tag, arg1Only: !!t.arg1Only, data: d } : null;
       });
@@ -4469,18 +4503,18 @@
             const d = await safeNativeJson('https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/scoreboard');
             if (d) s.arg2Board = d;
             s.arg2Live = !!(s.arg2Board && Array.isArray(s.arg2Board.events) && s.arg2Board.events.some(ev =>
-              boardHasLiveEvent({ events: [ev] }) && JSON.stringify(ev).includes('"17814"')
+              boardHasLiveEvent({ events: [ev] }) && eventHasTeamId(ev, '17814')
             ));
           });
         }
 
-        tasks.push(mapLimit(boardJobs, 6, fn => fn()));
+        tasks.push(mapLimit(boardJobs, 4, fn => fn()));
         await Promise.all(tasks);
         if (doFullSweep) s.fullSweepTs = Date.now();
 
         const immediatePayload = buildStandaloneWidgetsPayload(geo.city);
         const needHistory = (s.historyTs === 0 || (Date.now() - s.historyTs) >= 900000);
-        if (needHistory) {
+        if (needHistory && currentPageIdx === 2) {
           // Render live boards immediately on first cold start, then backfill history & team schedules in background
           if (s.historyTs === 0 && immediatePayload.ready) {
             lastWidgetsUpdatedAt = immediatePayload.updatedAt;
@@ -4521,7 +4555,7 @@
         const past = slug === 'arg.1' ? 9 : 2;
         const future = slug === 'arg.1' ? 4 : 3;
         const dates = extractCalendarDatesFromBoard(mainBoard, past, future);
-        const resArr = await mapLimit(dates, 5, ymd => safeNativeJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`));
+        const resArr = await mapLimit(dates, 4, ymd => safeNativeJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`));
         resArr.forEach(d => { if (d && Array.isArray(d.events) && d.events.length) extraBoards.push(d); });
       }
       if (!extraBoards.length && (slug === 'uefa.champions' || slug === 'uefa.europa')) {
@@ -4534,7 +4568,7 @@
           const matchDay = isUcl ? (dow === 2 || dow === 3) : (dow === 4);
           if (matchDay) dates.push(fmtYmd(dt));
         }
-        const resArr = await mapLimit(dates, 5, ymd => safeNativeJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`));
+        const resArr = await mapLimit(dates, 4, ymd => safeNativeJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`));
         resArr.forEach(d => { if (d && Array.isArray(d.events) && d.events.length) extraBoards.push(d); });
       }
 
