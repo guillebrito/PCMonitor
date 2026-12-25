@@ -50,13 +50,6 @@ namespace PCMonitor
 
         private bool SuppressDemoEvent = false;
 
-        // Local fonts (3 sizes max: 12.5pt, 9.5pt, 8.5pt; 2 weights: Regular/Bold)
-        private Font DemoTitleFont;
-        private Font DemoBodyFont;
-        private Font DemoBodyBoldFont;
-        private Font DemoMetaFont;
-        private Font DemoMetaBoldFont;
-
         private void BuildTabDemo(Panel tab)
         {
             DemoRootTab = tab;
@@ -64,14 +57,6 @@ namespace PCMonitor
             DemoRootTab.BackColor = Palette.Bg;
             DemoRootTab.Padding = new Padding(0);
             DemoAllButtons.Clear();
-
-            DemoTitleFont = new Font("Segoe UI", 12.5f, FontStyle.Bold);
-            DemoBodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            DemoBodyBoldFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            DemoMetaFont = new Font("Segoe UI", 8.5f, FontStyle.Regular);
-            DemoMetaBoldFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-
-            DemoRootTab.Disposed += delegate { DisposeDemoFonts(); };
 
             DemoColumn = new Panel();
             DemoColumn.Location = new Point(24, 24);
@@ -82,14 +67,14 @@ namespace PCMonitor
             // --- Page header ---
             DemoTitleLbl = new Label();
             DemoTitleLbl.Text = "Simulador Demo";
-            DemoTitleLbl.Font = DemoTitleFont;
+            DemoTitleLbl.Font = DisplayFont;
             DemoTitleLbl.ForeColor = Palette.Text;
             DemoTitleLbl.AutoSize = true;
             DemoColumn.Controls.Add(DemoTitleLbl);
 
             DemoSubLbl = new Label();
             DemoSubLbl.Text = "Probá telemetría, voz en Discord, música y partidos en vivo sin tocar datos reales.";
-            DemoSubLbl.Font = DemoBodyFont;
+            DemoSubLbl.Font = BodyFont;
             DemoSubLbl.ForeColor = Palette.Muted;
             DemoSubLbl.AutoSize = false;
             DemoColumn.Controls.Add(DemoSubLbl);
@@ -101,7 +86,7 @@ namespace PCMonitor
 
             // --- Card 1: Estado del simulador ---
             DemoStateCard = new CardPanel();
-            DemoStateCard.CornerRadius = 12;
+            DemoStateCard.CornerRadius = Palette.CardRadius;
             DemoStateCard.BorderThickness = 1;
             DemoStateCard.BackColor = Palette.Card;
             DemoStateCard.FillColor = Palette.Card;
@@ -110,27 +95,27 @@ namespace PCMonitor
 
             DemoStateHeadingLbl = new Label();
             DemoStateHeadingLbl.Text = "ESTADO DEL SIMULADOR";
-            DemoStateHeadingLbl.Font = DemoMetaBoldFont;
+            DemoStateHeadingLbl.Font = MetaBoldFont;
             DemoStateHeadingLbl.ForeColor = Palette.Muted;
             DemoStateHeadingLbl.BackColor = Palette.Card;
             DemoStateHeadingLbl.AutoSize = true;
             DemoStateCard.Controls.Add(DemoStateHeadingLbl);
 
             DemoStateBadge = new CardPanel();
-            DemoStateBadge.CornerRadius = 10;
+            DemoStateBadge.CornerRadius = Palette.ControlRadius;
             DemoStateBadge.BorderThickness = 0;
             DemoStateBadge.Size = new Size(76, 22);
             DemoStateCard.Controls.Add(DemoStateBadge);
 
             DemoStateBadgeLbl = new Label();
             DemoStateBadgeLbl.Dock = DockStyle.Fill;
-            DemoStateBadgeLbl.Font = DemoMetaBoldFont;
+            DemoStateBadgeLbl.Font = MetaBoldFont;
             DemoStateBadgeLbl.TextAlign = ContentAlignment.MiddleCenter;
             DemoStateBadge.Controls.Add(DemoStateBadgeLbl);
 
             DemoModeToggle = new FlatToggle();
             DemoModeToggle.LabelText = "Activar Modo Demo / Simulador";
-            DemoModeToggle.Font = DemoBodyBoldFont;
+            DemoModeToggle.Font = BodyBoldFont;
             DemoModeToggle.ApplyPalette(Palette);
             DemoModeToggle.SetCheckedSilent(DemoSimulator.Enabled);
             DemoModeToggle.CheckedChanged += delegate
@@ -156,7 +141,7 @@ namespace PCMonitor
             DemoStateCard.Controls.Add(DemoStateDiv);
 
             DemoFeedbackLbl = new Label();
-            DemoFeedbackLbl.Font = DemoBodyFont;
+            DemoFeedbackLbl.Font = BodyFont;
             DemoFeedbackLbl.ForeColor = Palette.TextSecondary;
             DemoFeedbackLbl.BackColor = Palette.Card;
             DemoFeedbackLbl.AutoSize = false;
@@ -167,7 +152,7 @@ namespace PCMonitor
 
             // --- Card 2: Eventos de prueba (3 sub-rows separated by 1px dividers) ---
             DemoEventsCard = new CardPanel();
-            DemoEventsCard.CornerRadius = 12;
+            DemoEventsCard.CornerRadius = Palette.CardRadius;
             DemoEventsCard.BorderThickness = 1;
             DemoEventsCard.BackColor = Palette.Card;
             DemoEventsCard.FillColor = Palette.Card;
@@ -176,7 +161,7 @@ namespace PCMonitor
 
             DemoEventsHeadingLbl = new Label();
             DemoEventsHeadingLbl.Text = "EVENTOS DE PRUEBA";
-            DemoEventsHeadingLbl.Font = DemoMetaBoldFont;
+            DemoEventsHeadingLbl.Font = MetaBoldFont;
             DemoEventsHeadingLbl.ForeColor = Palette.Muted;
             DemoEventsHeadingLbl.BackColor = Palette.Card;
             DemoEventsHeadingLbl.AutoSize = true;
@@ -184,7 +169,7 @@ namespace PCMonitor
 
             DemoEventsHintLbl = new Label();
             DemoEventsHintLbl.Text = "Si el simulador está apagado, se activa automáticamente al disparar un evento.";
-            DemoEventsHintLbl.Font = DemoMetaFont;
+            DemoEventsHintLbl.Font = MetaFont;
             DemoEventsHintLbl.ForeColor = Palette.Muted;
             DemoEventsHintLbl.BackColor = Palette.Card;
             DemoEventsHintLbl.AutoSize = false;
@@ -251,7 +236,7 @@ namespace PCMonitor
             // --- Section 3: Concise summary (no box soup) ---
             DemoSummaryHeadingLbl = new Label();
             DemoSummaryHeadingLbl.Text = "Qué incluye la simulación";
-            DemoSummaryHeadingLbl.Font = DemoMetaBoldFont;
+            DemoSummaryHeadingLbl.Font = MetaBoldFont;
             DemoSummaryHeadingLbl.ForeColor = Palette.TextSecondary;
             DemoSummaryHeadingLbl.AutoSize = true;
             DemoColumn.Controls.Add(DemoSummaryHeadingLbl);
@@ -262,7 +247,7 @@ namespace PCMonitor
                 "• Discord voz: canales frecuentes (Squad Noche, Ranked CS2, AFK / Chill) con 3 integrantes turnándose para hablar.\r\n" +
                 "• Fútbol en vivo: Boca vs River (goles, tarjetas, cambios y penal errado), San Martín (T) vs Belgrano, Argentina vs Brasil y más.\r\n" +
                 "• Clima en Tucumán con pronóstico por hora y canción activa en el reproductor.";
-            DemoSummaryBodyLbl.Font = DemoMetaFont;
+            DemoSummaryBodyLbl.Font = MetaFont;
             DemoSummaryBodyLbl.ForeColor = Palette.Muted;
             DemoSummaryBodyLbl.AutoSize = false;
             DemoColumn.Controls.Add(DemoSummaryBodyLbl);
@@ -278,7 +263,7 @@ namespace PCMonitor
         {
             Label lbl = new Label();
             lbl.Text = text;
-            lbl.Font = DemoBodyBoldFont;
+            lbl.Font = BodyBoldFont;
             lbl.ForeColor = Palette.Text;
             lbl.BackColor = Palette.Card;
             lbl.AutoSize = true;
@@ -302,8 +287,7 @@ namespace PCMonitor
             FlatButton btn = new FlatButton();
             btn.Text = text;
             btn.Variant = variant;
-            btn.CornerRadius = 8;
-            btn.Font = (variant == "primary" || variant == "danger") ? DemoBodyBoldFont : DemoBodyFont;
+            btn.Font = (variant == "primary" || variant == "danger") ? BodyBoldFont : BodyFont;
             Size measured = TextRenderer.MeasureText(text, btn.Font);
             btn.Size = new Size(Math.Max(width, measured.Width + 24), 34);
             btn.Margin = new Padding(0, 0, 8, 8);
@@ -332,7 +316,7 @@ namespace PCMonitor
                 DemoTitleLbl.Location = new Point(0, y);
                 y += DemoTitleLbl.PreferredHeight + 4;
                 DemoSubLbl.Location = new Point(0, y);
-                DemoSubLbl.Size = new Size(colW, MeasureWrappedHeight(DemoSubLbl.Text, DemoBodyFont, colW) + 2);
+                DemoSubLbl.Size = new Size(colW, MeasureWrappedHeight(DemoSubLbl.Text, BodyFont, colW) + 2);
                 y += DemoSubLbl.Height + 12;
 
                 DemoHeaderDiv.Location = new Point(0, y);
@@ -358,7 +342,7 @@ namespace PCMonitor
                 DemoStateDiv.Size = new Size(innerW, 1);
                 cy += 13;
 
-                int fbH = Math.Max(22, MeasureWrappedHeight(DemoFeedbackLbl.Text, DemoBodyFont, innerW) + 4);
+                int fbH = Math.Max(22, MeasureWrappedHeight(DemoFeedbackLbl.Text, BodyFont, innerW) + 4);
                 DemoFeedbackLbl.Location = new Point(cardPad, cy);
                 DemoFeedbackLbl.Size = new Size(innerW, fbH);
                 cy += fbH + 18;
@@ -373,7 +357,7 @@ namespace PCMonitor
                 int ey = 18;
                 DemoEventsHeadingLbl.Location = new Point(cardPad, ey);
                 ey += DemoEventsHeadingLbl.PreferredHeight + 4;
-                int hintH = Math.Max(18, MeasureWrappedHeight(DemoEventsHintLbl.Text, DemoMetaFont, innerW) + 2);
+                int hintH = Math.Max(18, MeasureWrappedHeight(DemoEventsHintLbl.Text, MetaFont, innerW) + 2);
                 DemoEventsHintLbl.Location = new Point(cardPad, ey);
                 DemoEventsHintLbl.Size = new Size(innerW, hintH);
                 ey += hintH + 16;
@@ -395,7 +379,7 @@ namespace PCMonitor
                 // Section 3: Summary
                 DemoSummaryHeadingLbl.Location = new Point(2, y);
                 y += DemoSummaryHeadingLbl.PreferredHeight + 6;
-                int sumH = MeasureWrappedHeight(DemoSummaryBodyLbl.Text, DemoMetaFont, colW - 4) + 8;
+                int sumH = MeasureWrappedHeight(DemoSummaryBodyLbl.Text, MetaFont, colW - 4) + 8;
                 DemoSummaryBodyLbl.Location = new Point(2, y);
                 DemoSummaryBodyLbl.Size = new Size(colW - 4, sumH);
                 y += sumH + 24;
@@ -450,6 +434,7 @@ namespace PCMonitor
             DemoStateBadge.FillColor = bg;
             DemoStateBadge.BorderColor = on ? Palette.Ok : Palette.Border;
             DemoStateBadge.BorderThickness = on ? 1 : 0;
+            DemoStateBadge.CornerRadius = Palette.ControlRadius;
             DemoStateBadgeLbl.Text = on ? "Activo" : "Inactivo";
             DemoStateBadgeLbl.ForeColor = on ? Palette.Ok : Palette.Muted;
             DemoStateBadgeLbl.BackColor = bg;
@@ -487,6 +472,7 @@ namespace PCMonitor
                 DemoStateCard.BackColor = Palette.Card;
                 DemoStateCard.FillColor = Palette.Card;
                 DemoStateCard.BorderColor = Palette.Border;
+                DemoStateCard.CornerRadius = Palette.CardRadius;
                 DemoStateCard.Invalidate();
             }
             if (DemoStateHeadingLbl != null)
@@ -510,6 +496,7 @@ namespace PCMonitor
                 DemoEventsCard.BackColor = Palette.Card;
                 DemoEventsCard.FillColor = Palette.Card;
                 DemoEventsCard.BorderColor = Palette.Border;
+                DemoEventsCard.CornerRadius = Palette.CardRadius;
                 DemoEventsCard.Invalidate();
             }
             if (DemoEventsHeadingLbl != null)
@@ -561,24 +548,6 @@ namespace PCMonitor
                     : msg;
                 LayoutDemoTab();
             }
-        }
-
-        private static void DisposeDemoFont(ref Font f)
-        {
-            if (f != null)
-            {
-                try { f.Dispose(); } catch { }
-                f = null;
-            }
-        }
-
-        private void DisposeDemoFonts()
-        {
-            DisposeDemoFont(ref DemoTitleFont);
-            DisposeDemoFont(ref DemoBodyFont);
-            DisposeDemoFont(ref DemoBodyBoldFont);
-            DisposeDemoFont(ref DemoMetaFont);
-            DisposeDemoFont(ref DemoMetaBoldFont);
         }
     }
 }

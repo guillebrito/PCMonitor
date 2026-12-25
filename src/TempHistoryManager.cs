@@ -138,11 +138,6 @@ namespace PCMonitor
             return !double.IsNaN(t) && !double.IsInfinity(t) && t > 5.0 && t < 125.0;
         }
 
-        private static long ToUnixMs(DateTime utc)
-        {
-            return (long)(utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
-        }
-
         private static string ClassifyCpuTier(double cpuUsage)
         {
             double c = cpuUsage >= 0 ? cpuUsage : 0;
@@ -199,7 +194,7 @@ namespace PCMonitor
             {
                 if (LastSampleTsMs > 0)
                 {
-                    long nowMs = ToUnixMs(DateTime.UtcNow);
+                    long nowMs = UnixTime.NowMs();
                     long maxWaitMs = (long)SampleIntervalSeconds * 1000L;
                     if (nowMs >= LastSampleTsMs && (nowMs - LastSampleTsMs) < (long)MinStartupSkipMinutes * 60L * 1000L)
                     {
@@ -331,7 +326,7 @@ namespace PCMonitor
             string gpuTier = ClassifyGpuTier(avgGpuLoad);
 
             RecentSample sample = new RecentSample();
-            sample.Ts = ToUnixMs(nowUtc);
+            sample.Ts = UnixTime.ToUnixMs(nowUtc);
             sample.Date = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             sample.Time = nowLocal.ToString("HH:mm", CultureInfo.InvariantCulture);
             sample.CpuTier = cpuTier;
@@ -371,7 +366,7 @@ namespace PCMonitor
             bool changed = false;
 
             // 1. Detailed 5-min samples: drop older than 24 hours (cap at 288)
-            long recentCutoffMs = ToUnixMs(nowUtc.AddHours(-RecentRetentionHours));
+            long recentCutoffMs = UnixTime.ToUnixMs(nowUtc.AddHours(-RecentRetentionHours));
             for (int i = Recent.Count - 1; i >= 0; i--)
             {
                 if (Recent[i].Ts < recentCutoffMs)
@@ -758,65 +753,6 @@ namespace PCMonitor
             WritePersistJson(json, gen);
         }
 
-        private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)
-        {
-            if (startIdx < 0 || startIdx >= s.Length || s[startIdx] != openCh) return -1;
-            int depth = 0;
-            bool inStr = false;
-            bool esc = false;
-            for (int i = startIdx; i < s.Length; i++)
-            {
-                char ch = s[i];
-                if (esc) { esc = false; continue; }
-                if (ch == '\\' && inStr) { esc = true; continue; }
-                if (ch == '"') { inStr = !inStr; continue; }
-                if (!inStr)
-                {
-                    if (ch == openCh) depth++;
-                    else if (ch == closeCh)
-                    {
-                        depth--;
-                        if (depth == 0) return i;
-                    }
-                }
-            }
-            return -1;
-        }
-
-        private static List<string> ExtractArrayObjects(string json, string arrayKey)
-        {
-            List<string> list = new List<string>();
-            if (string.IsNullOrEmpty(json)) return list;
-            Match m = Regex.Match(json, "\"" + Regex.Escape(arrayKey) + "\"\\s*:\\s*\\[");
-            if (!m.Success) return list;
-            int arrStart = m.Index + m.Length - 1;
-            int arrEnd = FindBalancedEnd(json, arrStart, '[', ']');
-            if (arrEnd <= arrStart) return list;
-            string inner = json.Substring(arrStart + 1, arrEnd - arrStart - 1);
-            int pos = 0;
-            while (pos < inner.Length)
-            {
-                int objStart = inner.IndexOf('{', pos);
-                if (objStart < 0) break;
-                int objEnd = FindBalancedEnd(inner, objStart, '{', '}');
-                if (objEnd < 0) break;
-                list.Add(inner.Substring(objStart, objEnd - objStart + 1));
-                pos = objEnd + 1;
-            }
-            return list;
-        }
-
-        private static string ExtractSubObject(string json, string key)
-        {
-            if (string.IsNullOrEmpty(json)) return "";
-            Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\\{");
-            if (!m.Success) return "";
-            int start = m.Index + m.Length - 1;
-            int end = FindBalancedEnd(json, start, '{', '}');
-            if (end <= start) return "";
-            return json.Substring(start, end - start + 1);
-        }
-
         private static double ExtractDouble(string json, string key, double defVal)
         {
             if (string.IsNullOrEmpty(json)) return defVal;
@@ -867,7 +803,7 @@ namespace PCMonitor
 
                 LastSampleTsMs = ExtractLong(txt, "lastSampleTs", 0);
 
-                List<string> recObjs = ExtractArrayObjects(txt, "recent");
+                List<string> recObjs = JsonMini.ExtractArrayObjects(txt, "recent");
                 for (int i = 0; i < recObjs.Count; i++)
                 {
                     string o = recObjs[i];
@@ -894,7 +830,7 @@ namespace PCMonitor
                     if (LastSampleTsMs <= 0) LastSampleTsMs = LastLiveSample.Ts;
                 }
 
-                List<string> dayObjs = ExtractArrayObjects(txt, "days");
+                List<string> dayObjs = JsonMini.ExtractArrayObjects(txt, "days");
                 for (int i = 0; i < dayObjs.Count; i++)
                 {
                     string o = dayObjs[i];
@@ -902,9 +838,9 @@ namespace PCMonitor
                     if (k.Length != 10) continue;
                     DayRecord d = new DayRecord();
                     d.DateKey = k;
-                    d.Idle = ParseTierRaw(ExtractSubObject(o, "i"));
-                    d.Medium = ParseTierRaw(ExtractSubObject(o, "m"));
-                    d.High = ParseTierRaw(ExtractSubObject(o, "h"));
+                    d.Idle = ParseTierRaw(JsonMini.ExtractObject(o, "i"));
+                    d.Medium = ParseTierRaw(JsonMini.ExtractObject(o, "m"));
+                    d.High = ParseTierRaw(JsonMini.ExtractObject(o, "h"));
                     Days[k] = d;
                 }
 

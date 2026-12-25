@@ -212,10 +212,6 @@ namespace PCMonitor
             {
                 try { StatusWin.StopTimersForShutdown(); } catch { }
             }
-            if (!Program.SystemShutdownInProgress)
-            {
-                try { UsbPhoneWatcher.NotifyPhoneSuppressTvOff(); } catch { }
-            }
             if (TrayIcon != null)
             {
                 try { TrayIcon.Visible = false; } catch { }

@@ -821,7 +821,7 @@ public class PCMonitorBridge {
 
     @JavascriptInterface
     public boolean sendTvAutoPower(String action) {
-        return sendTvAutoPower(action, false);
+        return sendTvAutoPower(action, true);
     }
 
     public boolean sendTvAutoPower(String action, boolean forceExplicit) {
@@ -903,7 +903,7 @@ public class PCMonitorBridge {
     public boolean consumePendingTvWake() {
         try {
             if (prefs.getBoolean(KEY_TV_AUTO_OFF_PENDING_WAKE, false)) {
-                return sendTvAutoPower("on");
+                return sendTvAutoPower("on", true);
             }
         } catch (Exception ignored) {
         }

@@ -225,44 +225,13 @@ namespace PCMonitor
 
         private static List<CustomButtonConfig> ExtractCustomButtons(string json)
         {
-            int p = FindKeyValueStart(json, "customButtons");
-            if (p < 0 || p >= json.Length || json[p] != '[') return null;
+            List<string> objs = JsonMini.ExtractArrayObjects(json, "customButtons");
+            if (objs.Count == 0) return null;
 
             List<CustomButtonConfig> list = new List<CustomButtonConfig>();
-            int pos = p + 1;
-            while (pos < json.Length)
+            for (int i = 0; i < objs.Count; i++)
             {
-                while (pos < json.Length && (char.IsWhiteSpace(json[pos]) || json[pos] == ',')) pos++;
-                if (pos >= json.Length || json[pos] == ']') break;
-                if (json[pos] != '{')
-                {
-                    pos++;
-                    continue;
-                }
-                int objStart = pos;
-                int depth = 0;
-                int objEnd = -1;
-                bool inStr = false;
-                bool esc = false;
-                for (int i = objStart; i < json.Length; i++)
-                {
-                    char ch = json[i];
-                    if (esc) { esc = false; continue; }
-                    if (ch == '\\' && inStr) { esc = true; continue; }
-                    if (ch == '"') { inStr = !inStr; continue; }
-                    if (!inStr)
-                    {
-                        if (ch == '{') depth++;
-                        else if (ch == '}')
-                        {
-                            depth--;
-                            if (depth == 0) { objEnd = i; break; }
-                        }
-                    }
-                }
-                if (objEnd < 0) break;
-                string obj = json.Substring(objStart, objEnd - objStart + 1);
-                pos = objEnd + 1;
+                string obj = objs[i];
 
                 string id = ExtractJsonString(obj, "id");
                 if (string.IsNullOrEmpty(id)) continue;

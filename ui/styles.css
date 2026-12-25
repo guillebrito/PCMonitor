@@ -464,6 +464,19 @@
     }
 
     /* Static weather layers (infinite ambient loops disabled for calm Matte Slate) */
+    #pageWeather:not(.weather-anim-active) *,
+    #pageWeather:not(.weather-anim-active) *::before,
+    #pageWeather:not(.weather-anim-active) *::after {
+      animation-play-state: paused !important;
+    }
+    body.app-hidden .player-card.is-playing .player-eq i,
+    body.app-hidden .match-top .live-tag::before,
+    body.app-hidden .sk-line,
+    body.standby-blackout .player-card.is-playing .player-eq i,
+    body.standby-blackout .match-top .live-tag::before,
+    body.standby-blackout .sk-line {
+      animation-play-state: paused !important;
+    }
     .pet-click { cursor: pointer; pointer-events: bounding-box; }
     @keyframes petHop {
       0%, 100% { transform: translateY(0px); }

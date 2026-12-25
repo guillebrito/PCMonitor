@@ -637,11 +637,6 @@ namespace PCMonitor
             return v.ToString("F" + decimals, CultureInfo.InvariantCulture);
         }
 
-        private static long NowMs()
-        {
-            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
-        }
-
         public static string BuildStatsJson(long uiVersion, string theme, string prefsJson)
         {
             double t;
@@ -673,7 +668,7 @@ namespace PCMonitor
 
             StringBuilder sb = new StringBuilder();
             sb.Append("{");
-            sb.Append("\"timestamp\":").Append(NowMs()).Append(",");
+            sb.Append("\"timestamp\":").Append(UnixTime.NowMs()).Append(",");
             sb.Append("\"uiVersion\":").Append(uiVersion).Append(",");
             sb.Append("\"theme\":\"").Append(Program.Esc(string.IsNullOrEmpty(theme) ? "slate" : theme)).Append("\",");
             sb.Append("\"demoMode\":true,");
@@ -972,7 +967,7 @@ namespace PCMonitor
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"ready\":true,");
             sb.Append("\"demoMode\":true,");
-            sb.Append("\"updatedAt\":").Append(NowMs()).Append(",");
+            sb.Append("\"updatedAt\":").Append(UnixTime.NowMs()).Append(",");
             sb.Append("\"hasLive\":").Append(hasLive ? "true" : "false").Append(",");
             sb.Append("\"city\":\"San Miguel de Tucumán (DEMO)\",");
             sb.Append("\"weather\":").Append(BuildWeatherJson()).Append(",");
@@ -1116,7 +1111,7 @@ namespace PCMonitor
         {
             string[] mNames = new string[] { "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
             DateTime now = DateTime.Now;
-            long nowMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+            long nowMs = UnixTime.NowMs();
 
             StringBuilder monthly = new StringBuilder("[");
             for (int i = 5; i >= 0; i--)

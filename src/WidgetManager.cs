@@ -151,25 +151,10 @@ namespace PCMonitor
                 string json = FetchUrl(url);
                 if (!IsPlausibleJsonObject(json)) return list;
 
-                int arrStart = JsonMini.FindTopLevelKeyValueStart(json, "results");
-                if (arrStart < 0 || arrStart >= json.Length || json[arrStart] != '[') return list;
-                int arrEnd = JsonMini.FindBalancedEnd(json, arrStart, '[', ']');
-                if (arrEnd <= arrStart) return list;
-
-                int pos = arrStart + 1;
-                while (pos < arrEnd && list.Count < 6)
+                List<string> resultObjs = JsonMini.ExtractArrayObjects(json, "results");
+                for (int i = 0; i < resultObjs.Count && list.Count < 6; i++)
                 {
-                    while (pos < arrEnd && (char.IsWhiteSpace(json[pos]) || json[pos] == ',')) pos++;
-                    if (pos >= arrEnd || json[pos] == ']') break;
-                    if (json[pos] != '{')
-                    {
-                        pos++;
-                        continue;
-                    }
-                    int objEnd = JsonMini.FindBalancedEnd(json, pos, '{', '}');
-                    if (objEnd < 0 || objEnd > arrEnd) break;
-                    string obj = json.Substring(pos, objEnd - pos + 1);
-                    pos = objEnd + 1;
+                    string obj = resultObjs[i];
 
                     string name = JsonMini.ExtractString(obj, "name");
                     string admin1 = JsonMini.ExtractString(obj, "admin1");
@@ -851,7 +836,7 @@ namespace PCMonitor
                         lastHistoryUtc = DateTime.UtcNow;
                     }
 
-                    long tsMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+                    long tsMs = UnixTime.NowMs();
                     StringBuilder sb = new StringBuilder();
                     sb.Append("{\"ready\":true,");
                     sb.Append("\"updatedAt\":").Append(tsMs).Append(",");

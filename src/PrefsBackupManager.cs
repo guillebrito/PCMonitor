@@ -19,11 +19,6 @@ namespace PCMonitor
             }
         }
 
-        private static long NowUnixMs()
-        {
-            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
-        }
-
         public static string GetBackupJson()
         {
             lock (FileLock)
@@ -65,7 +60,7 @@ namespace PCMonitor
                     return "{\"ok\":false,\"error\":\"Tamano excede 256 KB\"}";
                 }
 
-                long savedAt = NowUnixMs();
+                long savedAt = UnixTime.NowMs();
                 lock (FileLock)
                 {
                     string path = BackupPath;

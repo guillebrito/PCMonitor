@@ -318,11 +318,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, UiPalette.FromTheme(Program.CurrentTheme).Bg);
-            using (SolidBrush bgBrush = new SolidBrush(parentBg))
-            {
-                e.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
-            }
+            // No-op: OnPaint paints the entire ClientRectangle including parentBg in the same double buffer.
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -458,11 +454,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, Palette.Bg);
-            using (SolidBrush bgBrush = new SolidBrush(parentBg))
-            {
-                pevent.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
-            }
+            // No-op: OnPaint paints the entire ClientRectangle including parentBg in the same double buffer.
         }
 
         protected override void OnPaint(PaintEventArgs pevent)
@@ -731,11 +723,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, Palette.Card);
-            using (SolidBrush bgBrush = new SolidBrush(parentBg))
-            {
-                e.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
-            }
+            // No-op: OnPaint paints the entire ClientRectangle including parentBg in the same double buffer.
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -914,11 +902,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, Palette.Card);
-            using (SolidBrush bgBrush = new SolidBrush(parentBg))
-            {
-                e.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
-            }
+            // No-op: OnPaint paints the entire ClientRectangle including parentBg in the same double buffer.
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1184,11 +1168,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, Palette.Bg);
-            using (SolidBrush bgBrush = new SolidBrush(parentBg))
-            {
-                e.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
-            }
+            // No-op: OnPaint paints the entire ClientRectangle including parentBg in the same double buffer.
         }
 
         protected override void OnPaint(PaintEventArgs e)

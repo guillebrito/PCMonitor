@@ -1,6 +1,7 @@
 package com.guillebrito.pcmonitor;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +19,8 @@ import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -26,13 +29,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
-import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.ByteArrayInputStream;
@@ -41,7 +37,7 @@ import java.util.Collections;
 /**
  * Fullscreen OLED WebView host for PCMonitor.
  */
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private static final String ASSET_ORIGIN = "appassets.androidplatform.net";
     private static final String START_URL = "http://appassets.androidplatform.net/assets/index.html";
@@ -103,7 +99,7 @@ public class MainActivity extends AppCompatActivity {
     };
 
     @Override
-    protected void onCreate(@Nullable Bundle savedInstanceState) {
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         restoreScreenOffTimeout();
@@ -145,7 +141,6 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(bridge, "PCMonitorNative");
 
         webView.setWebViewClient(new WebViewClient() {
-            @Nullable
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -187,27 +182,33 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (webView != null && webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    finish();
-                }
-            }
-        });
-
         if (!powerReceiverRegistered) {
             IntentFilter pf = new IntentFilter();
             pf.addAction(Intent.ACTION_POWER_CONNECTED);
             pf.addAction(Intent.ACTION_POWER_DISCONNECTED);
             pf.addAction(Intent.ACTION_SCREEN_OFF);
-            ContextCompat.registerReceiver(this, powerReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED);
+            registerLocalReceiver(powerReceiver, pf);
             powerReceiverRegistered = true;
         }
 
         webView.loadUrl(START_URL);
+    }
+
+    private Intent registerLocalReceiver(BroadcastReceiver receiver, IntentFilter filter) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        }
+        return registerReceiver(receiver, filter);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            finish();
+        }
     }
 
     @Override
@@ -260,7 +261,9 @@ public class MainActivity extends AppCompatActivity {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         applyImmersiveFullscreen();
     }
 
@@ -375,7 +378,6 @@ public class MainActivity extends AppCompatActivity {
         }
         if (bridge != null) {
             bridge.notifyStandbyBlackout(true);
-            bridge.sendTvAutoPower("off");
         }
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
@@ -427,14 +429,15 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressWarnings("deprecation")
     private void applyImmersiveFullscreen() {
-        WindowInsetsControllerCompat controller =
-                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (controller != null) {
-            controller.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            controller.hide(WindowInsetsCompat.Type.systemBars());
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().getDecorView();
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                             | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -502,7 +505,7 @@ public class MainActivity extends AppCompatActivity {
             bridge.notifyVisibility(true);
         }
         if (!batteryReceiverRegistered) {
-            Intent sticky = ContextCompat.registerReceiver(this, batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
+            Intent sticky = registerLocalReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             batteryReceiverRegistered = true;
             if (sticky != null && bridge != null) {
                 bridge.pushBatteryToWebView(sticky);

@@ -58,7 +58,6 @@
     let pcOfflineInitialJumpDone = false;
     let pcSuccessOnce = false;
     let lastDiscoverAttemptTs = 0;
-    let tvAutoOffSentForCurrentOutage = false;
     let pcWasConnectedOnceForTv = false;
 
     function getNativeServerUrl() {
@@ -615,7 +614,215 @@
     let lastStatsData = null;
     let lastFpsActive = false;
     let appHidden = false;
+    let standbyBlackoutActive = false;
+    let lastWeatherAnimActive = null;
     document.body.dataset.page = '0';
+
+    function syncWeatherAnimState(force) {
+      const pageEl = document.getElementById('pageWeather');
+      const active = (currentPageIdx === 2) && !document.hidden && !appHidden && !standbyBlackoutActive;
+      if (!force && active === lastWeatherAnimActive) return;
+      lastWeatherAnimActive = active;
+      if (pageEl) {
+        pageEl.classList.toggle('weather-anim-active', active);
+      }
+      document.body.classList.toggle('weather-anim-active', active);
+      const svgScope = document.getElementById('weatherCard') || pageEl;
+      if (svgScope && typeof svgScope.querySelectorAll === 'function') {
+        const svgs = svgScope.querySelectorAll('svg');
+        for (let i = 0; i < svgs.length; i++) {
+          const svg = svgs[i];
+          try {
+            if (active) {
+              if (typeof svg.unpauseAnimations === 'function') svg.unpauseAnimations();
+            } else {
+              if (typeof svg.pauseAnimations === 'function') svg.pauseAnimations();
+            }
+          } catch (e) {}
+        }
+      }
+    }
+
+    const _longPressGroups = {};
+    function cancelLongPressGroup(groupName) {
+      if (!groupName) return;
+      const fn = _longPressGroups[groupName];
+      if (typeof fn === 'function') {
+        _longPressGroups[groupName] = null;
+        fn();
+      }
+    }
+
+    function bindLongPress(el, opts) {
+      if (!el) return null;
+      const o = opts || {};
+      const key = o.key || 'default';
+      if (!el._lpBindings) el._lpBindings = {};
+      if (el._lpBindings[key]) return el._lpBindings[key];
+
+      const duration = (typeof o.duration === 'number') ? o.duration : 550;
+      const moveThreshold = (typeof o.moveThreshold === 'number') ? o.moveThreshold : 12;
+      const pressClass = o.pressClass || '';
+      const pressDelay = (typeof o.pressDelay === 'number') ? o.pressDelay : 0;
+      const delegate = o.delegate || '';
+      const ignoreSelector = o.ignoreSelector || '';
+      const group = o.group || '';
+      const suppressClick = o.suppressClick !== false;
+      const useCaptureClick = !!o.useCaptureClick;
+      const stopImmediate = !!o.stopImmediate;
+      const onLongPress = (typeof o.onLongPress === 'function') ? o.onLongPress : null;
+      const onTap = (typeof o.onTap === 'function') ? o.onTap : null;
+
+      let lpTimer = null;
+      let visualTimer = null;
+      let lpFired = false;
+      let startX = 0;
+      let startY = 0;
+      let lastTouchTs = 0;
+      let activeTarget = null;
+
+      const resolveTarget = (rawTarget) => {
+        if (ignoreSelector && rawTarget && rawTarget.closest && rawTarget.closest(ignoreSelector)) {
+          return null;
+        }
+        if (delegate) {
+          const matched = (rawTarget && rawTarget.closest) ? rawTarget.closest(delegate) : null;
+          return (matched && el.contains(matched)) ? matched : null;
+        }
+        return el;
+      };
+
+      const clear = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+        if (visualTimer) {
+          clearTimeout(visualTimer);
+          visualTimer = null;
+        }
+        if (pressClass && activeTarget) {
+          activeTarget.classList.remove(pressClass);
+        }
+        activeTarget = null;
+        if (group && _longPressGroups[group] === clear) {
+          _longPressGroups[group] = null;
+        }
+      };
+
+      const start = (rawTarget, x, y) => {
+        const target = resolveTarget(rawTarget);
+        if (!target) return;
+        clear();
+        if (group) {
+          cancelLongPressGroup(group);
+          _longPressGroups[group] = clear;
+        }
+        lpFired = false;
+        activeTarget = target;
+        startX = x;
+        startY = y;
+        if (pressClass) {
+          if (pressDelay > 0) {
+            visualTimer = setTimeout(() => {
+              visualTimer = null;
+              if (activeTarget) activeTarget.classList.add(pressClass);
+            }, pressDelay);
+          } else {
+            activeTarget.classList.add(pressClass);
+          }
+        }
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          if (visualTimer) {
+            clearTimeout(visualTimer);
+            visualTimer = null;
+          }
+          const firedEl = activeTarget;
+          if (pressClass && firedEl) firedEl.classList.remove(pressClass);
+          if (group && _longPressGroups[group] === clear) {
+            _longPressGroups[group] = null;
+          }
+          lpFired = true;
+          if (onLongPress) onLongPress(firedEl);
+        }, duration);
+      };
+
+      const move = (x, y) => {
+        if (!lpTimer) return;
+        if (Math.abs(x - startX) > moveThreshold || Math.abs(y - startY) > moveThreshold) {
+          clear();
+        }
+      };
+
+      el.addEventListener('touchstart', (e) => {
+        lastTouchTs = Date.now();
+        if (!e.touches || e.touches.length !== 1) return;
+        start(e.target, e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      el.addEventListener('touchmove', (e) => {
+        if (!lpTimer || !e.touches || e.touches.length !== 1) return;
+        move(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      el.addEventListener('touchend', () => {
+        lastTouchTs = Date.now();
+        clear();
+      }, { passive: true });
+
+      el.addEventListener('touchcancel', clear, { passive: true });
+
+      el.addEventListener('mousedown', (e) => {
+        if (Date.now() - lastTouchTs < 800 || e.button !== 0) return;
+        start(e.target, e.clientX, e.clientY);
+      });
+
+      el.addEventListener('mousemove', (e) => {
+        if (!lpTimer || Date.now() - lastTouchTs < 800) return;
+        move(e.clientX, e.clientY);
+      });
+
+      el.addEventListener('mouseup', () => {
+        if (Date.now() - lastTouchTs < 800) return;
+        clear();
+      });
+
+      el.addEventListener('mouseleave', clear);
+
+      el.addEventListener('contextmenu', (e) => {
+        if (delegate) {
+          if (resolveTarget(e.target)) e.preventDefault();
+        } else if (!ignoreSelector || resolveTarget(e.target)) {
+          e.preventDefault();
+        }
+      });
+
+      if (suppressClick || onTap) {
+        el.addEventListener('click', (e) => {
+          if (lpFired) {
+            lpFired = false;
+            if (suppressClick) {
+              e.preventDefault();
+              if (stopImmediate && typeof e.stopImmediatePropagation === 'function') {
+                e.stopImmediatePropagation();
+              } else if (typeof e.stopPropagation === 'function') {
+                e.stopPropagation();
+              }
+            }
+            return;
+          }
+          if (onTap) {
+            const target = resolveTarget(e.target);
+            if (target) onTap(target, e);
+          }
+        }, useCaptureClick);
+      }
+
+      const handle = { cancel: clear };
+      el._lpBindings[key] = handle;
+      return handle;
+    }
 
     const THEME_STORAGE_KEY = 'pcmon_theme_v1';
     const THEME_SVG_PALETTES = {
@@ -761,6 +968,7 @@
 
     function handlePageChange(idx) {
       document.body.dataset.page = String(idx);
+      syncWeatherAnimState();
       if (idx === lastPageIdxEntered) return;
       if (typeof closeVolPopover === 'function') closeVolPopover();
       const prev = lastPageIdxEntered;
@@ -808,6 +1016,7 @@
       targetPageIdx = idx;
       currentPageIdx = idx;
       document.body.dataset.page = String(idx);
+      syncWeatherAnimState();
       updatePageDots(idx);
       const desiredLeft = idx * window.innerWidth;
       clearTimeout(scrollSettleTimer);
@@ -863,6 +1072,7 @@
         sessionStorage.removeItem('pcmon_page');
       }
     } catch (e) {}
+    syncWeatherAnimState(true);
 
     function showToast(msg, type) {
       const el = document.getElementById('toast');
@@ -899,9 +1109,15 @@
       const bg = document.getElementById('volPopoverBg');
       if (bg) bg.classList.remove('open');
     }
-    function execPower(actionId) {
+    async function execPower(actionId) {
       closePowerModal();
-      runAction(actionId);
+      const res = await runAction(actionId);
+      if (IS_NATIVE_APK && res && res.ok !== false &&
+          (actionId === 'sleep' || actionId === 'restart' || actionId === 'shutdown')) {
+        if (typeof window.PCMonitorNative.sendTvAutoPower === 'function') {
+          try { window.PCMonitorNative.sendTvAutoPower('off'); } catch (e) {}
+        }
+      }
     }
 
     function updateVolSliderFill(val) {
@@ -1348,6 +1564,9 @@
     };
 
     window.__onStandbyBlackout = function(active) {
+      standbyBlackoutActive = !!active;
+      document.body.classList.toggle('standby-blackout', standbyBlackoutActive);
+      syncWeatherAnimState();
       const curtain = document.getElementById('standbyCurtain');
       if (!curtain) return;
       if (active) {
@@ -1382,8 +1601,10 @@
           updateMicUI(d.micMuted);
         }
         setTimeout(() => { if (typeof schedulePoll === 'function') schedulePoll(true); }, 350);
+        return (res.ok && d && d.ok !== false) ? d : null;
       } catch (e) {
         showToast('Sin conexión con la PC');
+        return null;
       }
     }
 
@@ -1528,6 +1749,7 @@
     });
     document.addEventListener('fullscreenchange', updateFsHint);
     document.addEventListener('visibilitychange', () => {
+      syncWeatherAnimState();
       if (document.visibilityState === 'visible') enterFullscreenAndWakeLock();
     });
     updateFsHint();
@@ -1971,13 +2193,7 @@
           if (typeof window.PCMonitorNative.clearTvAutoOffSuppression === 'function') {
             try { window.PCMonitorNative.clearTvAutoOffSuppression(); } catch (e) {}
           }
-          if (wasOffline || tvAutoOffSentForCurrentOutage) {
-            tvAutoOffSentForCurrentOutage = false;
-            pcWasConnectedOnceForTv = true;
-            if (typeof window.PCMonitorNative.sendTvAutoPower === 'function') {
-              try { window.PCMonitorNative.sendTvAutoPower('on'); } catch (e) {}
-            }
-          } else if (!pcWasConnectedOnceForTv) {
+          if (wasOffline || !pcWasConnectedOnceForTv) {
             pcWasConnectedOnceForTv = true;
             if (typeof window.PCMonitorNative.consumePendingTvWake === 'function') {
               try { window.PCMonitorNative.consumePendingTvWake(); } catch (e) {}
@@ -2057,12 +2273,6 @@
             ? !!window.PCMonitorNative.hasSavedServerUrl()
             : !noUrl;
           const allowDeepScan = noUrl || (!hasSavedUrl && !usbConnectedState);
-          if (pcSuccessOnce && pcConsecutiveFailures >= 3 && !tvAutoOffSentForCurrentOutage) {
-            tvAutoOffSentForCurrentOutage = true;
-            if (typeof window.PCMonitorNative.sendTvAutoPower === 'function') {
-              try { window.PCMonitorNative.sendTvAutoPower('off'); } catch (e) {}
-            }
-          }
           if (pcConsecutiveFailures >= 2 || noUrl) {
             const enteringOffline = !pcOfflineMode;
             pcOfflineMode = true;

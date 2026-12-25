@@ -469,6 +469,7 @@
     function setAppVisibility(hidden) {
       appHidden = !!hidden;
       document.body.classList.toggle('app-hidden', appHidden);
+      if (typeof syncWeatherAnimState === 'function') syncWeatherAnimState();
       if (appHidden) {
         clearTimeout(pollTimerId);
         pollTimerId = null;
@@ -528,32 +529,19 @@
 
     function bindDiscordLongPress() {
       const btn = document.getElementById('btn-discord');
-      if (!btn || btn._dcLongPressBound) return;
-      btn._dcLongPressBound = true;
-      let lpTimer = null;
-      let lpFired = false;
-      const clear = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
-      const start = () => {
-        clear();
-        lpFired = false;
-        lpTimer = setTimeout(() => {
-          lpFired = true;
+      if (!btn) return;
+      bindLongPress(btn, {
+        key: 'discord',
+        duration: 520,
+        moveThreshold: 12,
+        suppressClick: true,
+        useCaptureClick: true,
+        stopImmediate: true,
+        onLongPress: () => {
           nativeVibrate('special_kickoff', [45]);
           openDiscordModal();
-        }, 520);
-      };
-      btn.addEventListener('pointerdown', start);
-      btn.addEventListener('pointerup', clear);
-      btn.addEventListener('pointercancel', clear);
-      btn.addEventListener('pointerleave', clear);
-      btn.addEventListener('contextmenu', (e) => e.preventDefault());
-      btn.addEventListener('click', (e) => {
-        if (lpFired) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          lpFired = false;
         }
-      }, true);
+      });
     }
     bindDiscordLongPress();
 
@@ -1731,10 +1719,6 @@
     let gamesLibraryData = null;
     let activeGamesPlatform = 'all';
     let runningGameIdSet = new Set();
-    let gamesLpTimer = null;
-    let gamesLpFired = false;
-    let gamesLpStartX = 0;
-    let gamesLpStartY = 0;
     let gamesSortMode = (function () {
       try {
         const s = localStorage.getItem(GAMES_SORT_KEY);
@@ -1842,10 +1826,7 @@
     }
 
     function clearGamesLpTimer() {
-      if (gamesLpTimer) {
-        clearTimeout(gamesLpTimer);
-        gamesLpTimer = null;
-      }
+      if (typeof cancelLongPressGroup === 'function') cancelLongPressGroup('gamesCard');
     }
 
     function renderGamesView() {
@@ -1907,65 +1888,22 @@
           <div class="game-title">${safeTitle}</div>
         </div>`;
       }).join('')}</div>`;
-      if (!scroll._gamesClickBound) {
-        scroll._gamesClickBound = true;
-        const startPress = (target, x, y) => {
-          clearGamesLpTimer();
-          gamesLpFired = false;
-          const card = target && target.closest ? target.closest('.game-card[data-game-id]') : null;
-          if (!card || !scroll.contains(card)) return;
-          const gid = card.getAttribute('data-game-id');
-          if (!gid) return;
-          gamesLpStartX = x;
-          gamesLpStartY = y;
-          gamesLpTimer = setTimeout(() => {
-            gamesLpTimer = null;
-            gamesLpFired = true;
-            toggleFavoriteGame(gid);
-          }, 480);
-        };
-        const movePress = (x, y) => {
-          if (!gamesLpTimer) return;
-          if (Math.abs(x - gamesLpStartX) > 10 || Math.abs(y - gamesLpStartY) > 10) {
-            clearGamesLpTimer();
-          }
-        };
-        scroll.addEventListener('touchstart', (e) => {
-          const t = e.touches && e.touches[0];
-          if (t) startPress(e.target, t.clientX, t.clientY);
-        }, { passive: true });
-        scroll.addEventListener('touchmove', (e) => {
-          const t = e.touches && e.touches[0];
-          if (t) movePress(t.clientX, t.clientY);
-        }, { passive: true });
-        scroll.addEventListener('touchend', clearGamesLpTimer, { passive: true });
-        scroll.addEventListener('touchcancel', clearGamesLpTimer, { passive: true });
-        scroll.addEventListener('mousedown', (e) => {
-          if (e.button !== 0) return;
-          startPress(e.target, e.clientX, e.clientY);
-        });
-        scroll.addEventListener('mousemove', (e) => {
-          movePress(e.clientX, e.clientY);
-        });
-        scroll.addEventListener('mouseup', clearGamesLpTimer);
-        scroll.addEventListener('mouseleave', clearGamesLpTimer);
-        scroll.addEventListener('contextmenu', (e) => {
-          const card = e.target && e.target.closest ? e.target.closest('.game-card[data-game-id]') : null;
-          if (card && scroll.contains(card)) e.preventDefault();
-        });
-        scroll.addEventListener('click', (e) => {
-          if (gamesLpFired) {
-            gamesLpFired = false;
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-          }
-          const card = e.target && e.target.closest ? e.target.closest('.game-card[data-game-id]') : null;
-          if (!card || !scroll.contains(card)) return;
-          const gid = card.getAttribute('data-game-id');
-          if (gid !== null) launchGameById(gid);
-        });
-      }
+      bindLongPress(scroll, {
+        key: 'gamesCard',
+        group: 'gamesCard',
+        delegate: '.game-card[data-game-id]',
+        duration: 480,
+        moveThreshold: 10,
+        suppressClick: true,
+        onLongPress: (card) => {
+          const gid = card ? card.getAttribute('data-game-id') : null;
+          if (gid) toggleFavoriteGame(gid);
+        },
+        onTap: (card) => {
+          const gid = card ? card.getAttribute('data-game-id') : null;
+          if (gid !== null && gid !== undefined) launchGameById(gid);
+        }
+      });
     }
 
     async function launchGameById(id) {
@@ -2392,29 +2330,24 @@
       if (stick) list.scrollTop = list.scrollHeight;
     }
 
-    async function fetchStadiumSummary(evId) {
-      if (stadiumEventsBusy || !/^\d{4,16}$/.test(String(evId || ''))) return;
+    async function fetchStadiumSummary(evId, isLive, isPost) {
+      const id = String(evId || '');
+      if (stadiumEventsBusy || !/^\d{4,16}$/.test(id)) return;
       stadiumEventsBusy = true;
       try {
-        let data = null;
-        if (IS_NATIVE_APK && pcOfflineMode) {
-          data = await fetchStandaloneMatchSummary(evId);
+        const result = await fetchMatchSummaryShared(id, { isLive: !!isLive, isPost: !!isPost });
+        if (result && result.ok && result.summary) {
+          stadiumEventsSummary = result.summary;
+          stadiumEventsSummaryId = id;
+          stadiumEventsLastFetch = result.ts || Date.now();
         } else {
-          try {
-            const res = await apiFetch('/api/match/summary?event=' + encodeURIComponent(evId), { cache: 'no-store' });
-            data = await res.json();
-          } catch (err) {
-            if (IS_NATIVE_APK) data = await fetchStandaloneMatchSummary(evId);
-          }
+          stadiumEventsLastFetch = Date.now();
         }
-        if (data && data.ok && data.summary) {
-          stadiumEventsSummary = data.summary;
-          stadiumEventsSummaryId = String(evId);
-          matchSummaryCache[evId] = { ts: Date.now(), summary: data.summary };
-        }
-      } catch (e) {}
-      stadiumEventsBusy = false;
-      stadiumEventsLastFetch = Date.now();
+      } catch (e) {
+        stadiumEventsLastFetch = Date.now();
+      } finally {
+        stadiumEventsBusy = false;
+      }
       if (stadiumMatchId && lastWidgetsData) {
         const f = findMatchByIdInWidgets(lastWidgetsData, stadiumMatchId);
         const c = f && f.ev.competitions && f.ev.competitions[0];
@@ -2423,15 +2356,32 @@
     }
 
     function refreshStadiumEventsDrawer(found, comp) {
-      if (stadiumEventsSummaryId !== String(found.id)) {
-        stadiumEventsSummary = null;
-        stadiumEventsSummaryId = '';
-        stadiumEventsLastFetch = 0;
-      }
-      const live = getEventStatus(found.ev).state === 'in';
-      const ttl = live ? 20000 : 120000;
-      if (Date.now() - stadiumEventsLastFetch > ttl) {
-        fetchStadiumSummary(found.id);
+      const id = String(found.id || '');
+      const state = getEventStatus(found.ev).state;
+      const live = state === 'in';
+      const post = state === 'post';
+      const cached = (typeof getCachedMatchSummary === 'function')
+        ? getCachedMatchSummary(id, live, post)
+        : null;
+      if (cached) {
+        stadiumEventsSummary = cached.summary;
+        stadiumEventsSummaryId = id;
+        stadiumEventsLastFetch = cached.ts;
+      } else {
+        if (stadiumEventsSummaryId !== id) {
+          stadiumEventsSummary = null;
+          stadiumEventsSummaryId = '';
+          stadiumEventsLastFetch = 0;
+        }
+        const ttl = (typeof getMatchSummaryTtl === 'function')
+          ? getMatchSummaryTtl(live, post)
+          : (post ? Infinity : (live ? 45000 : 180000));
+        const retryTtl = (ttl === Infinity)
+          ? (typeof MATCH_SUMMARY_PRE_TTL_MS === 'number' ? MATCH_SUMMARY_PRE_TTL_MS : 180000)
+          : ttl;
+        if (!stadiumEventsLastFetch || (Date.now() - stadiumEventsLastFetch > retryTtl)) {
+          fetchStadiumSummary(id, live, post);
+        }
       }
       renderStadiumEventsDrawer(comp);
     }
@@ -2521,56 +2471,23 @@
 
     function bindSessionRowLongPress(list) {
       if (!list) return;
-      const HOLD_MS = 550;
-      const MOVE_LIMIT = 10;
       list.querySelectorAll('.sess-row').forEach(row => {
-        let timer = null;
-        let startX = 0;
-        let startY = 0;
-        const clear = () => {
-          if (timer) { clearTimeout(timer); timer = null; }
-          row.classList.remove('is-pressing');
-        };
-        const start = (x, y, target) => {
-          if (target && target.closest && target.closest('.sess-del-confirm')) return;
-          clear();
-          startX = x;
-          startY = y;
-          row.classList.add('is-pressing');
-          timer = setTimeout(() => {
-            timer = null;
-            row.classList.remove('is-pressing');
+        bindLongPress(row, {
+          key: 'sessionRow',
+          duration: 550,
+          moveThreshold: 10,
+          pressClass: 'is-pressing',
+          pressDelay: 0,
+          ignoreSelector: '.sess-del-confirm',
+          suppressClick: true,
+          onLongPress: () => {
             nativeVibrate('default', [28]);
             list.querySelectorAll('.sess-row.confirm-del').forEach(other => {
               if (other !== row) other.classList.remove('confirm-del');
             });
             row.classList.add('confirm-del');
-          }, HOLD_MS);
-        };
-        const move = (x, y) => {
-          if (!timer) return;
-          if (Math.abs(x - startX) > MOVE_LIMIT || Math.abs(y - startY) > MOVE_LIMIT) {
-            clear();
           }
-        };
-        row.addEventListener('touchstart', e => {
-          if (!e.touches || e.touches.length !== 1) return;
-          start(e.touches[0].clientX, e.touches[0].clientY, e.target);
-        }, { passive: true });
-        row.addEventListener('touchmove', e => {
-          if (!e.touches || e.touches.length !== 1) return;
-          move(e.touches[0].clientX, e.touches[0].clientY);
-        }, { passive: true });
-        row.addEventListener('touchend', clear, { passive: true });
-        row.addEventListener('touchcancel', clear, { passive: true });
-        row.addEventListener('mousedown', e => {
-          if (e.button !== 0) return;
-          start(e.clientX, e.clientY, e.target);
         });
-        row.addEventListener('mousemove', e => move(e.clientX, e.clientY));
-        row.addEventListener('mouseup', clear);
-        row.addEventListener('mouseleave', clear);
-        row.addEventListener('contextmenu', e => e.preventDefault());
       });
     }
 

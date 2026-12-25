@@ -8,6 +8,7 @@ using System.IO.Compression;
 using System.IO.MemoryMappedFiles;
 using System.Management;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -23,6 +24,117 @@ namespace PCMonitor
 
         // Cached telemetry
         private static readonly object StatsLock = new object();
+
+        public sealed class NicAddressInfo
+        {
+            public readonly string Ip;
+            public readonly string NicName;
+            public readonly bool IsUsb;
+
+            public NicAddressInfo(string ip, string nicName, bool isUsb)
+            {
+                Ip = ip;
+                NicName = nicName;
+                IsUsb = isUsb;
+            }
+        }
+
+        public sealed class NicSnapshot
+        {
+            public readonly DateTime CapturedUtc;
+            public readonly long TotalRx;
+            public readonly long TotalTx;
+            public readonly bool HasRxTx;
+            public readonly bool HasRndisTether;
+            public readonly NicAddressInfo[] LocalAddresses;
+
+            public NicSnapshot(DateTime capturedUtc, long totalRx, long totalTx, bool hasRxTx, bool hasRndisTether, NicAddressInfo[] localAddresses)
+            {
+                CapturedUtc = capturedUtc;
+                TotalRx = totalRx;
+                TotalTx = totalTx;
+                HasRxTx = hasRxTx;
+                HasRndisTether = hasRndisTether;
+                LocalAddresses = localAddresses ?? new NicAddressInfo[0];
+            }
+        }
+
+        private static readonly object NicCacheLock = new object();
+        private static NicSnapshot CachedNicSnapshot = null;
+        private const double NicCacheTtlMs = 1100.0;
+
+        public static NicSnapshot GetNicSnapshot(bool forceRefresh)
+        {
+            lock (NicCacheLock)
+            {
+                DateTime now = DateTime.UtcNow;
+                if (!forceRefresh && CachedNicSnapshot != null && (now - CachedNicSnapshot.CapturedUtc).TotalMilliseconds < NicCacheTtlMs)
+                {
+                    return CachedNicSnapshot;
+                }
+
+                long totalRx = 0;
+                long totalTx = 0;
+                bool hasRxTx = false;
+                bool hasRndis = false;
+                List<NicAddressInfo> addrs = new List<NicAddressInfo>();
+
+                try
+                {
+                    NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
+                    hasRxTx = true;
+                    for (int i = 0; i < nics.Length; i++)
+                    {
+                        NetworkInterface ni = nics[i];
+                        if (ni.OperationalStatus != OperationalStatus.Up) continue;
+
+                        string desc = ((ni.Description ?? "") + " " + (ni.Name ?? "")).ToLowerInvariant();
+                        if (!hasRndis && (desc.Contains("rndis") || desc.Contains("remote ndis")))
+                        {
+                            hasRndis = true;
+                        }
+
+                        NetworkInterfaceType niType = ni.NetworkInterfaceType;
+                        if (niType != NetworkInterfaceType.Loopback)
+                        {
+                            if (!desc.Contains("virtual") && !desc.Contains("vmware") && !desc.Contains("vbox") && !desc.Contains("wsl"))
+                            {
+                                try
+                                {
+                                    IPInterfaceProperties props = ni.GetIPProperties();
+                                    bool isUsb = desc.Contains("rndis") || desc.Contains("usb") || desc.Contains("remote ndis") || desc.Contains("apple") || desc.Contains("android");
+                                    foreach (UnicastIPAddressInformation addr in props.UnicastAddresses)
+                                    {
+                                        if (addr.Address.AddressFamily == AddressFamily.InterNetwork)
+                                        {
+                                            string ip = addr.Address.ToString();
+                                            if (ip.StartsWith("169.254.") || ip.StartsWith("127.")) continue;
+                                            addrs.Add(new NicAddressInfo(ip, ni.Name, isUsb));
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+
+                            if (niType != NetworkInterfaceType.Tunnel)
+                            {
+                                try
+                                {
+                                    IPv4InterfaceStatistics st = ni.GetIPv4Statistics();
+                                    totalRx += st.BytesReceived;
+                                    totalTx += st.BytesSent;
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                CachedNicSnapshot = new NicSnapshot(now, totalRx, totalTx, hasRxTx, hasRndis, addrs.ToArray());
+                return CachedNicSnapshot;
+            }
+        }
         private static string CpuName = "CPU";
         private static string GpuName = "NVIDIA GPU";
         private static double CpuUsageWin = 0;
@@ -339,20 +451,12 @@ namespace PCMonitor
 
                     if ((DateTime.UtcNow - lastNetUtc).TotalMilliseconds >= 1200)
                     {
-                        DateTime nowNet = DateTime.UtcNow;
-                        long totalRx = 0, totalTx = 0;
-                        try
+                        NicSnapshot snap = GetNicSnapshot(false);
+                        DateTime nowNet = snap.CapturedUtc;
+                        if (snap.HasRxTx && nowNet != lastNetUtc)
                         {
-                            NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
-                            for (int i = 0; i < nics.Length; i++)
-                            {
-                                NetworkInterface ni = nics[i];
-                                if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                                if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
-                                IPv4InterfaceStatistics st = ni.GetIPv4Statistics();
-                                totalRx += st.BytesReceived;
-                                totalTx += st.BytesSent;
-                            }
+                            long totalRx = snap.TotalRx;
+                            long totalTx = snap.TotalTx;
                             if (prevRx >= 0 && lastNetUtc != DateTime.MinValue)
                             {
                                 double sec = (nowNet - lastNetUtc).TotalSeconds;
@@ -366,9 +470,12 @@ namespace PCMonitor
                             }
                             prevRx = totalRx;
                             prevTx = totalTx;
+                            lastNetUtc = nowNet;
                         }
-                        catch { }
-                        lastNetUtc = nowNet;
+                        else if (lastNetUtc == DateTime.MinValue)
+                        {
+                            lastNetUtc = DateTime.UtcNow;
+                        }
                     }
 
                     MEMORYSTATUSEX mem = new MEMORYSTATUSEX();
@@ -1468,7 +1575,7 @@ namespace PCMonitor
             double fpsMin = GetAb(ab, "framerate min");
             double fpsMax = GetAb(ab, "framerate max");
 
-            long tsMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+            long tsMs = UnixTime.NowMs();
             long uiVer = Interlocked.Read(ref CachedUiVersion);
 
             long navSeq;

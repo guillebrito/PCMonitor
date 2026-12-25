@@ -26,7 +26,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 - Convertí el emisor infrarrojo de tu celular en un **control unificado para TV y aire acondicionado** — funciona **incluso con la PC apagada**.
 - **TV:** Power, HDMI, Mute, Info, Volumen, Canal, D-Pad (`▲▼◀▶ OK`), Atrás, Home y Opciones.
 - **Aire acondicionado:** Encender/Apagar, temperatura (`16–30°C`), modos (*Frío, Calor, Seco, Ventilador*), velocidad, *Swing*, *Turbo*, *Luz* y **temporizador autónomo** en pasos de 15 min (funciona con la PC apagada y el celular bloqueado).
-- **Automatización total:** la TV se apaga y se enciende sola cuando apagás, suspendés, reanudás o prendés la PC *(sin apagarse si solo cerrás la app manualmente)*.
+- **Automatización total:** la TV se apaga únicamente al suspender, reiniciar o apagar la PC (desde la app del celular o desde Windows), y se vuelve a encender al reanudar o prender la PC. Nunca se apaga por desconexiones, reinicios ni reinstalaciones de la app.
 
 ### 🎧 Discord Hub en vivo
 - Silenciar micrófono, ensordecer o salir de voz en un toque.

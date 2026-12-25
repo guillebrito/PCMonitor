@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -199,6 +200,58 @@ namespace PCMonitor
             return end > p ? jsonObj.Substring(p, end - p + 1) : null;
         }
 
+        public static string ExtractArray(string jsonObj, string key)
+        {
+            int p = FindTopLevelKeyValueStart(jsonObj, key);
+            if (p < 0 || p >= jsonObj.Length || jsonObj[p] != '[') return null;
+            int end = FindBalancedEnd(jsonObj, p, '[', ']');
+            return end > p ? jsonObj.Substring(p, end - p + 1) : null;
+        }
+
+        public static List<string> SplitObjects(string json)
+        {
+            List<string> list = new List<string>();
+            if (string.IsNullOrEmpty(json)) return list;
+            bool inStr = false;
+            bool esc = false;
+            int i = 0;
+            while (i < json.Length)
+            {
+                char ch = json[i];
+                if (inStr)
+                {
+                    if (esc) { esc = false; }
+                    else if (ch == '\\') { esc = true; }
+                    else if (ch == '"') { inStr = false; }
+                    i++;
+                    continue;
+                }
+                if (ch == '"')
+                {
+                    inStr = true;
+                    i++;
+                    continue;
+                }
+                if (ch == '{')
+                {
+                    int end = FindBalancedEnd(json, i, '{', '}');
+                    if (end < 0) break;
+                    list.Add(json.Substring(i, end - i + 1));
+                    i = end + 1;
+                    continue;
+                }
+                i++;
+            }
+            return list;
+        }
+
+        public static List<string> ExtractArrayObjects(string jsonObj, string arrayKey)
+        {
+            string arr = ExtractArray(jsonObj, arrayKey);
+            if (string.IsNullOrEmpty(arr)) return new List<string>();
+            return SplitObjects(arr);
+        }
+
         public static bool IsPlausibleJsonObject(string s)
         {
             if (string.IsNullOrEmpty(s)) return false;
@@ -245,6 +298,31 @@ namespace PCMonitor
                 }
             }
             return (!inStr && !esc && depth == 0);
+        }
+    }
+
+    static class UnixTime
+    {
+        public static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        public static long ToUnixMs(DateTime utc)
+        {
+            return (long)(utc - Epoch).TotalMilliseconds;
+        }
+
+        public static DateTime FromUnixMs(long ms)
+        {
+            return Epoch.AddMilliseconds(ms);
+        }
+
+        public static long NowMs()
+        {
+            return (long)(DateTime.UtcNow - Epoch).TotalMilliseconds;
+        }
+
+        public static long NowSeconds()
+        {
+            return (long)(DateTime.UtcNow - Epoch).TotalSeconds;
         }
     }
 }

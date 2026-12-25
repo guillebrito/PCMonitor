@@ -98,100 +98,19 @@ namespace PCMonitor
             return v ?? "";
         }
 
-        private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)
-        {
-            if (startIdx < 0 || startIdx >= s.Length || s[startIdx] != openCh) return -1;
-            int depth = 0;
-            bool inStr = false;
-            bool esc = false;
-            for (int i = startIdx; i < s.Length; i++)
-            {
-                char ch = s[i];
-                if (esc) { esc = false; continue; }
-                if (ch == '\\' && inStr) { esc = true; continue; }
-                if (ch == '"') { inStr = !inStr; continue; }
-                if (!inStr)
-                {
-                    if (ch == openCh) depth++;
-                    else if (ch == closeCh)
-                    {
-                        depth--;
-                        if (depth == 0) return i;
-                    }
-                }
-            }
-            return -1;
-        }
-
         private static string ExtractJsonObject(string json, string key)
         {
-            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return null;
-            string needle = "\"" + key + "\"";
-            int idx = 0;
-            while (idx < json.Length)
-            {
-                int pos = json.IndexOf(needle, idx, StringComparison.OrdinalIgnoreCase);
-                if (pos < 0) return null;
-                int p = pos + needle.Length;
-                while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                if (p < json.Length && json[p] == ':')
-                {
-                    p++;
-                    while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                    if (p < json.Length && json[p] == '{')
-                    {
-                        int end = FindBalancedEnd(json, p, '{', '}');
-                        if (end > p) return json.Substring(p, end - p + 1);
-                    }
-                    return null;
-                }
-                idx = pos + needle.Length;
-            }
-            return null;
+            return JsonMini.ExtractObject(json, key);
         }
 
         private static string ExtractJsonArray(string json, string key)
         {
-            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return null;
-            string needle = "\"" + key + "\"";
-            int idx = 0;
-            while (idx < json.Length)
-            {
-                int pos = json.IndexOf(needle, idx, StringComparison.OrdinalIgnoreCase);
-                if (pos < 0) return null;
-                int p = pos + needle.Length;
-                while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                if (p < json.Length && json[p] == ':')
-                {
-                    p++;
-                    while (p < json.Length && char.IsWhiteSpace(json[p])) p++;
-                    if (p < json.Length && json[p] == '[')
-                    {
-                        int end = FindBalancedEnd(json, p, '[', ']');
-                        if (end > p) return json.Substring(p, end - p + 1);
-                    }
-                    return null;
-                }
-                idx = pos + needle.Length;
-            }
-            return null;
+            return JsonMini.ExtractArray(json, key);
         }
 
         private static List<string> SplitTopLevelObjects(string arrayJson)
         {
-            List<string> list = new List<string>();
-            if (string.IsNullOrEmpty(arrayJson)) return list;
-            int i = 0;
-            while (i < arrayJson.Length)
-            {
-                int start = arrayJson.IndexOf('{', i);
-                if (start < 0) break;
-                int end = FindBalancedEnd(arrayJson, start, '{', '}');
-                if (end < 0) break;
-                list.Add(arrayJson.Substring(start, end - start + 1));
-                i = end + 1;
-            }
-            return list;
+            return JsonMini.SplitObjects(arrayJson);
         }
 
         private static bool LoadConfig()
@@ -695,11 +614,6 @@ namespace PCMonitor
             }
         }
 
-        private static long NowMs()
-        {
-            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
-        }
-
         private static void EnsureFrequentChannelsLoaded()
         {
             lock (FreqLock)
@@ -900,7 +814,7 @@ namespace PCMonitor
                 fc.Name = cleanName;
                 fc.GuildId = guildId ?? "";
                 fc.GuildName = cleanGuildName ?? "";
-                fc.LastUsedMs = NowMs();
+                fc.LastUsedMs = UnixTime.NowMs();
                 FrequentChannels.Insert(0, fc);
                 while (FrequentChannels.Count > MaxFrequentChannels) FrequentChannels.RemoveAt(FrequentChannels.Count - 1);
                 SaveFrequentChannelsLocked();

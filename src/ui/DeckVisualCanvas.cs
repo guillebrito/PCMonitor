@@ -474,6 +474,11 @@ namespace PCMonitor
             return loaded;
         }
 
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // No-op: OnPaint clears the entire surface with parentBg in the same double buffer.
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;

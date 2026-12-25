@@ -425,7 +425,10 @@ namespace PCMonitor
                 sessionEndingHandler = delegate(object sender, SessionEndingEventArgs e)
                 {
                     SystemShutdownInProgress = true;
-                    try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
+                    if (e != null && e.Reason == SessionEndReasons.SystemShutdown)
+                    {
+                        try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
+                    }
                     try
                     {
                         MonitorAppContext ctx = MonitorAppContext.ActiveInstance;
@@ -642,32 +645,15 @@ namespace PCMonitor
                 result.Add(adbFixedUrl + (UsbPhoneWatcher.PhoneUsbConnected ? "   [USB Fija - ADB Conectado]" : "   [USB Fija - ADB]"));
             }
 
-            try
+            NicSnapshot snap = GetNicSnapshot(false);
+            for (int i = 0; i < snap.LocalAddresses.Length; i++)
             {
-                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    string desc = (ni.Description + " " + ni.Name).ToLowerInvariant();
-                    if (desc.Contains("virtual") || desc.Contains("vmware") || desc.Contains("vbox") || desc.Contains("wsl")) continue;
-
-                    IPInterfaceProperties props = ni.GetIPProperties();
-                    foreach (UnicastIPAddressInformation addr in props.UnicastAddresses)
-                    {
-                        if (addr.Address.AddressFamily == AddressFamily.InterNetwork)
-                        {
-                            string ip = addr.Address.ToString();
-                            if (ip.StartsWith("169.254.") || ip.StartsWith("127.")) continue;
-                            string url = "http://" + ip + ":" + Port;
-                            bool isUsb = desc.Contains("rndis") || desc.Contains("usb") || desc.Contains("remote ndis") || desc.Contains("apple") || desc.Contains("android");
-                            if (isUsb && usbUrl == null) usbUrl = url;
-                            if (firstUrl == null) firstUrl = url;
-                            result.Add(url + (isUsb ? "   [USB Celular]" : "   [" + ni.Name + "]"));
-                        }
-                    }
-                }
+                NicAddressInfo info = snap.LocalAddresses[i];
+                string url = "http://" + info.Ip + ":" + Port;
+                if (info.IsUsb && usbUrl == null) usbUrl = url;
+                if (firstUrl == null) firstUrl = url;
+                result.Add(url + (info.IsUsb ? "   [USB Celular]" : "   [" + info.NicName + "]"));
             }
-            catch { }
 
             if (adbFixedUrl != null) primaryUrl = adbFixedUrl;
             else if (usbUrl != null) primaryUrl = usbUrl;
@@ -824,14 +810,20 @@ namespace PCMonitor
             }
         }
 
-        private static byte[] ExtractExeIconPng(string exePath)
+        public static byte[] ExtractExeIconPng(string exePath)
+        {
+            return ExtractExeIconPng(exePath, 128);
+        }
+
+        public static byte[] ExtractExeIconPng(string exePath, int size)
         {
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return null;
+            if (size <= 0) size = 128;
             try
             {
                 IntPtr[] hIcons = new IntPtr[1];
                 uint[] ids = new uint[1];
-                uint extracted = PrivateExtractIcons(exePath, 0, 128, 128, hIcons, ids, 1, 0);
+                uint extracted = PrivateExtractIcons(exePath, 0, size, size, hIcons, ids, 1, 0);
                 Bitmap bmp = null;
                 if (extracted > 0 && hIcons[0] != IntPtr.Zero)
                 {
@@ -848,7 +840,7 @@ namespace PCMonitor
                 {
                     try
                     {
-                        using (Icon ico = new Icon(exePath, 128, 128))
+                        using (Icon ico = new Icon(exePath, size, size))
                         {
                             bmp = ico.ToBitmap();
                         }
@@ -994,9 +986,15 @@ namespace PCMonitor
             return "";
         }
 
-        private static byte[] LoadCachedIconPng(string sourcePath)
+        public static byte[] LoadCachedIconPng(string sourcePath)
+        {
+            return LoadCachedIconPng(sourcePath, 128);
+        }
+
+        public static byte[] LoadCachedIconPng(string sourcePath, int size)
         {
             if (string.IsNullOrEmpty(sourcePath)) return null;
+            if (size <= 0) size = 128;
             DateTime mtime;
             try
             {
@@ -1006,7 +1004,7 @@ namespace PCMonitor
             {
                 return null;
             }
-            string cacheKey = sourcePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture);
+            string cacheKey = sourcePath + "|" + mtime.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + size.ToString(CultureInfo.InvariantCulture);
             lock (CustomIconLock)
             {
                 byte[] cached;
@@ -1028,14 +1026,14 @@ namespace PCMonitor
             }
             else
             {
-                png = ExtractExeIconPng(sourcePath);
+                png = ExtractExeIconPng(sourcePath, size);
             }
 
             if (png != null && png.Length > 0)
             {
                 lock (CustomIconLock)
                 {
-                    if (CustomIconCache.Count > 32) CustomIconCache.Clear();
+                    if (CustomIconCache.Count > 64) CustomIconCache.Clear();
                     CustomIconCache[cacheKey] = png;
                 }
             }
@@ -1664,6 +1662,7 @@ namespace PCMonitor
                 {
                     ThreadPool.QueueUserWorkItem(delegate
                     {
+                        try { UsbPhoneWatcher.NotifyPhoneTvPower("off", true); } catch { }
                         Thread.Sleep(400);
                         try { StartDetached(new ProcessStartInfo("shutdown", "/r /t 0")); } catch { }
                     });

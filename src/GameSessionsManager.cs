@@ -23,36 +23,6 @@ namespace PCMonitor
             }
         }
 
-        private static long NowUnixMs()
-        {
-            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
-        }
-
-        private static int FindBalancedEnd(string s, int startIdx, char openCh, char closeCh)
-        {
-            if (startIdx < 0 || startIdx >= s.Length || s[startIdx] != openCh) return -1;
-            int depth = 0;
-            bool inStr = false;
-            bool esc = false;
-            for (int i = startIdx; i < s.Length; i++)
-            {
-                char ch = s[i];
-                if (esc) { esc = false; continue; }
-                if (ch == '\\' && inStr) { esc = true; continue; }
-                if (ch == '"') { inStr = !inStr; continue; }
-                if (!inStr)
-                {
-                    if (ch == openCh) depth++;
-                    else if (ch == closeCh)
-                    {
-                        depth--;
-                        if (depth == 0) return i;
-                    }
-                }
-            }
-            return -1;
-        }
-
         private static List<string> LoadRawSessionObjectsLocked()
         {
             List<string> list = new List<string>();
@@ -63,19 +33,10 @@ namespace PCMonitor
                 string txt = File.ReadAllText(path, Encoding.UTF8);
                 int arrStart = txt.IndexOf('[');
                 if (arrStart < 0) return list;
-                int arrEnd = FindBalancedEnd(txt, arrStart, '[', ']');
+                int arrEnd = JsonMini.FindBalancedEnd(txt, arrStart, '[', ']');
                 if (arrEnd <= arrStart) return list;
                 string arr = txt.Substring(arrStart + 1, arrEnd - arrStart - 1);
-                int pos = 0;
-                while (pos < arr.Length)
-                {
-                    int objStart = arr.IndexOf('{', pos);
-                    if (objStart < 0) break;
-                    int objEnd = FindBalancedEnd(arr, objStart, '{', '}');
-                    if (objEnd < 0) break;
-                    list.Add(arr.Substring(objStart, objEnd - objStart + 1));
-                    pos = objEnd + 1;
-                }
+                list = JsonMini.SplitObjects(arr);
             }
             catch (Exception ex)
             {
@@ -164,7 +125,7 @@ namespace PCMonitor
 
                 string game = (AppConfig.ExtractJsonString(trimmed, "game") ?? "").Trim();
                 if (game.Length == 0) game = "Juego";
-                long endedAt = ExtractLong(trimmed, "endedAt", NowUnixMs());
+                long endedAt = ExtractLong(trimmed, "endedAt", UnixTime.NowMs());
                 int durationSec = AppConfig.ExtractJsonInt(trimmed, "durationSec", 0);
                 if (durationSec < 0) durationSec = 0;
 

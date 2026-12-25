@@ -860,8 +860,64 @@
       } catch (e) { return true; }
     })();
 
+    const MATCH_SUMMARY_LIVE_TTL_MS = 45000;
+    const MATCH_SUMMARY_PRE_TTL_MS = 180000;
     const matchSummaryCache = {};
     const matchSummaryInFlight = {};
+
+    function getMatchSummaryTtl(isLive, isPost) {
+      if (isPost) return Infinity;
+      return isLive ? MATCH_SUMMARY_LIVE_TTL_MS : MATCH_SUMMARY_PRE_TTL_MS;
+    }
+
+    function getCachedMatchSummary(eventId, isLive, isPost, customTtl) {
+      const id = String(eventId || '');
+      if (!id) return null;
+      const entry = matchSummaryCache[id];
+      if (!entry || !entry.summary) return null;
+      const ttl = (typeof customTtl === 'number') ? customTtl : getMatchSummaryTtl(isLive, isPost);
+      if (ttl === Infinity || (Date.now() - entry.ts) < ttl) {
+        return entry;
+      }
+      return null;
+    }
+
+    function fetchMatchSummaryShared(eventId, opts) {
+      const id = String(eventId || '');
+      if (!/^\d{4,16}$/.test(id)) return Promise.resolve({ ok: false, summary: null, ts: 0, fromCache: false });
+      const o = opts || {};
+      const isLive = !!o.isLive;
+      const isPost = !!o.isPost;
+      const cached = !o.force ? getCachedMatchSummary(id, isLive, isPost, o.ttl) : null;
+      if (cached) {
+        return Promise.resolve({ ok: true, summary: cached.summary, ts: cached.ts, fromCache: true });
+      }
+      if (!matchSummaryInFlight[id]) {
+        matchSummaryInFlight[id] = (async () => {
+          let data = null;
+          if (IS_NATIVE_APK && pcOfflineMode) {
+            data = await fetchStandaloneMatchSummary(id);
+          } else {
+            try {
+              const res = await apiFetch('/api/match/summary?event=' + encodeURIComponent(id), { cache: 'no-store' });
+              data = await res.json();
+            } catch (err) {
+              if (IS_NATIVE_APK) data = await fetchStandaloneMatchSummary(id);
+              else throw err;
+            }
+          }
+          if (data && data.ok && data.summary) {
+            const ts = Date.now();
+            matchSummaryCache[id] = { ts: ts, summary: data.summary };
+            return { ok: true, summary: data.summary, ts: ts, fromCache: false };
+          }
+          return { ok: false, summary: null, ts: 0, fromCache: false };
+        })().finally(() => {
+          delete matchSummaryInFlight[id];
+        });
+      }
+      return matchSummaryInFlight[id];
+    }
 
     function parseClockOrder(clkStr) {
       if (!clkStr) return 99999;
@@ -934,14 +990,14 @@
     }
 
     async function ensureMatchSummary(eventId) {
-      if (!/^\d{4,16}$/.test(String(eventId || ''))) return null;
+      const id = String(eventId || '');
+      if (!/^\d{4,16}$/.test(id)) return null;
       const ctx = currentDetailMatch;
-      const isLive = ctx && ctx.eventId === eventId ? ctx.isLive : false;
-      const isPost = ctx && ctx.eventId === eventId ? ctx.isPost : false;
-      const ttl = isLive ? 45000 : (isPost ? Infinity : 180000);
-      const cached = matchSummaryCache[eventId];
-      if (cached && (ttl === Infinity || (Date.now() - cached.ts) < ttl)) {
-        if (currentDetailMatch && currentDetailMatch.eventId === eventId) {
+      const isLive = ctx && ctx.eventId === id ? ctx.isLive : false;
+      const isPost = ctx && ctx.eventId === id ? ctx.isPost : false;
+      const cached = getCachedMatchSummary(id, isLive, isPost);
+      if (cached) {
+        if (currentDetailMatch && currentDetailMatch.eventId === id) {
           currentDetailMatch.summary = cached.summary;
           currentDetailMatch.summaryLoading = false;
           currentDetailMatch.summaryError = false;
@@ -951,39 +1007,16 @@
         return cached.summary;
       }
 
-      if (currentDetailMatch && currentDetailMatch.eventId === eventId) {
+      if (currentDetailMatch && currentDetailMatch.eventId === id) {
         currentDetailMatch.summaryLoading = true;
         currentDetailMatch.summaryError = false;
         renderMatchDetailContent();
       }
 
-      if (!matchSummaryInFlight[eventId]) {
-        matchSummaryInFlight[eventId] = (async () => {
-          let data = null;
-          if (IS_NATIVE_APK && pcOfflineMode) {
-            data = await fetchStandaloneMatchSummary(eventId);
-          } else {
-            try {
-              const res = await apiFetch('/api/match/summary?event=' + encodeURIComponent(eventId), { cache: 'no-store' });
-              data = await res.json();
-            } catch (err) {
-              if (IS_NATIVE_APK) data = await fetchStandaloneMatchSummary(eventId);
-              else throw err;
-            }
-          }
-          if (data && data.ok && data.summary) {
-            matchSummaryCache[eventId] = { ts: Date.now(), summary: data.summary };
-            return data.summary;
-          }
-          return null;
-        })().finally(() => {
-          delete matchSummaryInFlight[eventId];
-        });
-      }
-
       try {
-        const sum = await matchSummaryInFlight[eventId];
-        if (!currentDetailMatch || currentDetailMatch.eventId !== eventId) return sum;
+        const res = await fetchMatchSummaryShared(id, { isLive: isLive, isPost: isPost });
+        const sum = (res && res.ok) ? res.summary : null;
+        if (!currentDetailMatch || currentDetailMatch.eventId !== id) return sum;
         currentDetailMatch.summaryLoading = false;
         currentDetailMatch.summary = sum;
         currentDetailMatch.summaryError = !sum;
@@ -991,7 +1024,7 @@
         renderMatchDetailContent();
         return sum;
       } catch (e) {
-        if (currentDetailMatch && currentDetailMatch.eventId === eventId) {
+        if (currentDetailMatch && currentDetailMatch.eventId === id) {
           currentDetailMatch.summaryLoading = false;
           currentDetailMatch.summaryError = true;
           renderMatchDetailContent();
@@ -1388,8 +1421,8 @@
       const tlObj = buildMatchDetailsTimeline(comp, homeTeamId, awayTeamId);
       const baseTimeline = tlObj.baseTimeline;
 
-      const cachedEntry = matchSummaryCache[evIdStr];
-      const hasValidCache = cachedEntry && (isPost || (Date.now() - cachedEntry.ts) < (isLive ? 45000 : 180000));
+      const cachedEntry = getCachedMatchSummary(evIdStr, isLive, isPost);
+      const hasValidCache = !!cachedEntry;
 
       currentDetailMatch = {
         id: item.id,
@@ -3840,7 +3873,6 @@
 
     let lastMatchListSig = '';
     let futbolRenderDirty = false;
-    let activeMatchLpTimer = null;
 
     function flushFutbolRenderIfDirty() {
       if (!futbolRenderDirty) return;
@@ -3905,8 +3937,7 @@
         const emptySig = activeFutbolTab + '|empty|' + activeHidden.size;
         if (emptySig === lastMatchListSig && ml.children.length > 0) return;
         lastMatchListSig = emptySig;
-        clearTimeout(activeMatchLpTimer);
-        activeMatchLpTimer = null;
+        if (typeof cancelLongPressGroup === 'function') cancelLongPressGroup('matchCard');
         matchListAnchorIdx = 0;
         ml.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; margin:auto; padding:24px 8px;">Sin partidos para mostrar en esta lista</div>';
         return;
@@ -4006,8 +4037,7 @@
       if (nextSig === lastMatchListSig && ml.children.length > 0) return;
       lastMatchListSig = nextSig;
 
-      clearTimeout(activeMatchLpTimer);
-      activeMatchLpTimer = null;
+      if (typeof cancelLongPressGroup === 'function') cancelLongPressGroup('matchCard');
       ml.innerHTML = '';
       topMatches.forEach(item => {
         const ev = item.ev;
@@ -4058,84 +4088,22 @@
         }
 
         // Long-press (>= 550 ms) toggles special match alerts; normal tap opens match modal
-        let lpTimer = null;
-        let lpPressVisualTimer = null;
-        let lpTriggered = false;
-        let lpStartX = 0, lpStartY = 0;
-        let lastTouchTs = 0;
-
-        const clearLp = () => {
-          clearTimeout(lpTimer);
-          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
-          lpTimer = null;
-          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
-          card.classList.remove('pressing');
-        };
-        const beginLp = (x, y) => {
-          clearLp();
-          lpTriggered = false;
-          lpStartX = x; lpStartY = y;
-          lpPressVisualTimer = setTimeout(() => card.classList.add('pressing'), 150);
-          clearTimeout(activeMatchLpTimer);
-          lpTimer = setTimeout(() => {
-            if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
-            lpTriggered = true;
-            card.classList.remove('pressing');
+        bindLongPress(card, {
+          key: 'matchCard',
+          group: 'matchCard',
+          duration: 550,
+          moveThreshold: 12,
+          pressClass: 'pressing',
+          pressDelay: 150,
+          suppressClick: true,
+          onLongPress: () => {
             nativeVibrate('special_kickoff', [55]);
             toggleWatchMatch(item);
-          }, 550);
-          activeMatchLpTimer = lpTimer;
-        };
-
-        card.addEventListener('touchstart', (e) => {
-          lastTouchTs = Date.now();
-          if (e.touches && e.touches[0]) {
-            beginLp(e.touches[0].clientX, e.touches[0].clientY);
-          }
-        }, { passive: true });
-        card.addEventListener('touchmove', (e) => {
-          if (!lpTimer || !e.touches || !e.touches[0]) return;
-          if (Math.abs(e.touches[0].clientX - lpStartX) > 12 || Math.abs(e.touches[0].clientY - lpStartY) > 12) {
-            clearLp();
-          }
-        }, { passive: true });
-        card.addEventListener('touchend', () => {
-          lastTouchTs = Date.now();
-          clearTimeout(lpTimer);
-          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
-          lpTimer = null;
-          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
-          card.classList.remove('pressing');
-        }, { passive: true });
-        card.addEventListener('touchcancel', clearLp, { passive: true });
-
-        card.addEventListener('mousedown', (e) => {
-          if (Date.now() - lastTouchTs < 800 || e.button !== 0) return;
-          beginLp(e.clientX, e.clientY);
-        });
-        card.addEventListener('mousemove', (e) => {
-          if (!lpTimer || Date.now() - lastTouchTs < 800) return;
-          if (Math.abs(e.clientX - lpStartX) > 12 || Math.abs(e.clientY - lpStartY) > 12) {
-            clearLp();
+          },
+          onTap: () => {
+            openMatchDetailModal(item);
           }
         });
-        card.addEventListener('mouseup', () => {
-          if (Date.now() - lastTouchTs < 800) return;
-          clearTimeout(lpTimer);
-          if (activeMatchLpTimer === lpTimer) activeMatchLpTimer = null;
-          lpTimer = null;
-          clearTimeout(lpPressVisualTimer); lpPressVisualTimer = null;
-          card.classList.remove('pressing');
-        });
-        card.addEventListener('mouseleave', clearLp);
-        card.addEventListener('contextmenu', (e) => e.preventDefault());
-        card.onclick = () => {
-          if (lpTriggered) {
-            lpTriggered = false;
-            return;
-          }
-          openMatchDetailModal(item);
-        };
         ml.appendChild(card);
       });
       syncMatchListScrollAnchor();
@@ -4175,6 +4143,7 @@
           document.getElementById('wTip').textContent = charScene.tip;
           const sceneBox = document.getElementById('wSceneBox');
           if (sceneBox) sceneBox.className = 'weather-scene ' + (charScene.cls || '');
+          if (typeof syncWeatherAnimState === 'function') syncWeatherAnimState(true);
 
           if (w.weather.daily && w.weather.daily.time) {
             const fc = document.getElementById('wForecast');

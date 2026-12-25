@@ -279,22 +279,7 @@ namespace PCMonitor
 
         public static bool IsUsbTetheringActiveOnWindows()
         {
-            try
-            {
-                NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
-                for (int i = 0; i < nics.Length; i++)
-                {
-                    NetworkInterface ni = nics[i];
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    string text = ((ni.Description ?? "") + " " + (ni.Name ?? "")).ToLowerInvariant();
-                    if (text.Contains("rndis") || text.Contains("remote ndis"))
-                    {
-                        return true;
-                    }
-                }
-            }
-            catch { }
-            return false;
+            return Program.GetNicSnapshot(false).HasRndisTether;
         }
 
         private static string RunAdbShellOutput(string serial, string shellArgs, int timeoutMs)
@@ -372,7 +357,7 @@ namespace PCMonitor
                 }
 
                 string fn = RunAdbShellOutput(ser, "svc usb getFunctions", 3000).ToLowerInvariant();
-                bool currentlyOn = fn.Contains("rndis") || (string.IsNullOrEmpty(fn) && IsUsbTetheringActiveOnWindows());
+                bool currentlyOn = fn.Contains("rndis") || (string.IsNullOrEmpty(fn) && Program.GetNicSnapshot(true).HasRndisTether);
                 bool nextOn = !currentlyOn;
                 string cmd = nextOn ? "shell svc usb setFunctions rndis" : "shell svc usb setFunctions";
 

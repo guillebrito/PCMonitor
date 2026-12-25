@@ -83,9 +83,6 @@ namespace PCMonitor
         private static readonly object RecentLock = new object();
         private static Dictionary<string, long> RecentLaunched = null;
 
-        private static readonly object IconCacheLock = new object();
-        private static readonly Dictionary<string, byte[]> ExtractedIconCache = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-
         private static readonly object PidPathCacheLock = new object();
         private static readonly Dictionary<uint, string> PidPathCache = new Dictionary<uint, string>();
         private static readonly Dictionary<uint, string> PidProcNameCache = new Dictionary<uint, string>();
@@ -98,11 +95,6 @@ namespace PCMonitor
                 if (string.IsNullOrEmpty(baseDir)) baseDir = AppDomain.CurrentDomain.BaseDirectory;
                 return Path.Combine(baseDir, "recent_games.json");
             }
-        }
-
-        private static long NowUnixSeconds()
-        {
-            return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
         }
 
         private static Dictionary<string, long> LoadRecentGamesLocked()
@@ -180,12 +172,6 @@ namespace PCMonitor
                 return map.TryGetValue(id, out ts) ? ts : 0;
             }
         }
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern uint PrivateExtractIcons(string szFileName, int nIconIndex, int cxIcon, int cyIcon, IntPtr[] phicon, uint[] piconid, uint nIcons, uint flags);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool DestroyIcon(IntPtr hIcon);
 
         private static string GetSteamDir()
         {
@@ -1032,66 +1018,6 @@ namespace PCMonitor
             return "image/jpeg";
         }
 
-        private static byte[] ExtractExeIconPng(string exePath)
-        {
-            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return null;
-            lock (IconCacheLock)
-            {
-                byte[] cached;
-                if (ExtractedIconCache.TryGetValue(exePath, out cached)) return cached;
-            }
-            byte[] png = null;
-            try
-            {
-                IntPtr[] hIcons = new IntPtr[1];
-                uint[] iconIds = new uint[1];
-                uint extracted = PrivateExtractIcons(exePath, 0, 256, 256, hIcons, iconIds, 1, 0);
-                if (extracted > 0 && hIcons[0] != IntPtr.Zero)
-                {
-                    try
-                    {
-                        using (Icon ic = Icon.FromHandle(hIcons[0]))
-                        using (Bitmap bmp = ic.ToBitmap())
-                        using (MemoryStream ms = new MemoryStream())
-                        {
-                            bmp.Save(ms, ImageFormat.Png);
-                            png = ms.ToArray();
-                        }
-                    }
-                    finally
-                    {
-                        DestroyIcon(hIcons[0]);
-                    }
-                }
-                if (png == null)
-                {
-                    using (Icon ic = Icon.ExtractAssociatedIcon(exePath))
-                    {
-                        if (ic != null)
-                        {
-                            using (Bitmap bmp = ic.ToBitmap())
-                            using (MemoryStream ms = new MemoryStream())
-                            {
-                                bmp.Save(ms, ImageFormat.Png);
-                                png = ms.ToArray();
-                            }
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            if (png != null)
-            {
-                lock (IconCacheLock)
-                {
-                    if (ExtractedIconCache.Count > 64) ExtractedIconCache.Clear();
-                    ExtractedIconCache[exePath] = png;
-                }
-            }
-            return png;
-        }
-
         public static byte[] GetCoverBytes(string id, out string mime)
         {
             mime = "image/jpeg";
@@ -1117,7 +1043,7 @@ namespace PCMonitor
 
             if (!string.IsNullOrEmpty(g.IconExePath) && File.Exists(g.IconExePath))
             {
-                byte[] png = ExtractExeIconPng(g.IconExePath);
+                byte[] png = Program.LoadCachedIconPng(g.IconExePath, 256);
                 if (png != null && png.Length > 0)
                 {
                     mime = "image/png";
@@ -1147,7 +1073,7 @@ namespace PCMonitor
                     ProcessStartInfo psi = new ProcessStartInfo(g.LaunchUri);
                     psi.UseShellExecute = true;
                     Program.StartDetached(psi);
-                    long nowSec = NowUnixSeconds();
+                    long nowSec = UnixTime.NowSeconds();
                     RecordRecentLaunch(g.Id, nowSec);
                     return "{\"ok\":true,\"title\":\"" + Program.Esc(g.Title) + "\",\"lastPlayed\":" + nowSec.ToString(CultureInfo.InvariantCulture) + ",\"message\":\"Iniciando " + Program.Esc(g.Title) + "\"}";
                 }
@@ -1157,7 +1083,7 @@ namespace PCMonitor
                     psi.WorkingDirectory = Path.GetDirectoryName(g.ExePath);
                     psi.UseShellExecute = true;
                     Program.StartDetached(psi);
-                    long nowSec = NowUnixSeconds();
+                    long nowSec = UnixTime.NowSeconds();
                     RecordRecentLaunch(g.Id, nowSec);
                     return "{\"ok\":true,\"title\":\"" + Program.Esc(g.Title) + "\",\"lastPlayed\":" + nowSec.ToString(CultureInfo.InvariantCulture) + ",\"message\":\"Iniciando " + Program.Esc(g.Title) + "\"}";
                 }

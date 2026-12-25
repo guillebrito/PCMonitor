@@ -39,30 +39,84 @@ finally {
     Remove-Item -Force -ErrorAction SilentlyContinue $TmpJs
 }
 
-Write-Host '[2/4] Sincronizando index.html y ui\* hacia Android assets...' -ForegroundColor Cyan
-Copy-Item -Force $IndexSrc $IndexAsset
-if (Test-Path $UiSrc) {
-    if (Test-Path $UiAsset) { Remove-Item -Recurse -Force $UiAsset }
-    New-Item -ItemType Directory -Force -Path $UiAsset | Out-Null
-    $UiItems = Get-ChildItem -Path $UiSrc -Force
-    if ($UiItems) { Copy-Item -Force -Recurse -Path $UiItems.FullName -Destination $UiAsset }
+function Sync-AssetFileIfChanged {
+    param(
+        [Parameter(Mandatory = $true)][string]$Src,
+        [Parameter(Mandatory = $true)][string]$Dst
+    )
+    if (Test-Path -LiteralPath $Dst -PathType Leaf) {
+        $srcLen = (Get-Item -LiteralPath $Src).Length
+        $dstLen = (Get-Item -LiteralPath $Dst).Length
+        if ($srcLen -eq $dstLen) {
+            $srcHash = (Get-FileHash -LiteralPath $Src -Algorithm SHA256).Hash
+            $dstHash = (Get-FileHash -LiteralPath $Dst -Algorithm SHA256).Hash
+            if ($srcHash -eq $dstHash) {
+                return $false
+            }
+        }
+    }
+    $dstDir = Split-Path -Parent $Dst
+    if (-not [string]::IsNullOrEmpty($dstDir) -and -not (Test-Path -LiteralPath $dstDir)) {
+        New-Item -ItemType Directory -Force -Path $dstDir | Out-Null
+    }
+    Copy-Item -Force -LiteralPath $Src -Destination $Dst
+    return $true
 }
-if (Test-Path $TrophiesAsset) { Remove-Item -Recurse -Force $TrophiesAsset }
+
+Write-Host '[2/4] Sincronizando index.html y ui\* hacia Android assets (incremental)...' -ForegroundColor Cyan
+$AssetCopied = 0
+$AssetUnchanged = 0
+$AssetRemoved = 0
+
+if (Sync-AssetFileIfChanged -Src $IndexSrc -Dst $IndexAsset) {
+    $AssetCopied++
+} else {
+    $AssetUnchanged++
+}
+
+if (Test-Path -LiteralPath $UiSrc) {
+    if (-not (Test-Path -LiteralPath $UiAsset)) {
+        New-Item -ItemType Directory -Force -Path $UiAsset | Out-Null
+    }
+    $UiSrcRoot = [System.IO.Path]::GetFullPath($UiSrc).TrimEnd('\', '/') + '\'
+    $UiDstRoot = [System.IO.Path]::GetFullPath($UiAsset).TrimEnd('\', '/') + '\'
+    $ExpectedRel = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+    $UiSrcFiles = Get-ChildItem -LiteralPath $UiSrc -Recurse -File -Force
+    foreach ($sf in $UiSrcFiles) {
+        $rel = $sf.FullName.Substring($UiSrcRoot.Length)
+        [void]$ExpectedRel.Add($rel)
+        $dstPath = Join-Path $UiAsset $rel
+        if (Sync-AssetFileIfChanged -Src $sf.FullName -Dst $dstPath) {
+            $AssetCopied++
+        } else {
+            $AssetUnchanged++
+        }
+    }
+
+    $UiDstFiles = Get-ChildItem -LiteralPath $UiAsset -Recurse -File -Force
+    foreach ($df in $UiDstFiles) {
+        $rel = $df.FullName.Substring($UiDstRoot.Length)
+        if (-not $ExpectedRel.Contains($rel)) {
+            Remove-Item -Force -LiteralPath $df.FullName
+            $AssetRemoved++
+        }
+    }
+
+    $UiDstDirs = Get-ChildItem -LiteralPath $UiAsset -Recurse -Directory -Force |
+        Sort-Object { $_.FullName.Length } -Descending
+    foreach ($dd in $UiDstDirs) {
+        if (-not (Get-ChildItem -LiteralPath $dd.FullName -Force)) {
+            Remove-Item -Force -LiteralPath $dd.FullName
+        }
+    }
+}
+if (Test-Path -LiteralPath $TrophiesAsset) { Remove-Item -Recurse -Force -LiteralPath $TrophiesAsset }
+Write-Host ("  Assets -> copiados: {0}, sin cambios: {1}, eliminados: {2}" -f $AssetCopied, $AssetUnchanged, $AssetRemoved) -ForegroundColor DarkGray
 
 Write-Host '[3/4] Compilando PCMonitor.exe desde src\*.cs...' -ForegroundColor Cyan
 $RunningProcs = Get-Process PCMonitor -ErrorAction SilentlyContinue
 if ($RunningProcs) {
-    try {
-        $AdbPreCmd = Get-Command adb -ErrorAction SilentlyContinue
-        $AdbPre = if ($AdbPreCmd) { $AdbPreCmd.Source } elseif (-not [string]::IsNullOrEmpty($env:ANDROID_HOME)) { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' } else { '' }
-        if ([string]::IsNullOrEmpty($AdbPre) -or -not (Test-Path $AdbPre)) { $AdbPre = 'C:\Android\Sdk\platform-tools\adb.exe' }
-        if (Test-Path $AdbPre) {
-            $AdbPreArgs = @()
-            if ($Device) { $AdbPreArgs += '-s', $Device }
-            & $AdbPre @AdbPreArgs shell am start -n com.guillebrito.pcmonitor/.MainActivity --es tv_suppress_off 1 2>$null | Out-Null
-            Start-Sleep -Milliseconds 180
-        }
-    } catch { }
     $RunningProcs | Stop-Process -Force
     $RunningProcs | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
