@@ -59,7 +59,6 @@ namespace PCMonitor
         private static string ChannelName = "";
         private static string GuildId = "";
         private static string GuildName = "";
-        private static string VoiceMode = "VOICE_ACTIVITY";
         private static int InputVolume = 100;
         private static int OutputVolume = 100;
         private static bool NoiseSuppression = true;
@@ -387,7 +386,6 @@ namespace PCMonitor
                 {
                     if (mm.Success) Muted = (mm.Groups[1].Value == "true");
                     if (md.Success) Deafened = (md.Groups[1].Value == "true");
-                    if (!string.IsNullOrEmpty(modeType)) VoiceMode = modeType;
                     if (hasInVol) InputVolume = inVol;
                     if (hasOutVol) OutputVolume = outVol;
                     if (hasNoise) NoiseSuppression = noiseVal;
@@ -929,26 +927,6 @@ namespace PCMonitor
             }
         }
 
-        public static bool RemoveFrequentChannel(string channelId)
-        {
-            if (string.IsNullOrEmpty(channelId)) return false;
-            EnsureFrequentChannelsLoaded();
-            lock (FreqLock)
-            {
-                bool removed = false;
-                for (int i = FrequentChannels.Count - 1; i >= 0; i--)
-                {
-                    if (string.Equals(FrequentChannels[i].Id, channelId, StringComparison.Ordinal))
-                    {
-                        FrequentChannels.RemoveAt(i);
-                        removed = true;
-                    }
-                }
-                if (removed) SaveFrequentChannelsLocked();
-                return removed;
-            }
-        }
-
         public static void RunLoop()
         {
             EnsureFrequentChannelsLoaded();
@@ -1182,35 +1160,6 @@ namespace PCMonitor
             }
         }
 
-        public static string ToggleVoiceMode()
-        {
-            string prev;
-            string target;
-            lock (StateLock)
-            {
-                if (!Connected) return "";
-                prev = VoiceMode;
-                target = (VoiceMode == "PUSH_TO_TALK") ? "VOICE_ACTIVITY" : "PUSH_TO_TALK";
-                VoiceMode = target;
-            }
-            try
-            {
-                string json = "{\"cmd\":\"SET_VOICE_SETTINGS\",\"args\":{\"mode\":{\"type\":\"" + target + "\"}},\"nonce\":\"vm_" + Interlocked.Increment(ref NonceCounter) + "\"}";
-                if (!SendFrame(1, json))
-                {
-                    lock (StateLock) { VoiceMode = prev; }
-                    return "";
-                }
-                return target;
-            }
-            catch (Exception ex)
-            {
-                lock (StateLock) { VoiceMode = prev; }
-                AppLogger.LogError("DiscordRpcManager.ToggleVoiceMode", ex);
-                return "";
-            }
-        }
-
         public static bool SetInputVolume(int vol)
         {
             int clamped = Clamp(vol, 0, 100);
@@ -1370,7 +1319,6 @@ namespace PCMonitor
                 sb.Append("\"channelName\":\"").Append(Program.Esc(ChannelName)).Append("\",");
                 sb.Append("\"guildId\":\"").Append(Program.Esc(GuildId)).Append("\",");
                 sb.Append("\"guildName\":\"").Append(Program.Esc(GuildName)).Append("\",");
-                sb.Append("\"voiceMode\":\"").Append(Program.Esc(VoiceMode)).Append("\",");
                 sb.Append("\"inputVolume\":").Append(InputVolume).Append(",");
                 sb.Append("\"outputVolume\":").Append(OutputVolume).Append(",");
                 sb.Append("\"noiseSuppression\":").Append(NoiseSuppression ? "true" : "false").Append(",");

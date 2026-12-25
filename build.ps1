@@ -13,7 +13,6 @@ $IndexSrc = Join-Path $Root 'index.html'
 $IndexAsset = Join-Path $Root 'android\app\src\main\assets\index.html'
 $UiSrc = Join-Path $Root 'ui'
 $UiAsset = Join-Path $Root 'android\app\src\main\assets\ui'
-$TrophiesSrc = Join-Path $Root 'trophies'
 $TrophiesAsset = Join-Path $Root 'android\app\src\main\assets\trophies'
 $SrcDir = Join-Path $Root 'src'
 $ExeOut = Join-Path $Root 'PCMonitor.exe'
@@ -40,7 +39,7 @@ finally {
     Remove-Item -Force -ErrorAction SilentlyContinue $TmpJs
 }
 
-Write-Host '[2/4] Sincronizando index.html, ui\* y trophies\* hacia Android assets...' -ForegroundColor Cyan
+Write-Host '[2/4] Sincronizando index.html y ui\* hacia Android assets...' -ForegroundColor Cyan
 Copy-Item -Force $IndexSrc $IndexAsset
 if (Test-Path $UiSrc) {
     if (Test-Path $UiAsset) { Remove-Item -Recurse -Force $UiAsset }
@@ -48,12 +47,7 @@ if (Test-Path $UiSrc) {
     $UiItems = Get-ChildItem -Path $UiSrc -Force
     if ($UiItems) { Copy-Item -Force -Recurse -Path $UiItems.FullName -Destination $UiAsset }
 }
-if (Test-Path $TrophiesSrc) {
-    if (Test-Path $TrophiesAsset) { Remove-Item -Recurse -Force $TrophiesAsset }
-    New-Item -ItemType Directory -Force -Path $TrophiesAsset | Out-Null
-    $TrophyItems = Get-ChildItem -Path $TrophiesSrc -Force
-    if ($TrophyItems) { Copy-Item -Force -Recurse -Path $TrophyItems.FullName -Destination $TrophiesAsset }
-}
+if (Test-Path $TrophiesAsset) { Remove-Item -Recurse -Force $TrophiesAsset }
 
 Write-Host '[3/4] Compilando PCMonitor.exe desde src\*.cs...' -ForegroundColor Cyan
 $RunningProcs = Get-Process PCMonitor -ErrorAction SilentlyContinue

@@ -1741,7 +1741,6 @@ namespace PCMonitor
                 if (!dup) selected.Add(name);
             }
             AppConfig.FavoriteTeams = string.Join(",", selected.ToArray());
-            AppConfig.AlertTeams = AppConfig.FavoriteTeams;
 
             AppConfig.FavAutoAlerts = FavAutoAlertsToggle.Checked;
             AppConfig.FavAlertGoals = FavAlertGoalsToggle.Checked;

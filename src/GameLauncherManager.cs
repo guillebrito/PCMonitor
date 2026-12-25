@@ -74,7 +74,6 @@ namespace PCMonitor
         private static int AsyncInitialScanStarted = 0;
         private static List<GameEntry> CachedGames = new List<GameEntry>();
         private static Dictionary<string, GameEntry> GamesById = new Dictionary<string, GameEntry>(StringComparer.OrdinalIgnoreCase);
-        private static List<RunningGameInfo> RunningGamesSnapshot = new List<RunningGameInfo>();
         private static HashSet<string> RunningGameIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static DateTime LastLibraryScanUtc = DateTime.MinValue;
         private const int LibraryCacheSeconds = 60;
@@ -746,14 +745,6 @@ namespace PCMonitor
             }
         }
 
-        public static void RefreshLibrary()
-        {
-            lock (RefreshLock)
-            {
-                RefreshLibraryCore();
-            }
-        }
-
         private static void RefreshLibraryCore()
         {
             List<GameEntry> list = new List<GameEntry>();
@@ -779,44 +770,6 @@ namespace PCMonitor
                 CachedGames = list;
                 GamesById = map;
                 LastLibraryScanUtc = DateTime.UtcNow;
-            }
-        }
-
-        private static void ParseLoginUsers(out string steamId, out string personaName)
-        {
-            steamId = "";
-            personaName = "";
-            string steamDir = GetSteamDir();
-            if (string.IsNullOrEmpty(steamDir)) return;
-            string vdfPath = Path.Combine(steamDir, "config", "loginusers.vdf");
-            if (!File.Exists(vdfPath)) return;
-
-            try
-            {
-                string txt = File.ReadAllText(vdfPath, Encoding.UTF8);
-                MatchCollection blocks = Regex.Matches(txt, "\"(7656\\d{13})\"\\s*\\{([^\\}]+)\\}");
-                long bestTs = -1;
-                for (int i = 0; i < blocks.Count; i++)
-                {
-                    string id = blocks[i].Groups[1].Value;
-                    string body = blocks[i].Groups[2].Value;
-                    Match mPersona = Regex.Match(body, "\"PersonaName\"\\s+\"([^\"]*)\"");
-                    Match mRecent = Regex.Match(body, "\"MostRecent\"\\s+\"1\"");
-                    Match mTs = Regex.Match(body, "\"timestamp\"\\s+\"(\\d+)\"");
-                    long ts = 0;
-                    if (mTs.Success) long.TryParse(mTs.Groups[1].Value, out ts);
-                    if (mRecent.Success) ts += 10000000000L;
-                    if (ts > bestTs)
-                    {
-                        bestTs = ts;
-                        steamId = id;
-                        personaName = mPersona.Success ? UnescapeVdf(mPersona.Groups[1].Value) : id;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLogger.LogError("GameLauncherManager.ParseLoginUsers", ex);
             }
         }
 
@@ -950,7 +903,6 @@ namespace PCMonitor
 
             lock (RunningLock)
             {
-                RunningGamesSnapshot = found;
                 RunningGameIds = foundIds;
             }
             return found;
@@ -975,9 +927,6 @@ namespace PCMonitor
                 games = new List<GameEntry>(CachedGames);
             }
 
-            string steamId, personaName;
-            ParseLoginUsers(out steamId, out personaName);
-
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"ok\":true,");
             sb.Append("\"games\":[");
@@ -1000,12 +949,7 @@ namespace PCMonitor
                   .Append(",\"lastPlayed\":").Append(lastPlayed.ToString(CultureInfo.InvariantCulture))
                   .Append("}");
             }
-            sb.Append("],");
-            sb.Append("\"steamUser\":{\"steamId\":\"").Append(Program.Esc(steamId))
-              .Append("\",\"personaName\":\"").Append(Program.Esc(personaName)).Append("\"},");
-            sb.Append("\"friendsStatus\":\"disabled\",");
-            sb.Append("\"friends\":[]");
-            sb.Append("}");
+            sb.Append("]}");
             return sb.ToString();
         }
 

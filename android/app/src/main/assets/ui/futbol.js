@@ -1723,31 +1723,6 @@
       return false;
     }
 
-    // ---- Configurable default alert teams (always synced from "Los más grandes") ----
-    const ALERT_TEAMS_KEY = 'pcmon_alert_teams';
-    const DEFAULT_ALERT_TEAMS = ['Boca Juniors', 'San Martín de Tucumán', 'Argentina'];
-    function loadAlertTeams() {
-      try {
-        const raw = localStorage.getItem(ALERT_TEAMS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed.map(t => String(t || '').trim()).filter(Boolean);
-        }
-      } catch (e) {}
-      return DEFAULT_ALERT_TEAMS.slice();
-    }
-    let alertTeamsList = loadAlertTeams();
-    function evMatchesTeamList(ev, rawList) {
-      const norm = (rawList || []).map(t => normTeamText(t)).filter(Boolean);
-      if (!norm.length) return false;
-      const comp = ev && ev.competitions && ev.competitions[0];
-      if (!comp || !Array.isArray(comp.competitors)) return false;
-      return comp.competitors.some(c => {
-        const id = c && c.team && String(c.team.id || '');
-        const nm = normTeamText((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '');
-        return norm.some(fav => teamMatchesFavNorm(id, nm, fav));
-      });
-    }
     function isDefaultWatchedMatch(ev) {
       if (!favFootballRules.autoAlerts) return false;
       return isConfiguredFavMatch(ev);
@@ -2169,86 +2144,28 @@
       footballVibrate('special_final', [420, 140, 460]);
     }
 
-    window.testSpecialAlert = function (kind) {
-      const mkEv = (id1, n1, l1, s1, w1, id2, n2, l2, s2, w2, tag, goals) => ({
-        id: 'test_' + kind + '_' + Math.random().toString(36).slice(2, 6),
-        tag: tag || 'LPF',
-        ev: {
-          competitions: [{
-            competitors: [
-              { homeAway: 'home', score: String(s1), winner: !!w1, team: { id: id1, shortDisplayName: n1, logo: l1 } },
-              { homeAway: 'away', score: String(s2), winner: !!w2, team: { id: id2, shortDisplayName: n2, logo: l2 } }
-            ],
-            details: goals || []
-          }]
-        }
-      });
-      if (kind === 'queue') {
-        enqueueMatchFinalOverlay(mkEv('5','Boca Juniors','https://a.espncdn.com/i/teamlogos/soccer/500/5.png',2,true,'16','River Plate','https://a.espncdn.com/i/teamlogos/soccer/500/16.png',0,false,'LPF',[{scoringPlay:true,team:{id:'5'},clock:{displayValue:"19'"},athletesInvolved:[{shortName:'Cavani'}]},{scoringPlay:true,team:{id:'5'},clock:{displayValue:"78'"},athletesInvolved:[{shortName:'Merentiel'}]}]));
-        enqueueMatchFinalOverlay(mkEv('202','Argentina','https://a.espncdn.com/i/teamlogos/countries/500/arg.png',3,true,'205','Brasil','https://a.espncdn.com/i/teamlogos/countries/500/bra.png',1,false,'ELIM. SUD.',[{scoringPlay:true,team:{id:'202'},clock:{displayValue:"12'"},athletesInvolved:[{shortName:'Julián Álvarez'}]},{scoringPlay:true,team:{id:'202'},clock:{displayValue:"54'"},athletesInvolved:[{shortName:'Enzo Fernández'}]},{scoringPlay:true,team:{id:'202'},clock:{displayValue:"82'"},athletesInvolved:[{shortName:'Messi'}]}]));
-        return;
-      }
-      if (kind === 'boca-win' || kind === 'boca-draw' || kind === 'boca-loss') {
-        const r = kind.split('-')[1];
-        enqueueMatchFinalOverlay(mkEv('5','Boca Juniors','https://a.espncdn.com/i/teamlogos/soccer/500/5.png',r==='win'?2:1,r==='win','16','River Plate','https://a.espncdn.com/i/teamlogos/soccer/500/16.png',r==='loss'?2:1,r==='loss','LPF',[{scoringPlay:true,team:{id:'5'},clock:{displayValue:"22'"},athletesInvolved:[{shortName:'Merentiel'}]}]));
-        return;
-      }
-      if (kind === 'smt-win' || kind === 'smt-draw' || kind === 'smt-loss') {
-        const r = kind.split('-')[1];
-        enqueueMatchFinalOverlay(mkEv('17814','San Martín (T)','https://a.espncdn.com/i/teamlogos/soccer/500/17814.png',r==='win'?2:0,r==='win','19','Atlético Tucumán','https://a.espncdn.com/i/teamlogos/soccer/500/19.png',r==='loss'?1:0,r==='loss','PRIMERA NAC.',[{scoringPlay:true,team:{id:'17814'},clock:{displayValue:"33'"},athletesInvolved:[{shortName:'Arias'}]}]));
-        return;
-      }
-      if (kind === 'arg-win' || kind === 'arg-draw' || kind === 'arg-loss') {
-        const r = kind.split('-')[1];
-        enqueueMatchFinalOverlay(mkEv('202','Argentina','https://a.espncdn.com/i/teamlogos/countries/500/arg.png',r==='win'?3:1,r==='win','205','Brasil','https://a.espncdn.com/i/teamlogos/countries/500/bra.png',r==='loss'?2:1,r==='loss','ELIM. SUD.',[{scoringPlay:true,team:{id:'202'},clock:{displayValue:"41'"},athletesInvolved:[{shortName:'Messi'}]}]));
-        return;
-      }
-      if (kind === 'final' || kind === 'draw') {
-        const isDraw = kind === 'draw';
-        enqueueMatchFinalOverlay(mkEv('86','Real Madrid','https://a.espncdn.com/i/teamlogos/soccer/500/86.png',isDraw?1:2,!isDraw,'83','Barcelona','https://a.espncdn.com/i/teamlogos/soccer/500/83.png',1,false,'LALIGA',[{scoringPlay:true,team:{id:'86'},clock:{displayValue:"19'"},athletesInvolved:[{shortName:'Vinícius'}]},{scoringPlay:true,team:{id:'83'},clock:{displayValue:"44'"},athletesInvolved:[{shortName:'Yamal'}]}]));
-        return;
-      }
-      const samples = {
-        kickoff: { kind: 'kickoff', pill: '🏟️ ¡ARRANCÓ!', teamsTxt: 'Boca Juniors vs River Plate', subTxt: 'LPF · Pitazo inicial', crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
-        '2h':    { kind: 'kickoff', pill: '⏱️ ¡2° TIEMPO!', teamsTxt: 'Boca Juniors 1 - 0 River Plate', subTxt: 'LPF · Comenzó el segundo tiempo', crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
-        et1:     { kind: 'kickoff', pill: '⏱️ ¡SUPLEMENTARIO!', teamsTxt: 'Argentina 2 - 2 Francia', subTxt: 'MUNDIAL · Inicio 1° tiempo complementario', crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png' },
-        et2:     { kind: 'kickoff', pill: '⏱️ ¡2° SUPLEMENTARIO!', teamsTxt: 'Argentina 2 - 2 Francia', subTxt: 'MUNDIAL · Inicio 2° tiempo complementario', crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png' },
-        yellow:  { kind: 'yellow',  pill: '🟨 AMARILLA', teamsTxt: 'Boca Juniors 1 - 0 River Plate', subTxt: "Paredes · 38' · Boca Juniors", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' },
-        red:     { kind: 'red',     pill: '🟥 ¡ROJA!', teamsTxt: 'Boca Juniors 1 - 1 River Plate', subTxt: "Díaz · 74' · River Plate", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/16.png' },
-        goal:    { kind: 'goal',    pill: '⚽ ¡GOL!', teamsTxt: 'Boca Juniors 2 - 1 River Plate', subTxt: "LPF · Zeballos 88'", crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png' }
-      };
-      showSpecialMatchAlert(samples[kind] || samples.goal);
-    };
-
     function showGoalAlert(teamsTxt, subTxt, theme, crestUrl, teamLabel) {
       const banner = document.getElementById('goalBanner');
       if (!banner) return;
       const pill = document.getElementById('goalPill');
       const crest = document.getElementById('goalCrest');
-      const fx = document.getElementById('goalFx');
 
       banner.classList.remove('theme-boca', 'theme-smt', 'theme-arg', 'theme-miami', 'theme-fav');
-      let colors = ['#5A9BF6', '#4DB388'];
       if (theme === 'boca') {
         banner.classList.add('theme-boca');
         pill.textContent = '💙💛 ¡GOOOL DE BOCA!';
-        colors = ['#facc15', '#0033a0', '#fef08a'];
       } else if (theme === 'smt') {
         banner.classList.add('theme-smt');
         pill.textContent = '❤️🤍 ¡GOOOL DEL SANTO!';
-        colors = ['#ef4444', '#ffffff', '#fca5a5'];
       } else if (theme === 'arg') {
         banner.classList.add('theme-arg');
         pill.textContent = '🇦🇷 ⭐⭐⭐ ¡ARGENTINA!';
-        colors = ['#38bdf8', '#ffffff', '#facc15'];
       } else if (theme === 'miami') {
         banner.classList.add('theme-miami');
         pill.textContent = '🩷🖤 ¡GOOOL DE INTER MIAMI!';
-        colors = ['#F472B6', '#18181B', '#FBCFE8'];
       } else if (theme === 'fav') {
         banner.classList.add('theme-fav');
         pill.textContent = `⭐ ¡GOL DE ${String(teamLabel || 'FAVORITO').toUpperCase()}!`;
-        colors = ['#5A9BF6', '#93C5FD', '#E2E8F0'];
       } else {
         pill.textContent = '⚽ ¡GOL!';
       }
@@ -2261,21 +2178,6 @@
         } else {
           crest.innerHTML = '';
           crest.classList.remove('has-img');
-        }
-      }
-
-      if (fx) {
-        if (theme && theme !== 'default') {
-          let pHtml = '';
-          for (let i = 0; i < 14; i++) {
-            const left = 4 + ((i * 7) % 92);
-            const delay = (i % 5) * 0.16;
-            const col = colors[i % colors.length];
-            pHtml += `<i style="left:${left}%; background:${col}; animation-delay:${delay}s;"></i>`;
-          }
-          fx.innerHTML = pHtml;
-        } else {
-          fx.innerHTML = '';
         }
       }
 
@@ -2313,24 +2215,6 @@
       if (id === '202' || /^argentina$/i.test(name)) return 'arg';
       if (id === '20232' || /inter miami/i.test(name)) return 'miami';
       return 'default';
-    }
-
-    function getTrophySlugForEvent(ev, tag) {
-      const leagueSlug = ev && ev.league && ev.league.slug ? String(ev.league.slug).toLowerCase() : '';
-      if (leagueSlug && typeof TROPHY_IMG_SLUGS !== 'undefined' && TROPHY_IMG_SLUGS.has(leagueSlug)) return leagueSlug;
-      const byTag = {
-        'LPF': 'arg.1',
-        'COPA ARG.': 'arg.copa',
-        'LIBERTADORES': 'conmebol.libertadores',
-        'SUDAMERICANA': 'conmebol.sudamericana',
-        'MUNDIAL': 'fifa.world',
-        'COPA AMÉRICA': 'conmebol.america',
-        'EUROCOPA': 'uefa.euro',
-        'FINALISSIMA': 'global.finalissima',
-        'CHAMPIONS': 'uefa.champions',
-        'EUROPA LG': 'uefa.europa'
-      };
-      return byTag[tag] || leagueSlug || 'arg.1';
     }
 
     function isTitleFinalEvent(ev, tag) {
@@ -2411,9 +2295,7 @@
 
       const trophyEl = document.getElementById('champTrophy');
       if (trophyEl) {
-        trophyEl.innerHTML = typeof buildTrophyHtml === 'function'
-          ? buildTrophyHtml(trophySlug, opts.tournamentName || '')
-          : '';
+        trophyEl.innerHTML = buildTrophyHtml();
       }
 
       const crestEl = document.getElementById('champCrest');
@@ -2428,76 +2310,11 @@
         }
       }
 
-      const fxEl = document.getElementById('champFx');
-      if (fxEl) {
-        let fxHtml = '';
-        for (let i = 0; i < 28; i++) {
-          const left = 2 + ((i * 37) % 96);
-          const delay = ((i % 7) * 0.28).toFixed(2);
-          const dur = (3.4 + (i % 5) * 0.45).toFixed(2);
-          const sway = ((i % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 10)) + 'px';
-          const w = 6 + (i % 3) * 3;
-          const h = 10 + (i % 3) * 4;
-          const col = cfg.colors[i % cfg.colors.length];
-          fxHtml += `<i class="champ-piece" style="left:${left}%;width:${w}px;height:${h}px;background:${col};animation-delay:-${delay}s;--dur:${dur}s;--sway:${sway};"></i>`;
-        }
-        for (let s = 0; s < 8; s++) {
-          const sx = 8 + ((s * 43) % 84);
-          const sy = 10 + ((s * 29) % 76);
-          const sc = cfg.colors[s % cfg.colors.length];
-          const tw = (1.4 + (s % 3) * 0.4).toFixed(1);
-          fxHtml += `<span class="champ-star" style="left:${sx}%;top:${sy}%;color:${sc};--tw:${tw}s;">★</span>`;
-        }
-        fxEl.innerHTML = fxHtml;
-      }
-
       ov.classList.add('show');
       footballVibrate('champion', [120, 60, 120, 60, 260, 80, 320]);
       clearTimeout(championTimer);
       championTimer = setTimeout(closeChampionCelebration, theme !== 'default' ? 20000 : 15000);
     }
-
-    window.testChampionCelebration = function (theme) {
-      const presets = {
-        boca: {
-          theme: 'boca',
-          teamId: '5',
-          teamName: 'Boca Juniors',
-          crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5.png',
-          tournamentName: 'Copa Libertadores',
-          trophySlug: 'conmebol.libertadores',
-          scoreLine: '2 - 0 Final'
-        },
-        arg: {
-          theme: 'arg',
-          teamId: '202',
-          teamName: 'Argentina',
-          crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png',
-          tournamentName: 'Mundial FIFA',
-          trophySlug: 'fifa.world',
-          scoreLine: '3 - 3 (4-2 Pen.)'
-        },
-        smt: {
-          theme: 'smt',
-          teamId: '17814',
-          teamName: 'San Martín (T)',
-          crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/17814.png',
-          tournamentName: 'Primera Nacional',
-          trophySlug: 'arg.1',
-          scoreLine: '2 - 1 Final'
-        },
-        default: {
-          theme: 'default',
-          teamId: '',
-          teamName: 'Real Madrid',
-          crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/86.png',
-          tournamentName: 'Champions League',
-          trophySlug: 'uefa.champions',
-          scoreLine: '2 - 0 Final'
-        }
-      };
-      showChampionCelebration(presets[theme] || presets.boca);
-    };
 
     function checkLiveGoalAlerts(w) {
       const seen = new Set();
@@ -2767,7 +2584,6 @@
                 teamId: wId,
                 crestUrl: getCompLogo(winner),
                 tournamentName: tName,
-                trophySlug: getTrophySlugForEvent(item.ev, item.tag),
                 scoreLine: `${hAbbr} ${hs} - ${as} ${aAbbr}${penTxt}`.trim()
               });
             }
@@ -2873,36 +2689,6 @@
       return '';
     }
 
-    function isBocaMatch(ev) {
-      const comp = ev && ev.competitions && ev.competitions[0];
-      if (!comp || !Array.isArray(comp.competitors)) return false;
-      return comp.competitors.some(c => {
-        const id = c && c.team && String(c.team.id || '');
-        const nm = ((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '').toLowerCase();
-        return id === '5' || nm.includes('boca');
-      });
-    }
-
-    function isSanMartinTucMatch(ev) {
-      const comp = ev && ev.competitions && ev.competitions[0];
-      if (!comp || !Array.isArray(comp.competitors)) return false;
-      return comp.competitors.some(c => {
-        const id = c && c.team && String(c.team.id || '');
-        const nm = ((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '').toLowerCase();
-        return id === '17814' || /san mart[ií]n.*tucum|san mart[ií]n\s*\(t\)/i.test(nm);
-      });
-    }
-
-    function isArgentinaMatch(ev) {
-      const comp = ev && ev.competitions && ev.competitions[0];
-      if (!comp || !Array.isArray(comp.competitors)) return false;
-      return comp.competitors.some(c => {
-        const id = c && c.team && String(c.team.id || '');
-        const nm = ((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '').trim().toLowerCase();
-        return id === '202' || nm === 'argentina';
-      });
-    }
-
     const FAV_TEAMS_KEY = 'pcmon_fav_teams';
     const DEFAULT_FAV_TEAMS = ['Boca Juniors', 'San Martín de Tucumán', 'Argentina'];
     let lastPrefsSleepSec = -1;
@@ -2948,16 +2734,6 @@
       }
       if (Array.isArray(prefs.customButtons) && typeof applyCustomButtons === 'function') {
         applyCustomButtons(prefs.customButtons);
-      }
-      if (Array.isArray(prefs.alertTeams)) {
-        const cleanAlert = prefs.alertTeams.map(t => String(t || '').trim()).filter(Boolean);
-        if (cleanAlert.join('|') !== alertTeamsList.join('|')) {
-          alertTeamsList = cleanAlert;
-          try { localStorage.setItem(ALERT_TEAMS_KEY, JSON.stringify(cleanAlert)); } catch (e) {}
-          if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
-            renderFutbolSection(lastWidgetsData);
-          }
-        }
       }
       if (prefs.favFootballRules && typeof prefs.favFootballRules === 'object') {
         const prevAutoAlerts = favFootballRules.autoAlerts;
@@ -3032,10 +2808,6 @@
         const nm = normTeamText((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '');
         return configuredFavTeamsNorm.some(fav => teamMatchesFavNorm(id, nm, fav));
       });
-    }
-
-    function isFavClubMatch(ev) {
-      return isConfiguredFavMatch(ev);
     }
 
     function isCanceledOrInvalidMatch(ev) {
@@ -3448,33 +3220,8 @@
       </table>${legendHtml}`;
     }
 
-    const TROPHY_IMG_SLUGS = new Set([
-      'arg.1', 'arg.copa', 'conmebol.libertadores', 'conmebol.sudamericana',
-      'fifa.world', 'conmebol.america', 'uefa.euro', 'global.finalissima',
-      'uefa.champions', 'uefa.europa'
-    ]);
-
-    function buildTrophyHtml(slug, name) {
-      if (TROPHY_IMG_SLUGS.has(slug)) {
-        const altTxt = escMd(name || 'Trofeo');
-        return `<img class="bk-trophy-img" src="/trophies/${slug}.png?v=2" alt="${altTxt}" loading="eager" onerror="this.outerHTML=buildTrophySvg('${slug}')">`;
-      }
-      return buildTrophySvg(slug);
-    }
-
-    function buildTrophySvg(slug) {
-      const colA = slug === 'global.finalissima' ? '#f9a8d4' : '#38bdf8';
-      return `<svg width="56" height="68" viewBox="0 0 64 74" aria-hidden="true">
-        <defs>
-          <linearGradient id="argCup" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/>
-          </linearGradient>
-        </defs>
-        <rect x="20" y="60" width="24" height="7" rx="2" fill="#0f172a" stroke="${colA}" stroke-width="1"/>
-        <path d="M28 60 L36 60 L35 45 L29 45 Z" fill="url(#argCup)"/>
-        <path d="M19 14 L45 14 C44 33, 38 44, 32 45 C26 44, 20 33, 19 14 Z" fill="url(#argCup)"/>
-        <path d="M19 18 C11 19, 12 31, 22 33 M45 18 C53 19, 52 31, 42 33" fill="none" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>`;
+    function buildTrophyHtml() {
+      return '<span class="trophy-emoji" role="img" aria-label="Trofeo">🏆</span>';
     }
 
     function classifyKoRound(ev, slug) {

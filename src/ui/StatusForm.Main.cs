@@ -33,15 +33,10 @@ namespace PCMonitor
 
         // Theme tracking collections
         private List<CardPanel> Cards = new List<CardPanel>();
-        private List<CardPanel> AccentCards = new List<CardPanel>();
         private List<Panel> DividerPanels = new List<Panel>();
         private List<Label> HeadingLabels = new List<Label>();
         private List<Label> MutedLabels = new List<Label>();
         private List<Label> BodyLabels = new List<Label>();
-        private List<CheckBox> StyledChecks = new List<CheckBox>();
-        private List<Button> SecondaryButtons = new List<Button>();
-        private List<Button> PrimaryButtons = new List<Button>();
-        private List<Button> DangerButtons = new List<Button>();
         private List<FlatButton> FlatButtons = new List<FlatButton>();
         private List<FlatToggle> FlatToggles = new List<FlatToggle>();
         private List<FlatInputHost> InputHosts = new List<FlatInputHost>();
@@ -536,8 +531,7 @@ namespace PCMonitor
             card.Size = new Size(w, h);
             card.BorderThickness = accentBorder ? 2 : 1;
             parent.Controls.Add(card);
-            if (accentBorder) AccentCards.Add(card);
-            else Cards.Add(card);
+            Cards.Add(card);
 
             if (!string.IsNullOrEmpty(heading))
             {
@@ -575,50 +569,6 @@ namespace PCMonitor
             parent.Controls.Add(lbl);
             BodyLabels.Add(lbl);
             return lbl;
-        }
-
-        private CheckBox MakeCheck(Control parent, string text, int x, int y, int w)
-        {
-            CheckBox cb = new CheckBox();
-            cb.Text = text;
-            cb.Font = BodyFont;
-            cb.Location = new Point(x, y);
-            if (w > 0) cb.Size = new Size(w, 24);
-            else cb.AutoSize = true;
-            parent.Controls.Add(cb);
-            StyledChecks.Add(cb);
-            return cb;
-        }
-
-        private Button MakeButton(Control parent, string text, int x, int y, int w, int h, string style)
-        {
-            Button btn = new Button();
-            btn.Text = text;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.Cursor = Cursors.Hand;
-            btn.Location = new Point(x, y);
-            btn.Size = new Size(w, h);
-            btn.UseVisualStyleBackColor = false;
-            if (style == "primary")
-            {
-                btn.Font = BodyBoldFont;
-                btn.FlatAppearance.BorderSize = 0;
-                PrimaryButtons.Add(btn);
-            }
-            else if (style == "danger")
-            {
-                btn.Font = BodyBoldFont;
-                btn.FlatAppearance.BorderSize = 1;
-                DangerButtons.Add(btn);
-            }
-            else
-            {
-                btn.Font = BodyFont;
-                btn.FlatAppearance.BorderSize = 1;
-                SecondaryButtons.Add(btn);
-            }
-            parent.Controls.Add(btn);
-            return btn;
         }
 
         private void AttachDarkCombo(ComboBox cb)
@@ -895,17 +845,9 @@ namespace PCMonitor
             {
                 Cards[i].BackColor = Palette.Card;
                 Cards[i].FillColor = Palette.Card;
-                Cards[i].BorderColor = Palette.Border;
+                Cards[i].BorderColor = Cards[i].BorderThickness > 1 ? Palette.BorderStrong : Palette.Border;
                 Cards[i].CornerRadius = Palette.CardRadius;
                 Cards[i].Invalidate();
-            }
-            for (int i = 0; i < AccentCards.Count; i++)
-            {
-                AccentCards[i].BackColor = Palette.Card;
-                AccentCards[i].FillColor = Palette.Card;
-                AccentCards[i].BorderColor = Palette.BorderStrong;
-                AccentCards[i].CornerRadius = Palette.CardRadius;
-                AccentCards[i].Invalidate();
             }
             for (int i = 0; i < HeadingLabels.Count; i++)
             {
@@ -918,10 +860,6 @@ namespace PCMonitor
             for (int i = 0; i < BodyLabels.Count; i++)
             {
                 BodyLabels[i].ForeColor = Palette.Text;
-            }
-            for (int i = 0; i < StyledChecks.Count; i++)
-            {
-                StyledChecks[i].ForeColor = Palette.Text;
             }
             if (ThemeSlateBtn != null) ThemeSlateBtn.Variant = (Palette.Id == "slate") ? "primary" : "secondary";
             if (ThemeMossBtn != null) ThemeMossBtn.Variant = (Palette.Id == "moss") ? "primary" : "secondary";
@@ -941,46 +879,24 @@ namespace PCMonitor
                 InputHosts[i].ApplyPalette(Palette);
                 InputHosts[i].Invalidate();
             }
-            for (int i = 0; i < PrimaryButtons.Count; i++)
-            {
-                PrimaryButtons[i].BackColor = Palette.Accent;
-                PrimaryButtons[i].ForeColor = Palette.AccentText;
-                PrimaryButtons[i].FlatAppearance.MouseOverBackColor = Palette.AccentHover;
-            }
-            for (int i = 0; i < SecondaryButtons.Count; i++)
-            {
-                SecondaryButtons[i].BackColor = Palette.Elevated;
-                SecondaryButtons[i].ForeColor = Palette.Text;
-                SecondaryButtons[i].FlatAppearance.BorderColor = Palette.BorderControl;
-                SecondaryButtons[i].FlatAppearance.MouseOverBackColor = Palette.Border;
-            }
-            for (int i = 0; i < DangerButtons.Count; i++)
-            {
-                DangerButtons[i].BackColor = Palette.DangerBg;
-                DangerButtons[i].ForeColor = Palette.DangerText;
-                DangerButtons[i].FlatAppearance.BorderColor = Palette.DangerBorder;
-                DangerButtons[i].FlatAppearance.MouseOverBackColor = Palette.DangerHoverBg;
-            }
             for (int i = 0; i < InputControls.Count; i++)
             {
-                InputControls[i].BackColor = Palette.Input;
-                InputControls[i].ForeColor = Palette.Text;
-                InputControls[i].Invalidate();
+                Control ctrl = InputControls[i];
+                DarkComboBox dcb = ctrl as DarkComboBox;
+                if (dcb != null)
+                {
+                    dcb.ApplyPalette(Palette);
+                }
+                else if (!(ctrl.Parent is FlatInputHost))
+                {
+                    ctrl.BackColor = ctrl.Enabled ? Palette.Input : Palette.Card;
+                    ctrl.ForeColor = ctrl.Enabled ? Palette.Text : Palette.TextDisabled;
+                    ctrl.Invalidate();
+                }
             }
             for (int i = 0; i < InputBorders.Count; i++)
             {
                 InputBorders[i].BackColor = Palette.BorderControl;
-            }
-
-            if (UrlBox != null)
-            {
-                UrlBox.BackColor = Palette.Input;
-                UrlBox.ForeColor = Palette.Text;
-            }
-            if (SleepSecInput != null)
-            {
-                SleepSecInput.BackColor = Palette.Input;
-                SleepSecInput.ForeColor = Palette.Text;
             }
             if (StatusLabel != null)
             {

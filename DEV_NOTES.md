@@ -7,7 +7,7 @@ Referencia técnica breve para futuras conversaciones y mantenimiento.
 - `src/ui/`: interfaz WinForms rediseñada en **Matte Slate + Steel Cobalt (`#5A9BF6`)** (`StatusForm.*.cs`, `DeckVisualCanvas.cs` espejo móvil `4×3`/`6×3` con drag-and-drop, `AddButtonDialog.cs` con hover y empty state, controles GDI+ `DoubleBuffered` y barra de título oscura vía `DwmSetWindowAttribute`).
 - `ui/`: módulos frontend para WebView/PWA (`core.js`, `futbol.js`, `modals.js`, `styles.css`).
 - `index.html`: shell HTML OLED común para APK y PWA.
-- `trophies/`: imágenes PNG de copas usadas en la pestaña **Torneos**.
+- `ui/`: estilos y scripts del cliente web/Android (`styles.css`, `core.js`, `futbol.js`, `modals.js`).
 - `android/`: proyecto Android (Gradle + WebView nativo con `PCMonitorNative`).
 - `build.ps1`: script único que valida sintaxis JS, espeja assets, compila `PCMonitor.exe` y opcionalmente compila/instala el APK.
 
@@ -28,7 +28,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Apk -Install -Run
 - Geolocalización standalone en el celular usa solo **HTTPS**: `https://ipwho.is/` con fallback a `https://get.geojs.io/v1/ip/geo.json`.
 
 ## 4. Sincronización de assets (sin OTA)
-- `build.ps1` espeja automáticamente `index.html`, `ui/*` y `trophies/*` dentro de `android/app/src/main/assets/`.
+- `build.ps1` espeja automáticamente `index.html` y `ui/*` dentro de `android/app/src/main/assets/`.
 - **No existe `cached_index.html` OTA**: el APK siempre carga los assets empaquetados mediante `WebViewAssetLoader`.
 - En modo navegador/PWA, `core.js` recarga automáticamente cuando cambia `d.uiVersion`.
 

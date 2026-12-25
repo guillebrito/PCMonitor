@@ -15,7 +15,7 @@
     function safeHttpUrl(u) {
       const s = String(u || '').trim();
       if (!s) return '';
-      if (/^(https?:\/\/|\/api\/|\/trophies\/|\.\/)/i.test(s)) return s;
+      if (/^(https?:\/\/|\/api\/|\.\/)/i.test(s)) return s;
       return '';
     }
 
@@ -145,17 +145,6 @@
           }
         });
       }
-      if (typeof window.PCMonitorNative.httpGet === 'function') {
-        return new Promise((resolve, reject) => {
-          setTimeout(() => {
-            try {
-              const body = window.PCMonitorNative.httpGet(url);
-              if (body) resolve(String(body));
-              else reject(new Error('Empty native HTTP response'));
-            } catch (e) { reject(e); }
-          }, 0);
-        });
-      }
       return Promise.reject(new Error('No native httpGet available'));
     }
 
@@ -199,14 +188,6 @@
           }
         });
       }
-      if (!fastOnly && typeof window.PCMonitorNative.discoverPcUrl === 'function') {
-        return new Promise((resolve) => {
-          setTimeout(() => {
-            try { resolve(String(window.PCMonitorNative.discoverPcUrl() || '').trim().replace(/\/+$/, '')); }
-            catch (e) { resolve(''); }
-          }, 0);
-        });
-      }
       return Promise.resolve('');
     }
 
@@ -225,19 +206,6 @@
             appImg.src = appUrl + (forceReload ? ('?t=' + Date.now()) : '');
           }
         });
-      }
-      const img = document.getElementById('swgohIconImg');
-      const fb = document.getElementById('swgohFallbackSvg');
-      if (!img || !IS_NATIVE_APK) return;
-      const u = apiUrl('/api/icon/swgoh');
-      if (!u) return;
-      if (forceReload || !img.complete || img.naturalWidth === 0) {
-        img.crossOrigin = 'anonymous';
-        img.onload = function () {
-          img.style.display = 'block';
-          if (fb) fb.style.display = 'none';
-        };
-        img.src = u + (forceReload ? ('?t=' + Date.now()) : '');
       }
     }
 
@@ -554,9 +522,6 @@
       if (idx === 3 && typeof startPipMode === 'function') {
         startPipMode();
       } else if (prev === 3 && idx !== 3 && typeof stopPipMode === 'function') {
-        if (!isGoalTempJump && typeof pipAvailable !== 'undefined' && pipAvailable) {
-          pipDismissedByUser = true;
-        }
         stopPipMode(true);
       }
     }
@@ -826,23 +791,6 @@
       evaluateBatteryAlerts(p, chg);
     };
 
-    window.testBatteryAlert = function (pct, charging) {
-      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
-      if (p <= 10) {
-        showBatteryAlert('crit10', '🚨 ¡Batería crítica (10%)! Conectá el cargador ya', 0);
-        nativeVibrate('critical10', [400, 100, 400, 100, 500, 120, 500]);
-      } else if (p <= 20) {
-        showBatteryAlert('low20', '⚠️ ¡Batería baja (20%)! Conectá el cargador', 12000);
-        nativeVibrate('low20', [260, 120, 260, 120, 360]);
-      } else if (p <= 50) {
-        showBatteryAlert('mild', '🔋 Batería al 50%', 6000);
-      } else if (charging === false) {
-        showBatteryAlert('mild', '🔋 Batería al 90%', 6000);
-      } else {
-        showBatteryAlert('mild', '🔋 Batería al 90% · Podés desconectar', 6000);
-      }
-    };
-
     function initBatteryIndicator() {
       if (IS_NATIVE_APK && typeof window.PCMonitorNative.getBatteryJson === 'function') {
         try {
@@ -924,11 +872,6 @@
       mixerDraggingProc = null;
     }
 
-    function openAudioModal() { openAudioHubModal(); }
-    function closeAudioModal() { closeAudioHubModal(); }
-    function openMixerModal() { openAudioHubModal(); }
-    function closeMixerModal() { closeAudioHubModal(); }
-
     async function loadAudioHubDevices(silent) {
       const list = document.getElementById('audioList');
       if (!list) return;
@@ -995,8 +938,6 @@
         showToast('Error al cambiar audio');
       }
     }
-
-    function loadMixerSessions() { loadAudioHubSessions(false); }
 
     async function loadAudioHubSessions(silent) {
       const list = document.getElementById('mixerList');
@@ -1872,50 +1813,4 @@
         inFlight = false;
       }
     }
-
-    // Auto-extract dominant vibrant accent color from the live SWGoH.exe icon
-    (function syncSwgohAccentColor() {
-      const img = document.getElementById('swgohIconImg');
-      const btn = document.getElementById('btn-swgoh');
-      if (!img || !btn) return;
-      function applyColor() {
-        try {
-          const c = document.createElement('canvas');
-          c.width = 24; c.height = 24;
-          const ctx = c.getContext('2d');
-          ctx.drawImage(img, 0, 0, 24, 24);
-          const data = ctx.getImageData(0, 0, 24, 24).data;
-          let bestR = 90, bestG = 155, bestB = 246, bestScore = -1;
-          let sumR = 0, sumG = 0, sumB = 0, weightSum = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            const a = data[i + 3];
-            if (a < 180) continue;
-            const r = data[i], g = data[i + 1], b = data[i + 2];
-            const max = Math.max(r, g, b), min = Math.min(r, g, b);
-            const sat = max === 0 ? 0 : (max - min) / max;
-            const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
-            if (lum < 0.18 || lum > 0.92 || sat < 0.25) continue;
-            const w = sat * sat * (1 - Math.abs(lum - 0.55));
-            sumR += r * w; sumG += g * w; sumB += b * w; weightSum += w;
-            if (w > bestScore) { bestScore = w; bestR = r; bestG = g; bestB = b; }
-          }
-          let r = bestR, g = bestG, b = bestB;
-          if (weightSum > 0.5) {
-            r = Math.round(sumR / weightSum);
-            g = Math.round(sumG / weightSum);
-            b = Math.round(sumB / weightSum);
-          }
-          // Boost brightness slightly for dark OLED readability
-          const boost = Math.max(r, g, b) < 180 ? 1.35 : 1.1;
-          r = Math.min(255, Math.round(r * boost));
-          g = Math.min(255, Math.round(g * boost));
-          b = Math.min(255, Math.round(b * boost));
-          btn.style.setProperty('--swgoh-accent', `rgb(${r}, ${g}, ${b})`);
-          btn.style.setProperty('--swgoh-bg', `rgba(${r}, ${g}, ${b}, 0.10)`);
-          btn.style.setProperty('--swgoh-glow', `rgba(${r}, ${g}, ${b}, 0.14)`);
-        } catch (e) {}
-      }
-      if (img.complete && img.naturalWidth > 0) applyColor();
-      else img.addEventListener('load', applyColor);
-    })();
 

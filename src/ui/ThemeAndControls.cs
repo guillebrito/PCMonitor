@@ -92,7 +92,8 @@ namespace PCMonitor
                 CardPanel cp = cur as CardPanel;
                 if (cp != null)
                 {
-                    Color fill = cp.FillColor.IsEmpty ? cp.BackColor : cp.FillColor;
+                    Color cpFill = cp.FillColor;
+                    Color fill = cpFill.IsEmpty ? cp.BackColor : cpFill;
                     if (fill.A > 0 && fill != Color.Transparent) return fill;
                 }
                 else if (cur.BackColor.A > 0 && cur.BackColor != Color.Transparent)
@@ -132,7 +133,6 @@ namespace PCMonitor
     internal struct UiPalette
     {
         public string Id;
-        public string DisplayName;
         public Color Bg;
         public Color Card;
         public Color Elevated;
@@ -143,7 +143,6 @@ namespace PCMonitor
         public Color Accent;
         public Color AccentHover;
         public Color AccentPressed;
-        public Color Accent2;
         public Color AccentDim;
         public Color AccentText;
         public Color Text;
@@ -172,7 +171,6 @@ namespace PCMonitor
             if (id == "moss")
             {
                 p.Id = "moss";
-                p.DisplayName = "MOSS CARBON";
                 p.Bg = Color.FromArgb(15, 20, 18);              // #0F1412
                 p.Card = Color.FromArgb(22, 29, 26);            // #161D1A
                 p.Elevated = Color.FromArgb(30, 39, 35);        // #1E2723
@@ -189,7 +187,6 @@ namespace PCMonitor
                 p.Accent = Color.FromArgb(79, 191, 142);        // #4FBF8E
                 p.AccentHover = Color.FromArgb(103, 207, 161);  // #67CFA1
                 p.AccentPressed = Color.FromArgb(60, 166, 121); // #3CA679
-                p.Accent2 = Color.FromArgb(111, 209, 166);      // #6FD1A6
                 p.AccentDim = Color.FromArgb(22, 45, 35);       // #162D23
                 p.AccentText = Color.FromArgb(12, 20, 16);      // #0C1410
                 p.Ok = Color.FromArgb(77, 179, 136);            // #4DB388
@@ -209,7 +206,6 @@ namespace PCMonitor
             if (id == "stealth")
             {
                 p.Id = "stealth";
-                p.DisplayName = "MIDNIGHT STEALTH";
                 p.Bg = Color.FromArgb(9, 10, 13);               // #090A0D
                 p.Card = Color.FromArgb(16, 18, 23);            // #101217
                 p.Elevated = Color.FromArgb(22, 25, 32);        // #161920
@@ -226,7 +222,6 @@ namespace PCMonitor
                 p.Accent = Color.FromArgb(217, 107, 120);       // #D96B78
                 p.AccentHover = Color.FromArgb(228, 130, 142);  // #E4828E
                 p.AccentPressed = Color.FromArgb(196, 86, 99);  // #C45663
-                p.Accent2 = Color.FromArgb(229, 138, 149);      // #E58A95
                 p.AccentDim = Color.FromArgb(39, 23, 27);       // #27171B
                 p.AccentText = Color.FromArgb(16, 12, 13);      // #100C0D
                 p.Ok = Color.FromArgb(77, 179, 136);            // #4DB388
@@ -244,7 +239,6 @@ namespace PCMonitor
                 return p;
             }
             p.Id = "slate";
-            p.DisplayName = "MATTE SLATE";
             p.Bg = Color.FromArgb(17, 19, 23);              // #111317
             p.Card = Color.FromArgb(24, 27, 33);            // #181B21
             p.Elevated = Color.FromArgb(32, 36, 44);        // #20242C
@@ -261,7 +255,6 @@ namespace PCMonitor
             p.Accent = Color.FromArgb(90, 155, 246);        // #5A9BF6
             p.AccentHover = Color.FromArgb(115, 171, 248);  // #73ABF8
             p.AccentPressed = Color.FromArgb(68, 134, 228); // #4486E4
-            p.Accent2 = Color.FromArgb(120, 176, 248);      // #78B0F8
             p.AccentDim = Color.FromArgb(29, 45, 68);       // #1D2D44
             p.AccentText = Color.FromArgb(14, 18, 24);      // #0E1218
             p.Ok = Color.FromArgb(77, 179, 136);            // #4DB388
@@ -1009,6 +1002,14 @@ namespace PCMonitor
         {
             this.Invalidate();
             base.OnLostFocus(e);
+        }
+
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            base.OnEnabledChanged(e);
+            this.BackColor = this.Enabled ? Palette.Input : Palette.Card;
+            this.ForeColor = this.Enabled ? Palette.Text : Palette.TextDisabled;
+            this.Invalidate();
         }
 
         protected override void WndProc(ref Message m)

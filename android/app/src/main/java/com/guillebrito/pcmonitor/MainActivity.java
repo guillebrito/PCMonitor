@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean inStandbyBlackout = false;
     private boolean sleepScheduled = false;
     private boolean isResumed = false;
+    private volatile boolean suppressNextResumeWake = false;
 
     private final Runnable disconnectSleepRunnable = new Runnable() {
         @Override
@@ -146,7 +147,7 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request.getUrl();
                 if (uri != null && ASSET_ORIGIN.equalsIgnoreCase(uri.getHost())) {
                     String path = uri.getPath();
-                    if (path != null && (path.startsWith("/trophies/") || path.startsWith("/ui/")) && !path.contains("..")) {
+                    if (path != null && path.startsWith("/ui/") && !path.contains("..")) {
                         Uri mapped = uri.buildUpon().path("/assets" + path).build();
                         WebResourceResponse resp = assetLoader.shouldInterceptRequest(mapped);
                         return resp != null ? resp : emptyNotFoundResponse();
@@ -202,7 +203,10 @@ public class MainActivity extends AppCompatActivity {
         setIntent(intent);
         String autoIr = handleTvAutoIrIntent(intent);
         if (!"off".equalsIgnoreCase(autoIr) && !"suppress".equalsIgnoreCase(autoIr)) {
+            suppressNextResumeWake = false;
             wakeScreenForConnection();
+        } else {
+            suppressNextResumeWake = true;
         }
     }
 
@@ -441,11 +445,15 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         isResumed = true;
-        if (inStandbyBlackout || sleepScheduled) {
-            cancelDisconnectSleep();
+        boolean skipWake = suppressNextResumeWake && inStandbyBlackout;
+        suppressNextResumeWake = false;
+        if (!skipWake) {
+            if (inStandbyBlackout || sleepScheduled) {
+                cancelDisconnectSleep();
+            }
+            restoreScreenOffTimeout();
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        restoreScreenOffTimeout();
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveFullscreen();
         if (bridge != null) {
             bridge.applySavedBrightness();

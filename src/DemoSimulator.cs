@@ -665,7 +665,6 @@ namespace PCMonitor
             double downMbps = 42.5 + 31.0 * Math.Abs(Math.Sin(t * 0.5));
             double upMbps = 6.2 + 4.5 * Math.Abs(Math.Cos(t * 0.4));
 
-            int speakerIdx = ((int)(t / 3.0)) % 3;
             int mediaPos = ((int)t) % 245;
 
             StringBuilder sb = new StringBuilder();

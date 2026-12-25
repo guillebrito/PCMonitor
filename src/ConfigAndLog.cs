@@ -35,7 +35,6 @@ namespace PCMonitor
         public static bool StremioMonitor2Fullscreen = true;
         // Regla especial pedida: ocultar ventana de EA Desktop al cerrar SWGoH
         public static bool SwgohHideEaApp = true;
-        public static bool DiscordDeckMigrated = false;
 
         // 15-feature round preferences & hardware alerts
         public static bool AutoStadiumFavorites = false;
@@ -48,7 +47,6 @@ namespace PCMonitor
         public static bool FavChampionOverlay = true;
         public static bool FavGoalJumpScreen = true;
         public static bool FavAlertVibration = true;
-        public static string AlertTeams = "Boca Juniors,San Martín de Tucumán,Argentina";
         public static bool HwAlertsEnabled = true;
         public static int CpuTempAlertC = 85;
         public static int GpuTempAlertC = 85;
@@ -325,7 +323,6 @@ namespace PCMonitor
                 StremioAutoAudio = ExtractJsonBool(json, "stremioAutoAudio", StremioAutoAudio);
                 StremioMonitor2Fullscreen = ExtractJsonBool(json, "stremioMonitor2Fullscreen", StremioMonitor2Fullscreen);
                 SwgohHideEaApp = ExtractJsonBool(json, "swgohHideEaApp", SwgohHideEaApp);
-                DiscordDeckMigrated = ExtractJsonBool(json, "discordDeckMigrated", false);
 
                 AutoStadiumFavorites = ExtractJsonBool(json, "autoStadiumFavorites", AutoStadiumFavorites);
                 FavAutoAlerts = ExtractJsonBool(json, "favAutoAlerts", FavAutoAlerts);
@@ -337,8 +334,6 @@ namespace PCMonitor
                 FavChampionOverlay = ExtractJsonBool(json, "favChampionOverlay", FavChampionOverlay);
                 FavGoalJumpScreen = ExtractJsonBool(json, "favGoalJumpScreen", FavGoalJumpScreen);
                 FavAlertVibration = ExtractJsonBool(json, "favAlertVibration", FavAlertVibration);
-                s = ExtractJsonString(json, "alertTeams");
-                if (s != null) AlertTeams = s.Trim();
                 HwAlertsEnabled = ExtractJsonBool(json, "hwAlertsEnabled", HwAlertsEnabled);
                 int cAlert = ExtractJsonInt(json, "cpuTempAlertC", CpuTempAlertC);
                 if (cAlert >= 50 && cAlert <= 110) CpuTempAlertC = cAlert;
@@ -355,40 +350,6 @@ namespace PCMonitor
                 else
                 {
                     ResetDefaultButtons();
-                }
-
-                if (!DiscordDeckMigrated)
-                {
-                    lock (ButtonsLock)
-                    {
-                        for (int i = 0; i < CustomButtons.Count; i++)
-                        {
-                            CustomButtonConfig b = CustomButtons[i];
-                            if (b == null) continue;
-                            if (string.Equals(b.Id, "discordmute", StringComparison.OrdinalIgnoreCase))
-                            {
-                                b.Id = "free_1";
-                                b.Label = "Libre";
-                                b.Kind = "free";
-                                b.Target = "";
-                                b.Icon = "free";
-                                b.Monitor = "auto";
-                                b.Enabled = true;
-                            }
-                            else if (string.Equals(b.Id, "discorddeafen", StringComparison.OrdinalIgnoreCase))
-                            {
-                                b.Id = "free_2";
-                                b.Label = "Libre";
-                                b.Kind = "free";
-                                b.Target = "";
-                                b.Icon = "free";
-                                b.Monitor = "auto";
-                                b.Enabled = true;
-                            }
-                        }
-                    }
-                    DiscordDeckMigrated = true;
-                    Save(baseDir);
                 }
             }
             catch (Exception ex)
@@ -425,7 +386,6 @@ namespace PCMonitor
                     sb.AppendLine("  \"adbPath\": \"" + Program.Esc(AdbPath) + "\",");
                     sb.AppendLine("  \"disconnectSleepSeconds\": " + DisconnectSleepSeconds + ",");
                     sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
-                    sb.AppendLine("  \"discordDeckMigrated\": " + (DiscordDeckMigrated ? "true" : "false") + ",");
                     sb.AppendLine("  \"autoStadiumFavorites\": " + (AutoStadiumFavorites ? "true" : "false") + ",");
                     sb.AppendLine("  \"alertTeams\": \"" + Program.Esc(FavoriteTeams) + "\",");
                     sb.AppendLine("  \"favFootballRules\": {");

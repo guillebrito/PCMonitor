@@ -16,7 +16,6 @@
       --text-on-accent: #0E1218;
 
       --accent: #5A9BF6;
-      --accent-hover: #73ABF8;
       --accent-pressed: #4486E4;
       --accent-text: #78B0F8;
       --accent-dim: #1D2D44;
@@ -38,41 +37,16 @@
 
       --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
-      /* Legacy token aliases mapped cleanly to Matte Slate (flat, zero neon/gradients) */
-      --bg: var(--bg-base);
-      --card-bg: var(--bg-surface);
-      --card-border: var(--border-subtle);
-      --divider: var(--border-subtle);
+      /* Active aliases referenced by inline JS/HTML styles */
       --text: var(--text-primary);
       --muted: var(--text-muted);
       --fps: var(--accent);
-      --fps-glow: transparent;
-      --fps-border: var(--border-subtle);
-      --gpu-color: var(--accent);
-      --gpu-border: var(--border-subtle);
-      --cpu-color: var(--accent);
-      --cpu-border: var(--border-subtle);
-      --vram-grad: var(--accent);
-      --ram-grad: var(--accent);
-      --vol-color: var(--accent);
-      --media-accent: var(--accent);
-      --media-grad: var(--accent);
-      --tile-bg: var(--bg-elevated);
-      --tile-border: var(--border-subtle);
       --cyan: var(--accent);
-      --green: var(--status-ok);
       --amber: var(--status-warn);
       --red: var(--status-error);
-      --crimson: var(--status-error);
-      --purple: var(--accent);
-      --temp-cool: var(--text-primary);
     }
 
     /* ==================== THEME: MATTE SLATE (STEEL COBALT + TÉCNICO) ==================== */
-    body[data-theme="slate"] {
-      --radius-control: 4px;
-      --radius-container: 6px;
-    }
     body[data-theme="slate"] .bar-track {
       height: 8px;
       border-radius: 2px;
@@ -138,7 +112,6 @@
       --text-on-accent: #0C1410;
 
       --accent: #4FBF8E;
-      --accent-hover: #67CFA1;
       --accent-pressed: #3CA679;
       --accent-text: #6FD1A6;
       --accent-dim: #162D23;
@@ -178,7 +151,6 @@
       --text-on-accent: #100C0D;
 
       --accent: #D96B78;
-      --accent-hover: #E4828E;
       --accent-pressed: #C45663;
       --accent-text: #E58A95;
       --accent-dim: #27171B;
@@ -717,32 +689,9 @@
       letter-spacing: 0.04em;
     }
 
-    /* Unified Matte Slate competition tags */
+    /* Unified competition tags */
     .match-top .comp-tag,
-    .comp-tag.lpf,
-    .comp-tag.copa,
-    .comp-tag.lib,
-    .comp-tag.sud,
-    .comp-tag.rec,
-    .comp-tag.ucl,
-    .comp-tag.uel,
-    .comp-tag.epl,
-    .comp-tag.esp,
-    .comp-tag.ita,
-    .comp-tag.ger,
-    .comp-tag.bra,
-    .comp-tag.smt,
-    .comp-tag.facup,
-    .comp-tag.coparey,
-    .comp-tag.coppaita,
-    .comp-tag.mls,
-    .comp-tag.por,
-    .comp-tag.ksa,
-    .comp-tag.sel,
-    .comp-tag.mundial,
-    .comp-tag.america,
-    .comp-tag.euro,
-    .comp-tag.fin {
+    .comp-tag {
       font-size: 9.5px;
       font-weight: 600;
       padding: 1px 7px;
@@ -1321,18 +1270,13 @@
       justify-content: center;
       padding: 2px 0;
     }
-    .bk-trophy-img {
-      height: 76px;
-      max-width: 78px;
-      width: auto;
-      object-fit: contain;
-      display: block;
+    .trophy-emoji {
+      display: inline-block;
+      line-height: 1;
       user-select: none;
-      -webkit-user-drag: none;
     }
-    .bk-grid:not(.cols-4) .bk-trophy-img {
-      height: 84px;
-      max-width: 88px;
+    .bk-trophy-wrap .trophy-emoji {
+      font-size: 36px;
     }
     .bk-center-block {
       width: 100%;
@@ -1608,23 +1552,6 @@
       background: var(--status-ok-bg);
       color: var(--status-ok);
       border-color: var(--status-ok);
-    }
-
-    .pill.yt {
-      background: var(--status-error-bg);
-      color: var(--status-error);
-      border-color: var(--status-error);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .pill.yt::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--status-error);
     }
 
     /* ==================== SCREEN 1: PC HUD ==================== */
@@ -2816,10 +2743,6 @@
     .m-btn.confirm { background: var(--status-error-bg); color: var(--status-error); border-color: var(--status-error); }
 
     /* Goal Live Alert Banner + Flat Club Accent Strips */
-    @keyframes goalParticleFall {
-      0%   { transform: translateY(-10px) rotate(0deg); opacity: 0.85; }
-      100% { transform: translateY(48px) rotate(140deg); opacity: 0; }
-    }
     .goal-banner {
       position: fixed;
       top: 12px;
@@ -2844,21 +2767,6 @@
       opacity: 1;
       pointer-events: auto;
       transform: translateX(-50%) translateY(0);
-    }
-    .goal-fx {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      display: none;
-    }
-    .goal-fx i {
-      position: absolute;
-      top: 0;
-      width: 5px;
-      height: 8px;
-      border-radius: 2px;
-      animation: goalParticleFall 1.5s linear 1;
     }
     .goal-crest {
       width: 34px;
@@ -3202,11 +3110,6 @@
       0%   { opacity: 0; transform: scale(0.96) translateY(10px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
-    @keyframes champConfettiFall {
-      0%   { transform: translateY(-24px) translateX(0) rotate(0deg); opacity: 0; }
-      10%  { opacity: 0.9; }
-      100% { transform: translateY(108vh) translateX(var(--sway, 20px)) rotate(260deg); opacity: 0; }
-    }
 
     .champ-overlay {
       position: fixed;
@@ -3222,27 +3125,6 @@
       overflow: hidden;
     }
     .champ-overlay.show { opacity: 1; pointer-events: auto; }
-    .champ-rays { display: none; }
-
-    .champ-fx {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      display: none;
-    }
-    .champ-piece {
-      position: absolute;
-      top: -24px;
-      border-radius: 2px;
-      animation: champConfettiFall var(--dur, 4.2s) linear 1;
-    }
-    .champ-star {
-      position: absolute;
-      font-size: 16px;
-      line-height: 1;
-      color: var(--status-warn);
-    }
 
     .champ-card {
       position: relative;
@@ -3309,8 +3191,7 @@
       align-items: center;
       justify-content: center;
     }
-    .champ-trophy .bk-trophy-img { height: 76px; max-width: 80px; }
-    .champ-trophy svg { height: 72px; width: auto; }
+    .champ-trophy .trophy-emoji { font-size: 54px; line-height: 1; }
 
     .champ-crest {
       width: 64px;
@@ -3442,14 +3323,6 @@
       margin-top: -6px;
       background: var(--text-primary);
       border: 2px solid var(--accent);
-      box-shadow: none;
-    }
-    #audioHubModal .vol-slider::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      background: var(--text-primary);
-      border: 2px solid var(--accent);
-      border-radius: 50%;
       box-shadow: none;
     }
 
@@ -5281,99 +5154,9 @@
       border: 2px solid var(--accent);
     }
 
-    .pip-vol-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control);
-      padding: 6px 8px;
-      pointer-events: none;
-    }
-
-    .pip-vol-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-control);
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      font-size: 15px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      touch-action: manipulation;
-      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
-    }
-
-    .pip-vol-btn:active { background: var(--bg-hover); }
-    .pip-vol-btn.warn-on {
-      background: var(--status-warn-bg);
-      border-color: var(--status-warn);
-      color: var(--status-warn);
-    }
-
-    .pip-vol-slider {
-      flex: 1;
-      min-width: 0;
-      height: 36px;
-      background: transparent;
-      appearance: none;
-      -webkit-appearance: none;
-      outline: none;
-      cursor: pointer;
-      accent-color: var(--accent);
-    }
-    .pip-vol-slider::-webkit-slider-runnable-track {
-      height: 6px;
-      border-radius: var(--radius-pill);
-      background: var(--bg-hover);
-    }
-    .pip-vol-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      margin-top: -6px;
-      border-radius: 50%;
-      background: var(--text-primary);
-      border: 2px solid var(--accent);
-      cursor: pointer;
-    }
-    .pip-vol-slider::-moz-range-track {
-      height: 6px;
-      border-radius: var(--radius-pill);
-      background: var(--bg-hover);
-    }
-    .pip-vol-slider::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--text-primary);
-      border: 2px solid var(--accent);
-      cursor: pointer;
-    }
-
-    .pip-vol-pct {
-      min-width: 44px;
-      text-align: right;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
-    }
-
     .pip-hud.visible .pip-top-bar,
     .pip-hud.visible .pip-center-ctrls,
-    .pip-hud.visible .pip-bot-wrap,
-    .pip-hud.visible .pip-vol-bar {
+    .pip-hud.visible .pip-bot-wrap {
       pointer-events: auto;
     }
 
@@ -5482,38 +5265,18 @@
     .champ-overlay:not(.show),
     .champ-overlay:not(.show) *,
     .goal-banner:not(.show),
-    .goal-banner:not(.show) *,
-    .special-match-banner:not(.show),
-    .special-match-banner:not(.show) *,
-    .batt-alert-banner:not(.show) {
+    .goal-banner:not(.show) * {
       animation-play-state: paused !important;
-    }
-    .champ-overlay:not(.show) .champ-rays {
-      display: none;
     }
     body:not([data-page="1"]) .player-eq i {
       animation-play-state: paused !important;
     }
-    body:not([data-page="2"]) .weather-scene *,
-    body:not([data-page="2"]) .live-tag,
-    body:not([data-page="2"]) .live-tag::before,
-    body:not([data-page="2"]) .f-tab.has-live::after {
-      animation-play-state: paused !important;
-    }
-    body:not([data-page="3"]) .pip-live-dot,
-    body:not([data-page="3"]) .pip-wait-dot {
-      animation-play-state: paused !important;
-    }
-    body:not([data-page="0"]) #batt1.batt-pill.crit,
-    body:not([data-page="1"]) #batt2.batt-pill.crit,
-    body:not([data-page="2"]) #batt3.batt-pill.crit,
-    body:not([data-page="3"]) #batt4.batt-pill.crit {
+    body:not([data-page="2"]) .live-tag::before {
       animation-play-state: paused !important;
     }
     body.app-hidden *,
     body.app-hidden *::before,
     body.app-hidden *::after,
-    body.eco-mode .weather-scene *,
     body.eco-mode .player-eq i {
       animation-play-state: paused !important;
     }
@@ -5802,7 +5565,6 @@
 .sed-team { font-size: 10px; color: var(--text-muted); display: block; }
 
 /* ==================== TEMPERATURE HISTORY MODAL ==================== */
-.th-modal-box,
 .temp-hist-box {
   width: 96vw;
   max-width: 720px;
@@ -6532,21 +6294,6 @@ body.app-hidden .game-running-pill::before {
   height: 22px;
   width: 85%;
 }
-.sk-card {
-  height: 52px;
-  width: 100%;
-  border-radius: var(--radius-control);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  animation: skPulse 1.2s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sk-line,
-  .sk-card {
-    animation: none;
-    opacity: 0.72;
-  }
-}
 
 .empty-state {
   display: flex;
@@ -6569,19 +6316,6 @@ body.app-hidden .game-running-pill::before {
   font-weight: 400;
   color: var(--text-muted);
   line-height: 1.4;
-}
-
-.err-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  background: var(--status-error-bg);
-  border: 1px solid var(--status-error);
-  color: var(--status-error);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 /* Unified Modal Header Helpers */

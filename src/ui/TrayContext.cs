@@ -17,6 +17,7 @@ namespace PCMonitor
         private ToolStripMenuItem StatusHeaderItem;
         private ToolStripMenuItem StartupMenuItem;
         private ToolStripMenuItem DemoMenuItem;
+        private ToolStripMenuItem ThemeMenuItem;
         private ToolStripMenuItem ThemeSlateItem;
         private ToolStripMenuItem ThemeMossItem;
         private ToolStripMenuItem ThemeStealthItem;
@@ -97,17 +98,17 @@ namespace PCMonitor
             };
             TrayMenu.Items.Add(StartupMenuItem);
 
-            ToolStripMenuItem themeMenu = new ToolStripMenuItem("Tema");
+            ThemeMenuItem = new ToolStripMenuItem("Tema");
             ThemeSlateItem = new ToolStripMenuItem("Matte Slate (Técnico)");
             ThemeSlateItem.Click += delegate { StatusWin.SelectAppTheme("slate"); };
             ThemeMossItem = new ToolStripMenuItem("Moss Carbon (Verde)");
             ThemeMossItem.Click += delegate { StatusWin.SelectAppTheme("moss"); };
             ThemeStealthItem = new ToolStripMenuItem("Midnight Stealth (Noche)");
             ThemeStealthItem.Click += delegate { StatusWin.SelectAppTheme("stealth"); };
-            themeMenu.DropDownItems.Add(ThemeSlateItem);
-            themeMenu.DropDownItems.Add(ThemeMossItem);
-            themeMenu.DropDownItems.Add(ThemeStealthItem);
-            TrayMenu.Items.Add(themeMenu);
+            ThemeMenuItem.DropDownItems.Add(ThemeSlateItem);
+            ThemeMenuItem.DropDownItems.Add(ThemeMossItem);
+            ThemeMenuItem.DropDownItems.Add(ThemeStealthItem);
+            TrayMenu.Items.Add(ThemeMenuItem);
             SyncMenuTheme(Program.CurrentTheme);
 
             TrayMenu.Items.Add(new ToolStripSeparator());
@@ -156,11 +157,18 @@ namespace PCMonitor
             MenuRenderer.SetPalette(p);
             TrayMenu.BackColor = p.Card;
             TrayMenu.ForeColor = p.Text;
+            if (ThemeMenuItem != null && ThemeMenuItem.DropDown != null)
+            {
+                ThemeMenuItem.DropDown.BackColor = p.Card;
+                ThemeMenuItem.DropDown.ForeColor = p.Text;
+                ThemeMenuItem.DropDown.Invalidate();
+            }
             TrayMenu.Invalidate();
         }
 
         public void ShowMainWindow()
         {
+            if (StatusWin == null || StatusWin.IsDisposed) return;
             StatusWin.RefreshInfo();
             StatusWin.SyncDemoUi();
             if (!StatusWin.Visible)
@@ -201,6 +209,21 @@ namespace PCMonitor
             Program.ShutdownAll();
             try { if (StatusWin != null && !StatusWin.IsDisposed) StatusWin.Close(); } catch { }
             try { if (Hotkeys != null) { Hotkeys.Dispose(); Hotkeys = null; } } catch { }
+            if (openItemFont != null)
+            {
+                try { openItemFont.Dispose(); } catch { }
+                openItemFont = null;
+            }
+            if (TrayMenu != null)
+            {
+                try { TrayMenu.Dispose(); } catch { }
+                TrayMenu = null;
+            }
+            if (AppIcon != null)
+            {
+                try { AppIcon.Dispose(); } catch { }
+                AppIcon = null;
+            }
             ExitThread();
         }
 

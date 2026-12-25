@@ -81,42 +81,11 @@ namespace PCMonitor
                 }
             }
 
-            public void MergeArchive(TierAccum other)
-            {
-                if (other == null) return;
-                if (other.CpuCnt > 0)
-                {
-                    CpuSum += other.CpuSum;
-                    CpuCnt += other.CpuCnt;
-                    if (other.CpuMax > CpuMax) CpuMax = other.CpuMax;
-                }
-                if (other.GpuCnt > 0)
-                {
-                    GpuSum += other.GpuSum;
-                    GpuCnt += other.GpuCnt;
-                    if (other.GpuMax > GpuMax) GpuMax = other.GpuMax;
-                }
-            }
         }
 
         private class DayRecord
         {
             public string DateKey = "";
-            public TierAccum Idle = new TierAccum();
-            public TierAccum Medium = new TierAccum();
-            public TierAccum High = new TierAccum();
-
-            public TierAccum GetTier(string tier)
-            {
-                if (tier == "idle") return Idle;
-                if (tier == "high") return High;
-                return Medium;
-            }
-        }
-
-        private class MonthArchiveRecord
-        {
-            public string MonthKey = "";
             public TierAccum Idle = new TierAccum();
             public TierAccum Medium = new TierAccum();
             public TierAccum High = new TierAccum();
@@ -145,7 +114,6 @@ namespace PCMonitor
 
         private static readonly List<RecentSample> Recent = new List<RecentSample>();
         private static readonly Dictionary<string, DayRecord> Days = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
-        private static readonly Dictionary<string, MonthArchiveRecord> Months = new Dictionary<string, MonthArchiveRecord>(StringComparer.Ordinal);
         private static long LastSampleTsMs = 0;
         private static DateTime NextSampleUtc = DateTime.UtcNow.AddSeconds(20);
         private static RecentSample LastLiveSample = null;
@@ -429,23 +397,6 @@ namespace PCMonitor
                 changed = true;
             }
 
-            // 3. Monthly archives: keep last 24 months (2 years)
-            DateTime firstKeepMonth = new DateTime(nowLocal.Year, nowLocal.Month, 1).AddMonths(-(RetentionMonths - 1));
-            string cutoffMonthKey = firstKeepMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            List<string> oldMonths = new List<string>();
-            foreach (KeyValuePair<string, MonthArchiveRecord> kv in Months)
-            {
-                if (string.CompareOrdinal(kv.Key, cutoffMonthKey) < 0)
-                {
-                    oldMonths.Add(kv.Key);
-                }
-            }
-            for (int i = 0; i < oldMonths.Count; i++)
-            {
-                Months.Remove(oldMonths[i]);
-                changed = true;
-            }
-
             return changed;
         }
 
@@ -490,7 +441,6 @@ namespace PCMonitor
                 {
                     Recent.Clear();
                     Days.Clear();
-                    Months.Clear();
                     LastSampleTsMs = 0;
                     LastLiveSample = null;
                     SaveLocked();
@@ -605,7 +555,7 @@ namespace PCMonitor
                 dailySb.Append("]");
 
                 // Weekly (last 16 ISO weeks, average of daily averages)
-                Dictionary<string, MonthArchiveRecord> weekMap = new Dictionary<string, MonthArchiveRecord>(StringComparer.Ordinal);
+                Dictionary<string, DayRecord> weekMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
                 Dictionary<string, string> weekLabels = new Dictionary<string, string>(StringComparer.Ordinal);
                 Calendar cal = CultureInfo.InvariantCulture.Calendar;
                 for (int i = 0; i < dayKeys.Count; i++)
@@ -618,11 +568,11 @@ namespace PCMonitor
                     int isoWeek = cal.GetWeekOfYear(thu, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
                     string wKey = thu.Year.ToString("0000", CultureInfo.InvariantCulture) + "-W" + isoWeek.ToString("00", CultureInfo.InvariantCulture);
 
-                    MonthArchiveRecord wRec;
+                    DayRecord wRec;
                     if (!weekMap.TryGetValue(wKey, out wRec))
                     {
-                        wRec = new MonthArchiveRecord();
-                        wRec.MonthKey = wKey;
+                        wRec = new DayRecord();
+                        wRec.DateKey = wKey;
                         weekMap[wKey] = wRec;
                         weekLabels[wKey] = mon.ToString("dd/MM", CultureInfo.InvariantCulture) + "\u2013" + sun.ToString("dd/MM", CultureInfo.InvariantCulture);
                     }
@@ -641,7 +591,7 @@ namespace PCMonitor
                 {
                     if (i > wStart) weeklySb.Append(",");
                     string wk = weekKeys[i];
-                    MonthArchiveRecord w = weekMap[wk];
+                    DayRecord w = weekMap[wk];
                     weeklySb.Append("{\"key\":\"").Append(Program.Esc(wk)).Append("\",");
                     weeklySb.Append("\"label\":\"").Append(Program.Esc(weekLabels[wk])).Append("\",");
                     weeklySb.Append("\"idle\":").Append(FormatTierViewJson(w.Idle)).Append(",");
@@ -650,27 +600,18 @@ namespace PCMonitor
                 }
                 weeklySb.Append("]");
 
-                // Monthly (archived months merged with active days, average of daily averages)
-                Dictionary<string, MonthArchiveRecord> monthMap = new Dictionary<string, MonthArchiveRecord>(StringComparer.Ordinal);
-                foreach (KeyValuePair<string, MonthArchiveRecord> kv in Months)
-                {
-                    MonthArchiveRecord copy = new MonthArchiveRecord();
-                    copy.MonthKey = kv.Key;
-                    copy.Idle.MergeArchive(kv.Value.Idle);
-                    copy.Medium.MergeArchive(kv.Value.Medium);
-                    copy.High.MergeArchive(kv.Value.High);
-                    monthMap[kv.Key] = copy;
-                }
+                // Monthly (average of daily averages)
+                Dictionary<string, DayRecord> monthMap = new Dictionary<string, DayRecord>(StringComparer.Ordinal);
                 for (int i = 0; i < dayKeys.Count; i++)
                 {
                     string dk = dayKeys[i];
                     if (dk.Length < 7) continue;
                     string mk = dk.Substring(0, 7);
-                    MonthArchiveRecord mRec;
+                    DayRecord mRec;
                     if (!monthMap.TryGetValue(mk, out mRec))
                     {
-                        mRec = new MonthArchiveRecord();
-                        mRec.MonthKey = mk;
+                        mRec = new DayRecord();
+                        mRec.DateKey = mk;
                         monthMap[mk] = mRec;
                     }
                     DayRecord d = Days[dk];
@@ -687,9 +628,9 @@ namespace PCMonitor
                 for (int i = mStart; i < monthKeys.Count; i++)
                 {
                     if (i > mStart) monthlySb.Append(",");
-                    MonthArchiveRecord m = monthMap[monthKeys[i]];
-                    monthlySb.Append("{\"key\":\"").Append(Program.Esc(m.MonthKey)).Append("\",");
-                    monthlySb.Append("\"label\":\"").Append(Program.Esc(FormatMonthLabel(m.MonthKey))).Append("\",");
+                    DayRecord m = monthMap[monthKeys[i]];
+                    monthlySb.Append("{\"key\":\"").Append(Program.Esc(m.DateKey)).Append("\",");
+                    monthlySb.Append("\"label\":\"").Append(Program.Esc(FormatMonthLabel(m.DateKey))).Append("\",");
                     monthlySb.Append("\"idle\":").Append(FormatTierViewJson(m.Idle)).Append(",");
                     monthlySb.Append("\"medium\":").Append(FormatTierViewJson(m.Medium)).Append(",");
                     monthlySb.Append("\"high\":").Append(FormatTierViewJson(m.High)).Append("}");
@@ -764,24 +705,6 @@ namespace PCMonitor
                 SaveTierRaw(sb, d.High);
                 sb.Append("}");
                 if (i < dayKeys.Count - 1) sb.Append(",");
-                sb.Append("\r\n");
-            }
-            sb.Append("  ],\r\n");
-
-            List<string> monthKeys = new List<string>(Months.Keys);
-            monthKeys.Sort(StringComparer.Ordinal);
-            sb.Append("  \"months\": [\r\n");
-            for (int i = 0; i < monthKeys.Count; i++)
-            {
-                MonthArchiveRecord m = Months[monthKeys[i]];
-                sb.Append("    {\"k\":\"").Append(Program.Esc(m.MonthKey)).Append("\",\"i\":");
-                SaveTierRaw(sb, m.Idle);
-                sb.Append(",\"m\":");
-                SaveTierRaw(sb, m.Medium);
-                sb.Append(",\"h\":");
-                SaveTierRaw(sb, m.High);
-                sb.Append("}");
-                if (i < monthKeys.Count - 1) sb.Append(",");
                 sb.Append("\r\n");
             }
             sb.Append("  ]\r\n");
@@ -892,7 +815,6 @@ namespace PCMonitor
         {
             Recent.Clear();
             Days.Clear();
-            Months.Clear();
             LastSampleTsMs = 0;
             LastLiveSample = null;
 
@@ -944,20 +866,6 @@ namespace PCMonitor
                     d.Medium = ParseTierRaw(ExtractSubObject(o, "m"));
                     d.High = ParseTierRaw(ExtractSubObject(o, "h"));
                     Days[k] = d;
-                }
-
-                List<string> monthObjs = ExtractArrayObjects(txt, "months");
-                for (int i = 0; i < monthObjs.Count; i++)
-                {
-                    string o = monthObjs[i];
-                    string k = AppConfig.ExtractJsonString(o, "k") ?? "";
-                    if (k.Length != 7) continue;
-                    MonthArchiveRecord m = new MonthArchiveRecord();
-                    m.MonthKey = k;
-                    m.Idle = ParseTierRaw(ExtractSubObject(o, "i"));
-                    m.Medium = ParseTierRaw(ExtractSubObject(o, "m"));
-                    m.High = ParseTierRaw(ExtractSubObject(o, "h"));
-                    Months[k] = m;
                 }
 
                 bool pruned = PruneRetentionLocked(DateTime.UtcNow, DateTime.Now);

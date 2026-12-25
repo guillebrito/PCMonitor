@@ -103,6 +103,8 @@ public class PCMonitorBridge {
     private static final int[]  AMPS_SPECIAL_KICKOFF    = new int[]{0, 85};
 
     private final Activity activity;
+    private final Object torchLock = new Object();
+    private final Object irTransmitLock = new Object();
     private final Context appContext;
     private final WebView webView;
     private final SharedPreferences prefs;
@@ -372,11 +374,6 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
-    public String discoverPcUrl() {
-        return discoverPcUrlInternal(true);
-    }
-
-    @JavascriptInterface
     public int getDisconnectSleepSeconds() {
         return prefs.getInt(KEY_DISCONNECT_SLEEP, 20);
     }
@@ -607,12 +604,6 @@ public class PCMonitorBridge {
         }
     }
 
-    @JavascriptInterface
-    public String httpGet(String url) {
-        HttpResult res = executeHttpGet(url, 7000);
-        return res.ok ? res.body : "";
-    }
-
     private static final class HttpResult {
         final boolean ok;
         final String body;
@@ -766,24 +757,26 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
-    public synchronized boolean toggleFlashlight() {
-        try {
-            CameraManager cm = (cameraManager != null)
-                    ? cameraManager
-                    : (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
-            if (cm == null) return flashlightOn;
-            cameraManager = cm;
-            String targetId = (torchCameraId != null) ? torchCameraId : resolveTorchCameraId(cm);
-            if (targetId != null) {
-                torchCameraId = targetId;
-                boolean next = !flashlightOn;
-                cm.setTorchMode(targetId, next);
-                flashlightOn = next;
-                return next;
+    public boolean toggleFlashlight() {
+        synchronized (torchLock) {
+            try {
+                CameraManager cm = (cameraManager != null)
+                        ? cameraManager
+                        : (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
+                if (cm == null) return flashlightOn;
+                cameraManager = cm;
+                String targetId = (torchCameraId != null) ? torchCameraId : resolveTorchCameraId(cm);
+                if (targetId != null) {
+                    torchCameraId = targetId;
+                    boolean next = !flashlightOn;
+                    cm.setTorchMode(targetId, next);
+                    flashlightOn = next;
+                    return next;
+                }
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
+            return flashlightOn;
         }
-        return flashlightOn;
     }
 
     @JavascriptInterface
@@ -914,10 +907,11 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
-    public synchronized boolean sendTvIr(String mode) {
-        try {
-            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
-            if (ir == null || !ir.hasIrEmitter()) return false;
+    public boolean sendTvIr(String mode) {
+        synchronized (irTransmitLock) {
+            try {
+                ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+                if (ir == null || !ir.hasIrEmitter()) return false;
 
             String m = (mode != null) ? mode.trim().toLowerCase() : "toggle";
             int[] pattern;
@@ -980,8 +974,9 @@ public class PCMonitorBridge {
             ir.transmit(36000, pattern);
             tvIrToggle = !tvIrToggle;
             return true;
-        } catch (Exception ignored) {
-            return false;
+            } catch (Exception ignored) {
+                return false;
+            }
         }
     }
 
@@ -1021,11 +1016,6 @@ public class PCMonitorBridge {
             out[i] = list.get(i);
         }
         return out;
-    }
-
-    @JavascriptInterface
-    public synchronized boolean sendAcGree(boolean powerOn, int mode, int tempC, int fan, boolean light) {
-        return sendAcGreeFull(powerOn, mode, tempC, fan, false, false, false, light, false);
     }
 
     static int[] buildKelvinator128Pattern(
@@ -1071,7 +1061,7 @@ public class PCMonitorBridge {
     }
 
     @JavascriptInterface
-    public synchronized boolean sendAcGreeFull(
+    public boolean sendAcGreeFull(
             boolean powerOn,
             int mode,
             int tempC,
@@ -1081,14 +1071,16 @@ public class PCMonitorBridge {
             boolean sleep,
             boolean light,
             boolean xfan) {
-        try {
-            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
-            if (ir == null || !ir.hasIrEmitter()) return false;
-            int[] pattern = buildKelvinator128Pattern(powerOn, mode, tempC, fan, swing, turbo, sleep, light, xfan);
-            ir.transmit(38000, pattern);
-            return true;
-        } catch (Exception ignored) {
-            return false;
+        synchronized (irTransmitLock) {
+            try {
+                ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
+                if (ir == null || !ir.hasIrEmitter()) return false;
+                int[] pattern = buildKelvinator128Pattern(powerOn, mode, tempC, fan, swing, turbo, sleep, light, xfan);
+                ir.transmit(38000, pattern);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
         }
     }
 
@@ -1239,107 +1231,6 @@ public class PCMonitorBridge {
         segs.add(endGap);
     }
 
-    @JavascriptInterface
-    public synchronized boolean sendAcGreeVariant(String variant, boolean powerOn, int mode, int tempC, int fan, boolean light) {
-        try {
-            ConsumerIrManager ir = (ConsumerIrManager) appContext.getSystemService(Context.CONSUMER_IR_SERVICE);
-            if (ir == null || !ir.hasIrEmitter()) return false;
-
-            String v = (variant != null) ? variant.trim().toLowerCase() : "kelvinator";
-            int m = Math.max(0, Math.min(4, mode));
-            int t = Math.max(16, Math.min(30, tempC));
-            int f = Math.max(0, Math.min(3, fan));
-
-            List<Integer> segs = new ArrayList<Integer>(300);
-
-            if ("kelvinator".equals(v)) {
-                int[] b1 = new int[8];
-                b1[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
-                b1[1] = (t - 16) & 0x0F;
-                b1[2] = light ? 0x20 : 0x00;
-                b1[3] = 0x50;
-                b1[4] = 0x00;
-                b1[5] = 0x00;
-                b1[6] = 0x00;
-                b1[7] = calcGreeChecksum(b1);
-
-                int[] b2 = new int[8];
-                b2[0] = b1[0];
-                b2[1] = b1[1];
-                b2[2] = b1[2];
-                b2[3] = 0x70;
-                b2[4] = 0x00;
-                b2[5] = 0x00;
-                b2[6] = 0x00;
-                b2[7] = calcGreeChecksum(b2);
-
-                appendGreeBlock(segs, b1, 9010, 4505, 680, 1530, 510, 19975, 39950);
-                appendGreeBlock(segs, b2, 9010, 4505, 680, 1530, 510, 19975, 39950);
-            } else if ("yaw1f".equals(v)) {
-                int[] b = new int[8];
-                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
-                b[1] = (t - 16) & 0x0F;
-                b[2] = (light ? 0x20 : 0x00) | (powerOn ? 0x40 : 0x00);
-                b[3] = 0x50;
-                b[4] = 0x00;
-                b[5] = 0x20;
-                b[6] = 0x00;
-                b[7] = calcGreeChecksum(b);
-                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
-            } else if ("gree_s5_0".equals(v)) {
-                int[] b = new int[8];
-                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
-                b[1] = (t - 16) & 0x0F;
-                b[2] = light ? 0x20 : 0x00;
-                b[3] = 0x50;
-                b[4] = 0x00;
-                b[5] = 0x00;
-                b[6] = 0x00;
-                b[7] = calcGreeChecksum(b);
-                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
-            } else if ("gree35".equals(v)) {
-                int[] b = new int[4];
-                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
-                b[1] = (t - 16) & 0x0F;
-                b[2] = light ? 0x20 : 0x00;
-                b[3] = 0x50;
-                segs.add(9000);
-                segs.add(4500);
-                for (int i = 0; i < 4; i++) {
-                    int val = b[i] & 0xFF;
-                    for (int bit = 0; bit < 8; bit++) {
-                        segs.add(620);
-                        segs.add(((val >> bit) & 1) != 0 ? 1600 : 540);
-                    }
-                }
-                int midFooter = 0b010;
-                for (int bit = 0; bit < 3; bit++) {
-                    segs.add(620);
-                    segs.add(((midFooter >> bit) & 1) != 0 ? 1600 : 540);
-                }
-                segs.add(620);
-                segs.add(19980);
-            } else {
-                // Default: ybofb (64-bit, state[5]=0x20)
-                int[] b = new int[8];
-                b[0] = (m & 0x07) | (powerOn ? 0x08 : 0x00) | ((f & 0x03) << 4);
-                b[1] = (t - 16) & 0x0F;
-                b[2] = light ? 0x20 : 0x00;
-                b[3] = 0x50;
-                b[4] = 0x00;
-                b[5] = 0x20;
-                b[6] = 0x00;
-                b[7] = calcGreeChecksum(b);
-                appendGreeBlock(segs, b, 9000, 4500, 620, 1600, 540, 19980, 19980);
-            }
-
-            ir.transmit(38000, toIntArray(segs));
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
     private static int[] buildRc6Mode0Pattern(int address, int command, boolean toggle) {
         return buildRc6Mode0Pattern(address, command, toggle, 2);
     }
@@ -1406,31 +1297,6 @@ public class PCMonitorBridge {
             appendIrSegment(segs, false, (frame == 0) ? 89000 : (6 * T));
         }
         return toIntArray(segs);
-    }
-
-    @JavascriptInterface
-    public boolean openTetheringSettings() {
-        if (destroyed || activity == null || activity.isFinishing()) return false;
-        activity.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if (destroyed || activity.isFinishing()) return;
-                try {
-                    Intent intent = new Intent();
-                    intent.setComponent(new ComponentName("com.android.settings", "com.android.settings.TetherSettings"));
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    activity.startActivity(intent);
-                } catch (Exception e) {
-                    try {
-                        Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        activity.startActivity(fallback);
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-        });
-        return true;
     }
 
     private static String quoteJs(String s) {

@@ -413,6 +413,7 @@ namespace PCMonitor
                             {
                                 invalidatedOnce = true;
                                 Program.InvalidateStatsCache();
+                                break;
                             }
                         }
                         catch { }

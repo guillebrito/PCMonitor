@@ -92,7 +92,7 @@ namespace PCMonitor
 
         private static readonly object LockObj = new object();
         private static readonly object GeoLock = new object();
-        private static string CachedJson = "{\"ready\":false}";
+        private static bool HasReady = false;
         private static byte[] CachedJsonBytes = Encoding.UTF8.GetBytes("{\"ready\":false}");
         private static byte[] CachedJsonGzipBytes = GzipBytes(Encoding.UTF8.GetBytes("{\"ready\":false}"));
         private static string City = "Tucumán";
@@ -482,7 +482,7 @@ namespace PCMonitor
             while (Program.Running)
             {
                 bool hasReady;
-                lock (LockObj) { hasReady = (CachedJson != "{\"ready\":false}"); }
+                lock (LockObj) { hasReady = HasReady; }
                 bool forceWeatherNow = WeatherDirty;
                 if (forceWeatherNow) WeatherDirty = false;
                 if (hasReady && !forceWeatherNow && !Program.IsClientActive(120))
@@ -872,7 +872,7 @@ namespace PCMonitor
                     byte[] freshGzip = GzipBytes(freshBytes);
                     lock (LockObj)
                     {
-                        CachedJson = freshJson;
+                        HasReady = true;
                         CachedJsonBytes = freshBytes;
                         CachedJsonGzipBytes = freshGzip;
                     }
@@ -888,12 +888,6 @@ namespace PCMonitor
                     Thread.Sleep(1000);
                 }
             }
-        }
-
-        public static string GetCachedJson()
-        {
-            if (DemoSimulator.Enabled) return DemoSimulator.BuildWidgetsJson();
-            lock (LockObj) { return CachedJson; }
         }
 
         public static byte[] GetCachedWidgetsBytes(bool gzip)

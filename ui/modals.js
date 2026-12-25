@@ -10,7 +10,6 @@
       } catch (e) { return 'normal'; }
     })();
     let pipAvailable = false;
-    let pipDismissedByUser = false;
     let pageBeforePip = 2;
     let pipAbsentStreak = 0;
     let pipHidePageTimer = null;
@@ -21,8 +20,6 @@
     let pipPollTimer = null;
     let pipHudTimer = null;
     let pipMediaDuration = 0;
-    let pipVolDragging = false;
-    let pipVolThrottle = null;
 
     function setPipScreenVisible(visible) {
       const pg = document.getElementById('pipPage');
@@ -37,7 +34,6 @@
         clearTimeout(pipHidePageTimer);
         if (!pipAvailable) {
           pipAvailable = true;
-          pipDismissedByUser = false;
           setPipScreenVisible(true);
           if (currentPageIdx !== 3) {
             pageBeforePip = currentPageIdx;
@@ -49,7 +45,6 @@
         pipAbsentStreak++;
         if (pipAbsentStreak >= 2 && pipAvailable) {
           pipAvailable = false;
-          pipDismissedByUser = false;
           if (currentPageIdx === 3) {
             stopPipMode(false);
             const back = (pageBeforePip >= 0 && pageBeforePip <= 2) ? pageBeforePip : 2;
@@ -76,19 +71,8 @@
       }
     }
 
-    function updatePipVolSliderVisual(val) {
-      const sl = document.getElementById('pipVolSlider');
-      const pct = document.getElementById('pipVolPct');
-      const v = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
-      if (sl) {
-        sl.value = v;
-        sl.style.background = `linear-gradient(90deg, var(--accent) ${v}%, var(--bg-hover) ${v}%)`;
-      }
-      if (pct) pct.textContent = `${v}%`;
-    }
-
     let lastPipPlaying = null;
-    function updatePipMediaUI(media, audio) {
+    function updatePipMediaUI(media) {
       const pBtn = document.getElementById('pipPlayBtn');
       if (pBtn && media && !!media.playing !== lastPipPlaying) {
         lastPipPlaying = !!media.playing;
@@ -109,14 +93,6 @@
         if (barEl) {
           const pct = pipMediaDuration > 0 ? Math.min(100, Math.max(0, (pos / pipMediaDuration) * 100)) : 0;
           barEl.style.width = pct.toFixed(1) + '%';
-        }
-      }
-      if (audio) {
-        if (!pipVolDragging) updatePipVolSliderVisual(audio.volume);
-        const mBtn = document.getElementById('pipMuteBtn');
-        if (mBtn) {
-          mBtn.innerHTML = audio.muted ? MOD_SPEAKER_OFF_SVG : MOD_SPEAKER_ON_SVG;
-          mBtn.classList.toggle('warn-on', !!audio.muted);
         }
       }
     }
@@ -294,49 +270,11 @@
       apiFetch('/api/media/seek?pos=' + targetSec, { method: 'POST', cache: 'no-store' }).catch(() => {});
     }
 
-    function pipVolStep(delta) {
-      showPipHud(true);
-      const sl = document.getElementById('pipVolSlider');
-      if (sl) {
-        const next = Math.max(0, Math.min(100, (parseInt(sl.value, 10) || 0) + delta));
-        updatePipVolSliderVisual(next);
-      }
-      apiFetch('/api/volume/step?delta=' + delta, { method: 'POST', cache: 'no-store' }).catch(() => {});
-    }
-
-    function pipMuteToggle() {
-      showPipHud(true);
-      apiFetch('/api/volume/mute', { method: 'POST', cache: 'no-store' }).catch(() => {});
-    }
-
-    // Swipe-safe tap on Screen 4 stage + volume slider + stream error recovery
+    // Swipe-safe tap on Screen 4 stage + stream error recovery
     (function () {
       const stage = document.getElementById('pipStage');
       const img = document.getElementById('pipStreamImg');
-      const sl = document.getElementById('pipVolSlider');
       let sx = 0, sy = 0;
-      if (sl) {
-        const sendVol = (v) => {
-          apiFetch('/api/volume?level=' + v, { method: 'POST', cache: 'no-store' }).catch(() => {});
-        };
-        sl.addEventListener('input', () => {
-          pipVolDragging = true;
-          showPipHud(true);
-          const v = parseInt(sl.value, 10) || 0;
-          updatePipVolSliderVisual(v);
-          clearTimeout(pipVolThrottle);
-          pipVolThrottle = setTimeout(() => sendVol(v), 55);
-        });
-        const finishSlide = () => {
-          if (!pipVolDragging) return;
-          pipVolDragging = false;
-          clearTimeout(pipVolThrottle);
-          sendVol(parseInt(sl.value, 10) || 0);
-        };
-        sl.addEventListener('change', finishSlide);
-        sl.addEventListener('pointerup', finishSlide);
-        sl.addEventListener('touchend', finishSlide, { passive: true });
-      }
       if (stage) {
         let pipSwiped = false;
         stage.addEventListener('touchstart', (e) => {
@@ -804,8 +742,11 @@
     function startAcTimerUiTick() {
       clearInterval(acTimerUiInterval);
       acTimerUiInterval = setInterval(() => {
-        const irOpen = document.getElementById('irRemoteModal')?.classList.contains('open');
-        const tmOpen = document.getElementById('acTimerModal')?.classList.contains('open');
+        if ((typeof appHidden !== 'undefined' && appHidden) || document.hidden) return;
+        const irEl = document.getElementById('irRemoteModal');
+        const tmEl = document.getElementById('acTimerModal');
+        const irOpen = !!(irEl && irEl.classList.contains('open'));
+        const tmOpen = !!(tmEl && tmEl.classList.contains('open'));
         if (!irOpen && !tmOpen) {
           clearInterval(acTimerUiInterval);
           acTimerUiInterval = null;
@@ -962,15 +903,6 @@
             showToast('Sin emisor IR disponible en este celular');
           }
         } catch (e) { showToast('No se pudo enviar la señal IR del aire'); }
-      } else if (IS_NATIVE_APK && typeof window.PCMonitorNative.sendAcGree === 'function') {
-        try {
-          const ok = !!window.PCMonitorNative.sendAcGree(!!powerOn, acState.mode, acState.temp, acState.fan, !!acState.light);
-          if (ok) {
-            nativeVibrate('default', [30]);
-            pulseIrBtn(btnEl);
-            if (toastText) showToast(toastText);
-          }
-        } catch (e) {}
       } else {
         showToast('Disponible solo en la App Android (IR)');
       }

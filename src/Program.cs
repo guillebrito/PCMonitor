@@ -1958,8 +1958,7 @@ namespace PCMonitor
         private static bool IsExclusiveWriteRoute(string path)
         {
             return path == "/api/pip/hide" || path == "/api/pip/stop" ||
-                   path == "/api/media/playpause" || path == "/api/media/next" ||
-                   path == "/api/media/prev" || path == "/api/media/seek" ||
+                   path == "/api/media/playpause" || path == "/api/media/seek" ||
                    path == "/api/volume" || path == "/api/volume/step" ||
                    path == "/api/volume/mute" || path == "/api/audio/select" ||
                    path == "/api/audio/appvol" || path == "/api/audio/appmute" ||
@@ -2220,11 +2219,6 @@ namespace PCMonitor
                             string json = DemoSimulator.Enabled ? DemoSimulator.BuildDiscordJson() : DiscordRpcManager.BuildJson();
                             SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
                         }
-                        else if (path == "/api/demo/status")
-                        {
-                            string json = "{\"enabled\":" + (DemoSimulator.Enabled ? "true" : "false") + "}";
-                            SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), acceptGzip, keepAlive, 0, allowedOrigin);
-                        }
                         else if (path == "/api/prefs/backup" && method == "GET")
                         {
                             string json = PrefsBackupManager.GetBackupJson();
@@ -2279,16 +2273,6 @@ namespace PCMonitor
                             else if (path == "/api/media/playpause")
                             {
                                 if (!MediaManager.Control("playpause")) SendMediaKey(VK_MEDIA_PLAY_PAUSE);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
-                            }
-                            else if (path == "/api/media/next")
-                            {
-                                if (!MediaManager.Control("next")) SendMediaKey(VK_MEDIA_NEXT_TRACK);
-                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
-                            }
-                            else if (path == "/api/media/prev")
-                            {
-                                if (!MediaManager.Control("prev")) SendMediaKey(VK_MEDIA_PREV_TRACK);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/media/seek")
@@ -2420,18 +2404,6 @@ namespace PCMonitor
                                     bool ok = DiscordRpcManager.LeaveVoiceChannel();
                                     resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"message\":\"" + (ok ? "Desconectado de voz" : "Sin canal de voz activo") + "\"}";
                                 }
-                                else if (cmd == "voicemode")
-                                {
-                                    string mode = DiscordRpcManager.ToggleVoiceMode();
-                                    if (string.IsNullOrEmpty(mode))
-                                    {
-                                        resp = "{\"ok\":false,\"message\":\"Discord no conectado\"}";
-                                    }
-                                    else
-                                    {
-                                        resp = "{\"ok\":true,\"voiceMode\":\"" + Esc(mode) + "\",\"message\":\"Modo de voz: " + Esc(mode == "PUSH_TO_TALK" ? "PTT" : "VAD") + "\"}";
-                                    }
-                                }
                                 else if (cmd == "mute")
                                 {
                                     if (DiscordRpcManager.IsConnected)
@@ -2545,19 +2517,6 @@ namespace PCMonitor
                                         resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"cid\":\"" + Esc(cid) + "\",\"message\":\"" + (ok ? "Conectando al canal..." : "Discord no conectado") + "\"}";
                                     }
                                 }
-                                else if (cmd == "rmchan")
-                                {
-                                    string cid = GetQueryParam(query, "cid").Trim();
-                                    if (string.IsNullOrEmpty(cid))
-                                    {
-                                        resp = "{\"ok\":false,\"error\":\"ID de canal requerido\"}";
-                                    }
-                                    else
-                                    {
-                                        bool ok = DiscordRpcManager.RemoveFrequentChannel(cid);
-                                        resp = "{\"ok\":" + (ok ? "true" : "false") + ",\"cid\":\"" + Esc(cid) + "\"}";
-                                    }
-                                }
                                 else
                                 {
                                     resp = "{\"ok\":false,\"error\":\"Comando desconocido\"}";
@@ -2644,19 +2603,6 @@ namespace PCMonitor
                                 SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
                             }
                         }
-                        else if (path.StartsWith("/trophies/"))
-                        {
-                            string fname = path.Substring("/trophies/".Length);
-                            if (Regex.IsMatch(fname, "^[a-z0-9._-]+\\.png$"))
-                            {
-                                string full = Path.Combine(Path.Combine(BaseDir, "trophies"), fname);
-                                ServeFile(stream, full, "image/png", false, keepAlive, 86400, allowedOrigin);
-                            }
-                            else
-                            {
-                                SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
-                            }
-                        }
                         else
                         {
                             SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not Found"), false, keepAlive, 0, allowedOrigin);
@@ -2676,11 +2622,6 @@ namespace PCMonitor
             }
         }
 
-        private static void ServeFile(NetworkStream stream, string filePath, string contentType, bool allowGzip, bool keepAlive, int cacheSeconds)
-        {
-            ServeFile(stream, filePath, contentType, allowGzip, keepAlive, cacheSeconds, null);
-        }
-
         private static void ServeFile(NetworkStream stream, string filePath, string contentType, bool allowGzip, bool keepAlive, int cacheSeconds, string allowedOrigin)
         {
             if (File.Exists(filePath))
@@ -2692,11 +2633,6 @@ namespace PCMonitor
             {
                 SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("File not found: " + Path.GetFileName(filePath)), false, keepAlive, 0, allowedOrigin);
             }
-        }
-
-        private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool allowGzip, bool keepAlive, int cacheSeconds)
-        {
-            SendResponse(stream, status, contentType, body, allowGzip, keepAlive, cacheSeconds, null);
         }
 
         private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool allowGzip, bool keepAlive, int cacheSeconds, string allowedOrigin)
