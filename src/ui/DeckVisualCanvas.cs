@@ -439,7 +439,7 @@ namespace PCMonitor
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
             // Outer phone bezel
-            using (GraphicsPath bezelPath = ThemeHelper.CreateRoundedRect(BezelRect, 12))
+            using (GraphicsPath bezelPath = ThemeHelper.CreateRoundedRect(BezelRect, Palette.CardRadius))
             {
                 using (SolidBrush b = new SolidBrush(Palette.Bg))
                 {
@@ -482,7 +482,8 @@ namespace PCMonitor
 
         private void DrawCardSurface(Graphics g, Rectangle r, int radius)
         {
-            using (GraphicsPath path = ThemeHelper.CreateRoundedRect(r, radius))
+            int tileRad = Palette.ControlRadius > 0 ? Palette.ControlRadius : radius;
+            using (GraphicsPath path = ThemeHelper.CreateRoundedRect(r, tileRad))
             {
                 using (SolidBrush b = new SolidBrush(Palette.Card))
                 {
@@ -783,7 +784,8 @@ namespace PCMonitor
                 borderWidth = 1f;
             }
 
-            using (GraphicsPath path = ThemeHelper.CreateRoundedRect(r, radius))
+            int tileRad = Palette.ControlRadius > 0 ? Palette.ControlRadius : radius;
+            using (GraphicsPath path = ThemeHelper.CreateRoundedRect(r, tileRad))
             {
                 using (SolidBrush b = new SolidBrush(fill))
                 {
@@ -934,7 +936,8 @@ namespace PCMonitor
                 int dx = startX + i * (dotSize + gap);
                 if (i == activeDot)
                 {
-                    using (GraphicsPath dp = ThemeHelper.CreateRoundedRect(new Rectangle(dx - 2, y, dotSize + 4, dotSize), 2))
+                    int dRad = Palette.DotRadius > 0 ? Palette.DotRadius : 2;
+                    using (GraphicsPath dp = ThemeHelper.CreateRoundedRect(new Rectangle(dx - 2, y, dotSize + 4, dotSize), dRad))
                     using (SolidBrush db = new SolidBrush(Palette.Accent))
                     {
                         g.FillPath(db, dp);
@@ -944,7 +947,17 @@ namespace PCMonitor
                 {
                     using (SolidBrush db = new SolidBrush(Palette.BorderStrong))
                     {
-                        g.FillEllipse(db, dx, y, dotSize, dotSize);
+                        if (Palette.ActiveStyle == "console")
+                        {
+                            using (GraphicsPath dp = ThemeHelper.CreateRoundedRect(new Rectangle(dx, y, dotSize, dotSize), 1))
+                            {
+                                g.FillPath(db, dp);
+                            }
+                        }
+                        else
+                        {
+                            g.FillEllipse(db, dx, y, dotSize, dotSize);
+                        }
                     }
                 }
             }

@@ -58,8 +58,8 @@ namespace PCMonitor
         private static long StatsCacheHits = 0;
         private static long StatsCacheMisses = 0;
 
-        // Current UI theme ("oled", "amber", "crimson")
-        public static volatile string CurrentTheme = "oled";
+        // Current UI theme ("slate", "moss", "stealth")
+        public static volatile string CurrentTheme = "slate";
 
         // Global keyboard shortcut screen navigation (Ctrl+PageUp = left, Ctrl+PageDown = right)
         private static readonly object RemoteNavLock = new object();
@@ -486,6 +486,13 @@ namespace PCMonitor
             StopNvidiaProcess();
         }
 
+        public static string NormalizeThemeId(string themeId)
+        {
+            string t = (themeId ?? "").Trim().ToLowerInvariant();
+            if (t == "moss" || t == "stealth") return t;
+            return "slate";
+        }
+
         public static void LoadTheme()
         {
             try
@@ -493,8 +500,8 @@ namespace PCMonitor
                 string p = Path.Combine(BaseDir, "theme.txt");
                 if (File.Exists(p))
                 {
-                    string t = File.ReadAllText(p, Encoding.UTF8).Trim().ToLowerInvariant();
-                    if (t == "oled" || t == "amber" || t == "crimson") CurrentTheme = t;
+                    string t = File.ReadAllText(p, Encoding.UTF8);
+                    CurrentTheme = NormalizeThemeId(t);
                 }
             }
             catch { }
@@ -502,12 +509,12 @@ namespace PCMonitor
 
         public static void SetTheme(string themeId)
         {
-            if (themeId != "oled" && themeId != "amber" && themeId != "crimson") themeId = "oled";
-            CurrentTheme = themeId;
+            string normalized = NormalizeThemeId(themeId);
+            CurrentTheme = normalized;
             InvalidateStatsCache();
             try
             {
-                File.WriteAllText(Path.Combine(BaseDir, "theme.txt"), themeId, Encoding.UTF8);
+                File.WriteAllText(Path.Combine(BaseDir, "theme.txt"), normalized, Encoding.UTF8);
             }
             catch { }
         }

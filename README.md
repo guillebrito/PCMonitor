@@ -40,7 +40,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 
 ### ⚡ Diseñado para vivir en tu escritorio
 - Conexión estable y automática por **USB / ADB** (también funciona por Wi-Fi o desde Chrome como PWA).
-- **Panel de control de escritorio rediseñado:** ventana redimensionable con barra lateral, estética **Matte Slate + Steel Cobalt (`#5A9BF6`)**, barra unificada de cambios sin guardar, atajos (`Ctrl+1..5`, `Ctrl+S`, `Esc`) y **editor visual de Botonera espejo del celular** (`Expandida 4×3` / `Contraída 6×3`) con **arrastrar y soltar (drag-and-drop)** directo para reordenar botones.
+- **Panel de control de escritorio rediseñado:** ventana redimensionable con barra lateral, **3 temas sincronizados PC ↔ celular** (**Matte Slate** técnico con Steel Cobalt, **Moss Carbon** equilibrado en verde salvia y **Midnight Stealth** ultra oscuro nocturno — cambiables desde *Estado* o el menú de la bandeja), barra unificada de cambios sin guardar, atajos (`Ctrl+1..5`, `Ctrl+S`, `Esc`) y **editor visual de Botonera espejo del celular** (`Expandida 4×3` / `Contraída 6×3`) con **arrastrar y soltar (drag-and-drop)** directo para reordenar botones.
 - Encendido y apagado automático de pantalla al conectar/desconectar la PC.
 - **Modo Demo** integrado y respaldo automático de preferencias.
 

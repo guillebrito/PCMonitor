@@ -160,10 +160,89 @@ namespace PCMonitor
         public Color DangerHoverBg;
         public Color DangerBorder;
         public Color DangerText;
+        public int CardRadius;
+        public int ControlRadius;
+        public int DotRadius;
+        public string ActiveStyle;
 
         public static UiPalette FromTheme(string themeId)
         {
+            string id = Program.NormalizeThemeId(themeId);
             UiPalette p = new UiPalette();
+            if (id == "moss")
+            {
+                p.Id = "moss";
+                p.DisplayName = "MOSS CARBON";
+                p.Bg = Color.FromArgb(15, 20, 18);              // #0F1412
+                p.Card = Color.FromArgb(22, 29, 26);            // #161D1A
+                p.Elevated = Color.FromArgb(30, 39, 35);        // #1E2723
+                p.Input = Color.FromArgb(30, 39, 35);           // #1E2723
+                p.BtnBg = Color.FromArgb(30, 39, 35);           // #1E2723
+                p.BtnHover = Color.FromArgb(38, 50, 45);        // #26322D
+                p.Border = Color.FromArgb(50, 65, 59);          // #32413B
+                p.BorderStrong = Color.FromArgb(71, 93, 84);    // #475D54
+                p.BorderControl = Color.FromArgb(100, 120, 111);// #64786F
+                p.Text = Color.FromArgb(229, 236, 233);         // #E5ECE9
+                p.TextSecondary = Color.FromArgb(163, 179, 172);// #A3B3AC
+                p.Muted = Color.FromArgb(133, 152, 144);        // #859890
+                p.TextDisabled = Color.FromArgb(99, 117, 110);  // #63756E
+                p.Accent = Color.FromArgb(79, 191, 142);        // #4FBF8E
+                p.AccentHover = Color.FromArgb(103, 207, 161);  // #67CFA1
+                p.AccentPressed = Color.FromArgb(60, 166, 121); // #3CA679
+                p.Accent2 = Color.FromArgb(111, 209, 166);      // #6FD1A6
+                p.AccentDim = Color.FromArgb(22, 45, 35);       // #162D23
+                p.AccentText = Color.FromArgb(12, 20, 16);      // #0C1410
+                p.Ok = Color.FromArgb(77, 179, 136);            // #4DB388
+                p.OkBg = Color.FromArgb(22, 41, 34);            // #162922
+                p.Warn = Color.FromArgb(212, 155, 75);          // #D49B4B
+                p.WarnBg = Color.FromArgb(43, 34, 22);          // #2B2216
+                p.DangerBg = Color.FromArgb(45, 27, 30);        // #2D1B1E
+                p.DangerHoverBg = Color.FromArgb(58, 34, 38);   // #3A2226
+                p.DangerBorder = Color.FromArgb(229, 123, 132); // #E57B84
+                p.DangerText = Color.FromArgb(229, 123, 132);   // #E57B84
+                p.CardRadius = 12;
+                p.ControlRadius = 8;
+                p.DotRadius = 4;
+                p.ActiveStyle = "tint";
+                return p;
+            }
+            if (id == "stealth")
+            {
+                p.Id = "stealth";
+                p.DisplayName = "MIDNIGHT STEALTH";
+                p.Bg = Color.FromArgb(9, 10, 13);               // #090A0D
+                p.Card = Color.FromArgb(16, 18, 23);            // #101217
+                p.Elevated = Color.FromArgb(22, 25, 32);        // #161920
+                p.Input = Color.FromArgb(22, 25, 32);           // #161920
+                p.BtnBg = Color.FromArgb(22, 25, 32);           // #161920
+                p.BtnHover = Color.FromArgb(30, 34, 43);        // #1E222B
+                p.Border = Color.FromArgb(29, 34, 44);          // #1D222C
+                p.BorderStrong = Color.FromArgb(50, 58, 74);    // #323A4A
+                p.BorderControl = Color.FromArgb(79, 88, 105);  // #4F5869
+                p.Text = Color.FromArgb(207, 213, 223);         // #CFD5DF
+                p.TextSecondary = Color.FromArgb(144, 153, 170);// #9099AA
+                p.Muted = Color.FromArgb(117, 127, 146);        // #757F92
+                p.TextDisabled = Color.FromArgb(85, 95, 112);   // #555F70
+                p.Accent = Color.FromArgb(217, 107, 120);       // #D96B78
+                p.AccentHover = Color.FromArgb(228, 130, 142);  // #E4828E
+                p.AccentPressed = Color.FromArgb(196, 86, 99);  // #C45663
+                p.Accent2 = Color.FromArgb(229, 138, 149);      // #E58A95
+                p.AccentDim = Color.FromArgb(39, 23, 27);       // #27171B
+                p.AccentText = Color.FromArgb(16, 12, 13);      // #100C0D
+                p.Ok = Color.FromArgb(77, 179, 136);            // #4DB388
+                p.OkBg = Color.FromArgb(20, 36, 30);            // #14241E
+                p.Warn = Color.FromArgb(201, 147, 73);          // #C99349
+                p.WarnBg = Color.FromArgb(38, 30, 20);          // #261E14
+                p.DangerBg = Color.FromArgb(37, 22, 26);        // #25161A
+                p.DangerHoverBg = Color.FromArgb(51, 29, 34);   // #331D22
+                p.DangerBorder = Color.FromArgb(217, 107, 120); // #D96B78
+                p.DangerText = Color.FromArgb(229, 138, 149);   // #E58A95
+                p.CardRadius = 10;
+                p.ControlRadius = 6;
+                p.DotRadius = 4;
+                p.ActiveStyle = "stealth";
+                return p;
+            }
             p.Id = "slate";
             p.DisplayName = "MATTE SLATE";
             p.Bg = Color.FromArgb(17, 19, 23);              // #111317
@@ -193,6 +272,10 @@ namespace PCMonitor
             p.DangerHoverBg = Color.FromArgb(59, 34, 38);   // #3B2226
             p.DangerBorder = Color.FromArgb(229, 123, 132); // #E57B84
             p.DangerText = Color.FromArgb(229, 123, 132);   // #E57B84
+            p.CardRadius = 6;
+            p.ControlRadius = 4;
+            p.DotRadius = 1;
+            p.ActiveStyle = "console";
             return p;
         }
 
@@ -242,7 +325,7 @@ namespace PCMonitor
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, UiPalette.FromTheme("slate").Bg);
+            Color parentBg = ThemeHelper.ResolveParentBackColor(this, UiPalette.FromTheme(Program.CurrentTheme).Bg);
             using (SolidBrush bgBrush = new SolidBrush(parentBg))
             {
                 e.Graphics.FillRectangle(bgBrush, this.ClientRectangle);
@@ -253,7 +336,7 @@ namespace PCMonitor
         {
             if (this.Width <= 1 || this.Height <= 1) return;
             Graphics g = e.Graphics;
-            Color parentBg = ThemeHelper.ResolveParentBackColor(this, UiPalette.FromTheme("slate").Bg);
+            Color parentBg = ThemeHelper.ResolveParentBackColor(this, UiPalette.FromTheme(Program.CurrentTheme).Bg);
             using (SolidBrush clearBrush = new SolidBrush(parentBg))
             {
                 g.FillRectangle(clearBrush, this.ClientRectangle);
@@ -321,6 +404,7 @@ namespace PCMonitor
         public void ApplyPalette(UiPalette p)
         {
             Palette = p;
+            CornerRadius = p.ControlRadius;
             this.Invalidate();
         }
 
@@ -788,6 +872,7 @@ namespace PCMonitor
         public void ApplyPalette(UiPalette p)
         {
             Palette = p;
+            CornerRadius = p.ControlRadius;
             this.BackColor = p.Input;
             if (BoundChild != null && !BoundChild.IsDisposed)
             {
@@ -1116,8 +1201,10 @@ namespace PCMonitor
             }
 
             Color bg = Color.Transparent;
+            Color borderColor = Color.Transparent;
             Color iconColor = Palette.TextSecondary;
             Color textColor = Palette.TextSecondary;
+            string style = Palette.ActiveStyle ?? "tint";
 
             if (!this.Enabled)
             {
@@ -1126,9 +1213,26 @@ namespace PCMonitor
             }
             else if (_active)
             {
-                bg = Palette.AccentDim;
-                iconColor = Palette.Accent;
-                textColor = Palette.Text;
+                if (style == "console")
+                {
+                    bg = Palette.Elevated;
+                    borderColor = Palette.BorderControl;
+                    iconColor = Palette.Accent;
+                    textColor = Palette.Text;
+                }
+                else if (style == "stealth")
+                {
+                    bg = Color.Transparent;
+                    borderColor = Palette.Border;
+                    iconColor = Palette.Text;
+                    textColor = Palette.Text;
+                }
+                else
+                {
+                    bg = Palette.AccentDim;
+                    iconColor = Palette.Accent;
+                    textColor = Palette.Text;
+                }
             }
             else if (_pressed)
             {
@@ -1148,12 +1252,21 @@ namespace PCMonitor
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 Rectangle rect = new Rectangle(0, 0, this.Width - 1, this.Height - 1);
+                int rad = Palette.ControlRadius > 0 ? Palette.ControlRadius : 8;
                 if (bg.A > 0)
                 {
-                    using (GraphicsPath path = ThemeHelper.CreateRoundedRect(rect, 8))
+                    using (GraphicsPath path = ThemeHelper.CreateRoundedRect(rect, rad))
                     using (SolidBrush fill = new SolidBrush(bg))
                     {
                         g.FillPath(fill, path);
+                    }
+                }
+                if (borderColor.A > 0)
+                {
+                    using (GraphicsPath bp = ThemeHelper.CreateRoundedRect(rect, rad))
+                    using (Pen bpen = new Pen(borderColor, 1f))
+                    {
+                        g.DrawPath(bpen, bp);
                     }
                 }
 
@@ -1162,15 +1275,30 @@ namespace PCMonitor
                     int pillH = Math.Max(12, this.Height - 16);
                     int pillY = (this.Height - pillH) / 2;
                     Rectangle pillRect = new Rectangle(2, pillY, 3, pillH);
-                    using (GraphicsPath pillPath = ThemeHelper.CreateRoundedRect(pillRect, 2))
+                    int pillRad = style == "console" ? Palette.DotRadius : 2;
+                    using (GraphicsPath pillPath = ThemeHelper.CreateRoundedRect(pillRect, pillRad))
                     using (SolidBrush pillBrush = new SolidBrush(Palette.Accent))
                     {
                         g.FillPath(pillBrush, pillPath);
                     }
+                    if (style == "console")
+                    {
+                        using (SolidBrush ledBrush = new SolidBrush(Palette.Accent))
+                        {
+                            g.FillRectangle(ledBrush, this.Width - 13, (this.Height - 5) / 2, 5, 5);
+                        }
+                    }
+                    else if (style == "stealth")
+                    {
+                        using (SolidBrush ledBrush = new SolidBrush(Palette.Accent))
+                        {
+                            g.FillEllipse(ledBrush, this.Width - 13, (this.Height - 5) / 2, 5, 5);
+                        }
+                    }
                 }
                 else if (this.Focused && this.ShowFocusCues && this.Enabled)
                 {
-                    using (GraphicsPath fp = ThemeHelper.CreateRoundedRect(rect, 8))
+                    using (GraphicsPath fp = ThemeHelper.CreateRoundedRect(rect, rad))
                     using (Pen fpen = new Pen(Palette.BorderStrong, 1f))
                     {
                         g.DrawPath(fpen, fp);

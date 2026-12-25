@@ -384,43 +384,69 @@
     let appHidden = false;
     document.body.dataset.page = '0';
 
+    const THEME_STORAGE_KEY = 'pcmon_theme_v1';
     const THEME_SVG_PALETTES = {
-      slate:   { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
-      oled:    { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
-      amber:   { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
-      crimson: { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' }
+      slate:   { stroke: '#5A9BF6', grid: '#2A2F3A', bgMode: 'dots',    fillTop: '0.14', fillBot: '0.01', metaBg: '#111317' },
+      moss:    { stroke: '#4FBF8E', grid: '#32413B', bgMode: 'grid',    fillTop: '0.16', fillBot: '0.01', metaBg: '#0F1412' },
+      stealth: { stroke: '#D96B78', grid: '#1D222C', bgMode: 'minimal', fillTop: '0',    fillBot: '0',    metaBg: '#090A0D' }
     };
 
+    function normalizeThemeId(themeId) {
+      const t = String(themeId || '').trim().toLowerCase();
+      if (t === 'moss' || t === 'stealth') return t;
+      return 'slate';
+    }
+
     function applyTheme(themeId) {
-      const t = 'slate';
+      const t = normalizeThemeId(themeId);
       if (t === appliedTheme) return;
       appliedTheme = t;
       document.body.setAttribute('data-theme', t);
+      try { localStorage.setItem(THEME_STORAGE_KEY, t); } catch (e) {}
       const pal = THEME_SVG_PALETTES[t];
-      const setSvgColor = (lineId, gradId, gridId, hex) => {
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', pal.metaBg);
+      const setSvgColor = (lineId, gradId, gridId, gw, gh) => {
         const line = document.getElementById(lineId);
         if (line) {
-          line.setAttribute('stroke', hex);
+          line.setAttribute('stroke', pal.stroke);
           line.setAttribute('stroke-width', '1.75');
         }
         const grad = document.getElementById(gradId);
         if (grad) {
           const stops = grad.querySelectorAll('stop');
           stops.forEach((s, idx) => {
-            s.setAttribute('stop-color', hex);
-            s.setAttribute('stop-opacity', idx === 0 ? '0.16' : '0.01');
+            s.setAttribute('stop-color', pal.stroke);
+            s.setAttribute('stop-opacity', idx === 0 ? pal.fillTop : pal.fillBot);
           });
         }
         const grid = document.getElementById(gridId);
         if (grid) {
-          const p = grid.querySelector('path');
-          if (p) { p.setAttribute('stroke', '#2A2F3A'); p.setAttribute('stroke-opacity', '0.6'); }
+          if (pal.bgMode === 'dots') {
+            grid.setAttribute('width', '18');
+            grid.setAttribute('height', '18');
+            grid.innerHTML = `<rect x="8" y="8" width="1.6" height="1.6" fill="${pal.grid}" opacity="0.85" />`;
+          } else if (pal.bgMode === 'minimal') {
+            grid.setAttribute('width', String(gw));
+            grid.setAttribute('height', '33.3');
+            grid.innerHTML = `<path d="M 0 33 L ${gw} 33" fill="none" stroke="${pal.grid}" stroke-opacity="0.9" stroke-width="0.8" />`;
+          } else {
+            grid.setAttribute('width', String(gw));
+            grid.setAttribute('height', String(gh));
+            grid.innerHTML = `<path d="M ${gw} 0 L 0 0 0 ${gh}" fill="none" stroke="${pal.grid}" stroke-opacity="0.65" stroke-width="0.7" />`;
+          }
         }
       };
-      setSvgColor('fpsLine', 'fpsGrad', 'gridFps', pal.fps);
-      setSvgColor('gpuLine', 'gpuGrad', 'gridGpu', pal.gpu);
-      setSvgColor('cpuLine', 'cpuGrad', 'gridCpu', pal.cpu);
+      setSvgColor('fpsLine', 'fpsGrad', 'gridFps', 25, 17.5);
+      setSvgColor('gpuLine', 'gpuGrad', 'gridGpu', 24, 25);
+      setSvgColor('cpuLine', 'cpuGrad', 'gridCpu', 24, 25);
     }
+
+    (function bootSavedTheme() {
+      let saved = 'slate';
+      try { saved = localStorage.getItem(THEME_STORAGE_KEY) || 'slate'; } catch (e) {}
+      applyTheme(saved);
+    })();
     let isPlayingState = false;
     let volDragging = false;
     let volDebounce = null;

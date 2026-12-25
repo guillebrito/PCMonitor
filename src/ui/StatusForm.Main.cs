@@ -69,6 +69,13 @@ namespace PCMonitor
         private NumericUpDown SleepSecInput;
         private FlatButton ReapplyUsbBtn;
 
+        private CardPanel ThemeCard;
+        private Label ThemeCardSubLbl;
+        private FlatButton ThemeSlateBtn;
+        private FlatButton ThemeMossBtn;
+        private FlatButton ThemeStealthBtn;
+        private Panel StatusBottomSpacer;
+
         private bool LastConnOk = true;
         private Color StatusDotColor;
 
@@ -791,6 +798,28 @@ namespace PCMonitor
                 RefreshInfo();
             };
 
+            // Theme card
+            ThemeCard = MakeCard(tab, 28, 508, 720, 122, "Apariencia — Tema", false);
+            ThemeCardSubLbl = MakeMutedLabel(
+                ThemeCard,
+                "Cambia paleta y formas en la PC y el celular al instante.",
+                20, 40, 680, 18
+            );
+
+            ThemeSlateBtn = MakeFlatButton(ThemeCard, "Matte Slate · Técnico", 20, 66, 220, 38, "primary");
+            ThemeSlateBtn.Click += delegate { SelectAppTheme("slate"); };
+
+            ThemeMossBtn = MakeFlatButton(ThemeCard, "Moss Carbon · Verde", 250, 66, 220, 38, "secondary");
+            ThemeMossBtn.Click += delegate { SelectAppTheme("moss"); };
+
+            ThemeStealthBtn = MakeFlatButton(ThemeCard, "Midnight Stealth · Noche", 480, 66, 220, 38, "secondary");
+            ThemeStealthBtn.Click += delegate { SelectAppTheme("stealth"); };
+
+            StatusBottomSpacer = new Panel();
+            StatusBottomSpacer.BackColor = Color.Transparent;
+            StatusBottomSpacer.SetBounds(28, 644, 10, 20);
+            tab.Controls.Add(StatusBottomSpacer);
+
             tab.Resize += delegate { LayoutStatusView(tab); };
             LayoutStatusView(tab);
         }
@@ -818,6 +847,24 @@ namespace PCMonitor
             SleepSecLbl.Location = new Point(20, 135);
             SleepSecHost.SetBounds(294, 130, 96, 30);
             ReapplyUsbBtn.SetBounds(406, 128, 172, 34);
+
+            if (ThemeCard != null)
+            {
+                ThemeCard.SetBounds(pad, 508, contentW, 122);
+                ThemeCardSubLbl.Size = new Size(innerW, 18);
+                int tGap = 10;
+                int tBtnW = Math.Max(140, (innerW - tGap * 2) / 3);
+                ThemeSlateBtn.SetBounds(20, 66, tBtnW, 38);
+                ThemeMossBtn.SetBounds(20 + tBtnW + tGap, 66, tBtnW, 38);
+                ThemeStealthBtn.SetBounds(20 + (tBtnW + tGap) * 2, 66, innerW - (tBtnW + tGap) * 2, 38);
+            }
+            if (StatusBottomSpacer != null) StatusBottomSpacer.SetBounds(pad, 644, 10, 20);
+        }
+
+        public void SelectAppTheme(string themeId)
+        {
+            Program.SetTheme(themeId);
+            ApplyFormTheme(Program.CurrentTheme);
         }
 
         // ==================== LIVE DYNAMIC THEME ====================
@@ -849,6 +896,7 @@ namespace PCMonitor
                 Cards[i].BackColor = Palette.Card;
                 Cards[i].FillColor = Palette.Card;
                 Cards[i].BorderColor = Palette.Border;
+                Cards[i].CornerRadius = Palette.CardRadius;
                 Cards[i].Invalidate();
             }
             for (int i = 0; i < AccentCards.Count; i++)
@@ -856,6 +904,7 @@ namespace PCMonitor
                 AccentCards[i].BackColor = Palette.Card;
                 AccentCards[i].FillColor = Palette.Card;
                 AccentCards[i].BorderColor = Palette.BorderStrong;
+                AccentCards[i].CornerRadius = Palette.CardRadius;
                 AccentCards[i].Invalidate();
             }
             for (int i = 0; i < HeadingLabels.Count; i++)
@@ -874,6 +923,9 @@ namespace PCMonitor
             {
                 StyledChecks[i].ForeColor = Palette.Text;
             }
+            if (ThemeSlateBtn != null) ThemeSlateBtn.Variant = (Palette.Id == "slate") ? "primary" : "secondary";
+            if (ThemeMossBtn != null) ThemeMossBtn.Variant = (Palette.Id == "moss") ? "primary" : "secondary";
+            if (ThemeStealthBtn != null) ThemeStealthBtn.Variant = (Palette.Id == "stealth") ? "primary" : "secondary";
             for (int i = 0; i < FlatButtons.Count; i++)
             {
                 FlatButtons[i].ApplyPalette(Palette);

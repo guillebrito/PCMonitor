@@ -17,6 +17,9 @@ namespace PCMonitor
         private ToolStripMenuItem StatusHeaderItem;
         private ToolStripMenuItem StartupMenuItem;
         private ToolStripMenuItem DemoMenuItem;
+        private ToolStripMenuItem ThemeSlateItem;
+        private ToolStripMenuItem ThemeMossItem;
+        private ToolStripMenuItem ThemeStealthItem;
         private HotkeyWindow Hotkeys;
         private Font openItemFont;
         private bool Exiting = false;
@@ -94,6 +97,19 @@ namespace PCMonitor
             };
             TrayMenu.Items.Add(StartupMenuItem);
 
+            ToolStripMenuItem themeMenu = new ToolStripMenuItem("Tema");
+            ThemeSlateItem = new ToolStripMenuItem("Matte Slate (Técnico)");
+            ThemeSlateItem.Click += delegate { StatusWin.SelectAppTheme("slate"); };
+            ThemeMossItem = new ToolStripMenuItem("Moss Carbon (Verde)");
+            ThemeMossItem.Click += delegate { StatusWin.SelectAppTheme("moss"); };
+            ThemeStealthItem = new ToolStripMenuItem("Midnight Stealth (Noche)");
+            ThemeStealthItem.Click += delegate { StatusWin.SelectAppTheme("stealth"); };
+            themeMenu.DropDownItems.Add(ThemeSlateItem);
+            themeMenu.DropDownItems.Add(ThemeMossItem);
+            themeMenu.DropDownItems.Add(ThemeStealthItem);
+            TrayMenu.Items.Add(themeMenu);
+            SyncMenuTheme(Program.CurrentTheme);
+
             TrayMenu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Cerrar PCMonitor");
@@ -131,8 +147,12 @@ namespace PCMonitor
 
         public void SyncMenuTheme(string themeId)
         {
+            string id = Program.NormalizeThemeId(themeId);
+            if (ThemeSlateItem != null) ThemeSlateItem.Checked = (id == "slate");
+            if (ThemeMossItem != null) ThemeMossItem.Checked = (id == "moss");
+            if (ThemeStealthItem != null) ThemeStealthItem.Checked = (id == "stealth");
             if (MenuRenderer == null || TrayMenu == null) return;
-            UiPalette p = UiPalette.FromTheme(themeId);
+            UiPalette p = UiPalette.FromTheme(id);
             MenuRenderer.SetPalette(p);
             TrayMenu.BackColor = p.Card;
             TrayMenu.ForeColor = p.Text;

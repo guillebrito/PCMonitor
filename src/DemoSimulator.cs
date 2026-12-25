@@ -672,7 +672,7 @@ namespace PCMonitor
             sb.Append("{");
             sb.Append("\"timestamp\":").Append(NowMs()).Append(",");
             sb.Append("\"uiVersion\":").Append(uiVersion).Append(",");
-            sb.Append("\"theme\":\"").Append(Program.Esc(string.IsNullOrEmpty(theme) ? "oled" : theme)).Append("\",");
+            sb.Append("\"theme\":\"").Append(Program.Esc(string.IsNullOrEmpty(theme) ? "slate" : theme)).Append("\",");
             sb.Append("\"demoMode\":true,");
             sb.Append("\"afterburner\":true,");
             sb.Append("\"rtss\":").Append(gameActive ? "true" : "false").Append(",");
