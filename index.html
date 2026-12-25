@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#111317" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -16,9 +16,14 @@
 <body>
   <div class="oled-dim-overlay" id="oledDimOverlay"></div>
   <div class="rotate-overlay">
-    <div style="font-size: 38px;">📱↻</div>
-    <div style="font-size: 18px; font-weight: 700;">Girá el celular en horizontal</div>
-    <div style="font-size: 13px; color: var(--muted);">Tocá la pantalla para activar modo pantalla completa</div>
+    <svg class="rotate-icon" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6" y="3" width="12" height="18" rx="2" ry="2" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+      <path d="M20.5 7.5A9 9 0 0 0 18 4.2" />
+      <polyline points="21 4.5 20.5 7.5 17.5 7" />
+    </svg>
+    <div class="rotate-title">Girá el celular en horizontal</div>
+    <div class="rotate-sub">Tocá la pantalla para activar modo pantalla completa</div>
   </div>
 
   <div class="fs-hint" id="fsHint">Tocá cualquier parte para pantalla completa</div>
@@ -26,7 +31,7 @@
   <div class="goal-banner" id="goalBanner" onclick="closeGoalAlert()">
     <div class="goal-fx" id="goalFx"></div>
     <div class="goal-crest" id="goalCrest"></div>
-    <span class="goal-pill" id="goalPill">⚽ ¡GOL!</span>
+    <span class="goal-pill" id="goalPill">¡GOL!</span>
     <div class="goal-info">
       <div class="goal-teams" id="goalTeams">Equipo 1 - 0 Rival</div>
       <div class="goal-sub" id="goalSub">En vivo</div>
@@ -41,7 +46,7 @@
     <div class="champ-rays" id="champRays"></div>
     <div class="champ-fx" id="champFx"></div>
     <div class="champ-card" id="champCard">
-      <div class="champ-badge" id="champBadge">🏆 ¡CAMPEÓN!</div>
+      <div class="champ-badge" id="champBadge">¡CAMPEÓN!</div>
       <div class="champ-hero">
         <div class="champ-trophy" id="champTrophy"></div>
         <div class="champ-crest" id="champCrest"></div>
@@ -55,7 +60,7 @@
 
   <div class="special-match-banner" id="specialMatchBanner" onclick="closeSpecialMatchAlert()">
     <div class="sm-crest" id="smCrest"></div>
-    <span class="sm-pill" id="smPill">⚽ ¡GOL!</span>
+    <span class="sm-pill" id="smPill">¡GOL!</span>
     <div class="sm-info">
       <div class="sm-teams" id="smTeams">Equipo 1 - 0 Rival</div>
       <div class="sm-sub" id="smSub">En vivo</div>
@@ -64,7 +69,7 @@
 
   <div class="match-final-overlay" id="matchFinalOverlay" onclick="closeMatchFinalOverlay()">
     <div class="mf-card" id="mfCard">
-      <div class="mf-badge" id="mfBadge">🏁 FINAL DEL PARTIDO</div>
+      <div class="mf-badge" id="mfBadge">FINAL DEL PARTIDO</div>
       <div class="mf-winner-row">
         <div class="mf-winner-crests" id="mfWinnerCrests"></div>
         <div class="mf-winner-title" id="mfWinnerTitle">GANADOR</div>
@@ -83,8 +88,8 @@
   <div class="modal-bg" id="irRemoteModal" onclick="if(event.target===this) closeIrRemoteModal()">
     <div class="power-modal-box ir-remote-box">
       <div class="ir-remote-head">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;">Control IR · TV &amp; Aire</span>
-        <button class="m-btn cancel" style="flex:0; padding:5px 14px; font-size:15px; line-height:1;" onclick="closeIrRemoteModal()" aria-label="Cerrar">&times;</button>
+        <span class="tag">Control IR · TV &amp; Aire</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeIrRemoteModal()" aria-label="Cerrar">&times;</button>
       </div>
       <div class="ir-remote-cols">
         <div class="ir-col">
@@ -150,10 +155,10 @@
             <button class="ir-temp-btn" onclick="stepIrAcTemp(1, this)" aria-label="Subir temperatura">+</button>
           </div>
           <div class="ir-ac-grid4">
-            <button class="ir-chip-btn" data-ac-mode="1" onclick="setIrAcMode(1, this)">❄ Frío</button>
-            <button class="ir-chip-btn" data-ac-mode="4" onclick="setIrAcMode(4, this)">☀ Calor</button>
-            <button class="ir-chip-btn" data-ac-mode="2" onclick="setIrAcMode(2, this)">💧 Seco</button>
-            <button class="ir-chip-btn" data-ac-mode="3" onclick="setIrAcMode(3, this)">🌀 Vent</button>
+            <button class="ir-chip-btn" data-ac-mode="1" onclick="setIrAcMode(1, this)">Frío</button>
+            <button class="ir-chip-btn" data-ac-mode="4" onclick="setIrAcMode(4, this)">Calor</button>
+            <button class="ir-chip-btn" data-ac-mode="2" onclick="setIrAcMode(2, this)">Seco</button>
+            <button class="ir-chip-btn" data-ac-mode="3" onclick="setIrAcMode(3, this)">Vent</button>
           </div>
           <div class="ir-ac-grid4">
             <button class="ir-chip-btn" data-ac-fan="0" onclick="setIrAcFan(0, this)">Auto</button>
@@ -163,9 +168,9 @@
           </div>
           <div class="ir-ac-grid4">
             <button class="ir-chip-btn" data-ac-flag="swing" onclick="toggleIrAcFlag('swing', this)">↕ Swing</button>
-            <button class="ir-chip-btn" data-ac-flag="turbo" onclick="toggleIrAcFlag('turbo', this)">⚡ Turbo</button>
-            <button class="ir-chip-btn" id="acTimerOpenBtn" onclick="openAcTimerModal()">⏱ Timer</button>
-            <button class="ir-chip-btn" data-ac-flag="light" onclick="toggleIrAcFlag('light', this)">💡 Luz</button>
+            <button class="ir-chip-btn" data-ac-flag="turbo" onclick="toggleIrAcFlag('turbo', this)">Turbo</button>
+            <button class="ir-chip-btn" id="acTimerOpenBtn" onclick="openAcTimerModal()">Timer</button>
+            <button class="ir-chip-btn" data-ac-flag="light" onclick="toggleIrAcFlag('light', this)">Luz</button>
           </div>
         </div>
       </div>
@@ -175,8 +180,8 @@
   <div class="modal-bg ac-timer-modal-bg" id="acTimerModal" onclick="if(event.target===this) closeAcTimerModal()">
     <div class="power-modal-box ac-timer-box">
       <div class="ir-remote-head">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;">⏱ Temporizador del Aire</span>
-        <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:15px; line-height:1;" onclick="closeAcTimerModal()" aria-label="Cerrar">&times;</button>
+        <span class="tag">Temporizador del Aire</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeAcTimerModal()" aria-label="Cerrar">&times;</button>
       </div>
       <div class="ac-timer-banner" id="acTimerActiveBanner" style="display:none;">
         <span id="acTimerActiveText">--</span>
@@ -211,27 +216,27 @@
   <div class="modal-bg" id="powerModal" onclick="if(event.target===this) closePowerModal()">
     <div class="power-modal-box">
       <div class="audio-modal-head">
-        <span class="tag" style="color:#ff5c72; font-size:13.5px;">Energía de la PC</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closePowerModal()">Cerrar</button>
+        <span class="tag">Energía de la PC</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closePowerModal()">Cerrar</button>
       </div>
       <div class="power-grid">
-        <button class="pwr-opt pwr-lock" onclick="execPower('lock')">🔒 Bloquear</button>
-        <button class="pwr-opt pwr-sleep hold-required" data-power-action="sleep" data-power-label="🌙 Suspender">
+        <button class="pwr-opt pwr-lock" onclick="execPower('lock')">Bloquear</button>
+        <button class="pwr-opt pwr-sleep hold-required" data-power-action="sleep" data-power-label="Suspender">
           <span class="hold-fill"></span>
-          <span class="hold-label"><span class="hold-title">🌙 Suspender</span><span class="hold-sub">Mantené 1.2s</span></span>
+          <span class="hold-label"><span class="hold-title">Suspender</span><span class="hold-sub">Mantené 1.2s</span></span>
         </button>
-        <button class="pwr-opt pwr-restart hold-required" data-power-action="restart" data-power-label="🔄 Reiniciar">
+        <button class="pwr-opt pwr-restart hold-required" data-power-action="restart" data-power-label="Reiniciar">
           <span class="hold-fill"></span>
-          <span class="hold-label"><span class="hold-title">🔄 Reiniciar</span><span class="hold-sub">Mantené 1.2s</span></span>
+          <span class="hold-label"><span class="hold-title">Reiniciar</span><span class="hold-sub">Mantené 1.2s</span></span>
         </button>
-        <button class="pwr-opt pwr-off hold-required" data-power-action="shutdown" data-power-label="⏻ Apagar">
+        <button class="pwr-opt pwr-off hold-required" data-power-action="shutdown" data-power-label="Apagar">
           <span class="hold-fill"></span>
-          <span class="hold-label"><span class="hold-title">⏻ Apagar</span><span class="hold-sub">Mantené 1.2s</span></span>
+          <span class="hold-label"><span class="hold-title">Apagar</span><span class="hold-sub">Mantené 1.2s</span></span>
         </button>
-        <button class="pwr-opt" id="oledDimBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleOledDim()">🌙 Atenuado Nocturno: OFF</button>
-        <button class="pwr-opt" id="ecoModeBtn" style="grid-column:1/-1; padding:11px; font-size:13px;" onclick="toggleEcoMode()">⚡ Modo Ahorro (Eco): OFF</button>
+        <button class="pwr-opt" id="oledDimBtn" style="grid-column:1/-1;" onclick="toggleOledDim()">Atenuado Nocturno: OFF</button>
+        <button class="pwr-opt" id="ecoModeBtn" style="grid-column:1/-1;" onclick="toggleEcoMode()">Modo Ahorro (Eco): OFF</button>
         <div class="hw-bright-row" id="hwBrightRow">
-          <span class="hw-bright-lbl">☀ Brillo</span>
+          <span class="hw-bright-lbl">Brillo</span>
           <div class="hw-bright-btns">
             <button class="hw-bright-btn" data-b="-1" onclick="setHardwareBrightness(-1)">Auto</button>
             <button class="hw-bright-btn" data-b="0.1" onclick="setHardwareBrightness(0.1)">10%</button>
@@ -250,25 +255,25 @@
     <div class="audio-modal-box audio-hub-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head" style="flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:9px;">
-          <span class="tag" style="color:#fbbf24; font-size:14.5px;">Audio &amp; Mezclador</span>
+          <span class="tag">Audio &amp; Mezclador</span>
           <span class="audio-hub-live-pill">EN VIVO</span>
         </div>
         <div style="display:flex; gap:8px;">
-          <button class="m-btn cancel" style="flex:0; padding:6px 12px; font-size:13px;" onclick="refreshAudioHubNow()">↻</button>
-          <button class="m-btn cancel" style="flex:0; padding:6px 16px; font-size:13px;" onclick="closeAudioHubModal()">Cerrar</button>
+          <button class="m-btn cancel" style="flex:0;" onclick="refreshAudioHubNow()" aria-label="Actualizar">↻</button>
+          <button class="m-btn cancel" style="flex:0;" onclick="closeAudioHubModal()">Cerrar</button>
         </div>
       </div>
       <div class="audio-hub-cols">
         <div class="audio-hub-col">
           <div class="audio-hub-sub"><span>Salidas de Audio</span></div>
           <div class="audio-list" id="audioList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-            <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>
+            <div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
           </div>
         </div>
         <div class="audio-hub-col">
           <div class="audio-hub-sub"><span>Mezclador de Apps</span></div>
           <div class="audio-list" id="mixerList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-            <div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>
+            <div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
           </div>
         </div>
       </div>
@@ -284,7 +289,7 @@
           </div>
           <div style="display:flex; flex-direction:column; gap:1px; min-width:0;">
             <div style="display:flex; align-items:center; gap:7px;">
-              <span class="tag" style="color:#818cf8; font-size:13.5px;">Discord Hub</span>
+              <span class="tag">Discord Hub</span>
               <span class="dc-status-pill" id="dcStatusPill">SOLO ATAJOS</span>
             </div>
             <span id="dcChannelTitle" style="font-size:11.5px; font-weight:800; color:#eef4ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin canal activo</span>
@@ -292,14 +297,14 @@
         </div>
         <div class="dc-head-actions">
           <button class="dc-head-pill-btn" id="dcToggleAppBtn" onclick="runAction('discord')">Abrir</button>
-          <button class="dc-head-pill-btn" id="dcAudioToggleBtn" onclick="toggleDiscordAudioDrawer()">🎚️ Audio IPC ▾</button>
-          <button class="m-btn cancel" style="flex:0; padding:6px 13px; font-size:12.5px;" onclick="closeDiscordModal()">Cerrar</button>
+          <button class="dc-head-pill-btn" id="dcAudioToggleBtn" onclick="toggleDiscordAudioDrawer()">Audio IPC ▾</button>
+          <button class="m-btn cancel" style="flex:0;" onclick="closeDiscordModal()">Cerrar</button>
         </div>
       </div>
       <div class="dc-main-grid">
-        <button class="dc-act-btn" id="dcMuteBtn" onclick="discordVoiceAction('mute')">🎙️ Silenciar Mic</button>
-        <button class="dc-act-btn" id="dcDeafBtn" onclick="discordVoiceAction('deafen')">🔇 Ensordecer</button>
-        <button class="dc-act-btn danger" id="dcLeaveBtn" onclick="discordVoiceAction('leave')" disabled>📵 Salir de Voz</button>
+        <button class="dc-act-btn" id="dcMuteBtn" onclick="discordVoiceAction('mute')">Silenciar mic</button>
+        <button class="dc-act-btn" id="dcDeafBtn" onclick="discordVoiceAction('deafen')">Ensordecer</button>
+        <button class="dc-act-btn danger" id="dcLeaveBtn" onclick="discordVoiceAction('leave')" disabled>Salir de voz</button>
       </div>
       <div class="dc-freq-strip" id="dcFrequentStrip" style="display:none;" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
       <div class="dc-section-card" id="dcAudioDrawer" style="display:none;">
@@ -330,21 +335,21 @@
   </div>
 
   <div class="modal-bg" id="demoModal" onclick="if(event.target===this) closeDemoModal()">
-    <div class="audio-modal-box" style="border-color:rgba(251,191,36,0.6); max-width:520px; width:94vw;">
+    <div class="audio-modal-box" style="max-width:520px; width:94vw;">
       <div class="audio-modal-head">
-        <span class="tag" style="color:#fbbf24; font-size:13.5px;">Simulador · Modo Demo</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDemoModal()">Cerrar</button>
+        <span class="tag">Simulador · Modo Demo</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeDemoModal()">Cerrar</button>
       </div>
       <div class="demo-grid">
-        <button class="demo-ev-btn goal" onclick="triggerDemoEvent('goal')">⚽ Gol</button>
-        <button class="demo-ev-btn yellow" onclick="triggerDemoEvent('yellow')">🟨 Amarilla</button>
-        <button class="demo-ev-btn red" onclick="triggerDemoEvent('red')">🟥 Roja</button>
-        <button class="demo-ev-btn" onclick="triggerDemoEvent('final')">🏁 Final</button>
-        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_start')">🎮 Iniciar Juego</button>
-        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_end')">🛑 Fin Juego (Card)</button>
-        <button class="demo-ev-btn" onclick="triggerDemoEvent('discord_voice')">🎧 Voz Discord</button>
-        <button class="demo-ev-btn red" onclick="triggerDemoEvent('discord_deafen')">🔇 Ensordecer Sala</button>
-        <button class="demo-ev-btn" onclick="openDemoStadium()">🏟️ Ver Estadio Demo</button>
+        <button class="demo-ev-btn goal" onclick="triggerDemoEvent('goal')">Gol</button>
+        <button class="demo-ev-btn yellow" onclick="triggerDemoEvent('yellow')">Amarilla</button>
+        <button class="demo-ev-btn red" onclick="triggerDemoEvent('red')">Roja</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('final')">Final</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_start')">Iniciar Juego</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('game_end')">Fin Juego (Card)</button>
+        <button class="demo-ev-btn" onclick="triggerDemoEvent('discord_voice')">Voz Discord</button>
+        <button class="demo-ev-btn red" onclick="triggerDemoEvent('discord_deafen')">Ensordecer Sala</button>
+        <button class="demo-ev-btn" onclick="openDemoStadium()">Ver Estadio Demo</button>
         <button class="demo-ev-btn" onclick="triggerDemoEvent('reset')">↺ Reiniciar Demo</button>
         <button class="demo-ev-btn exit" style="grid-column: span 2;" onclick="exitDemoMode()">Salir de Demo</button>
       </div>
@@ -355,7 +360,7 @@
     <div class="audio-modal-box games-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head" style="flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-          <span class="tag" style="color:#38bdf8; font-size:14px;">Juegos</span>
+          <span class="tag">Juegos</span>
           <button class="games-sort-btn" id="gamesSortBtn" onclick="toggleGamesSort()" title="Cambiar orden">↕ A–Z</button>
         </div>
         <div class="games-launchers">
@@ -378,7 +383,7 @@
         </div>
       </div>
       <div class="games-scroll" id="gamesScroll" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-        <div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando biblioteca...</div>
+        <div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
       </div>
     </div>
   </div>
@@ -391,7 +396,7 @@
           <div class="pg-title" id="pgTitle">Juego</div>
           <div class="pg-dur" id="pgDuration">Duración: --</div>
         </div>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closePostGameCard()">Cerrar</button>
+        <button class="m-btn cancel" style="flex:0;" onclick="closePostGameCard()">Cerrar</button>
       </div>
       <div class="pg-grid">
         <div class="pg-stat"><div class="pg-stat-lbl">FPS Prom.</div><div class="pg-stat-val fps" id="pgFpsAvg">--</div></div>
@@ -406,11 +411,11 @@
 
   <div class="stadium-overlay" id="stadiumOverlay" onclick="toggleStadiumControls()">
     <div class="stadium-controls" onclick="event.stopPropagation()">
-      <span id="stadiumTourneyTag" style="font-size:12px; font-weight:900; letter-spacing:0.08em; color:#94a3b8;">EN VIVO</span>
+      <span id="stadiumTourneyTag">EN VIVO</span>
       <div style="display:flex; gap:8px;">
-        <button class="md-watch-btn" id="stadiumEventsBtn" onclick="toggleStadiumEventsDrawer()">📋 Eventos</button>
-        <button class="md-watch-btn" id="stadiumWatchBtn" onclick="toggleStadiumWatch()">🔔 Alertas</button>
-        <button class="m-btn cancel" style="flex:0; padding:5px 14px; font-size:12px;" onclick="closeStadiumMode()">Salir</button>
+        <button class="md-watch-btn" id="stadiumEventsBtn" onclick="toggleStadiumEventsDrawer()">Eventos</button>
+        <button class="md-watch-btn" id="stadiumWatchBtn" onclick="toggleStadiumWatch()">Alertas</button>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeStadiumMode()">Salir</button>
       </div>
     </div>
     <div class="stadium-center">
@@ -431,8 +436,8 @@
     <div style="height:18px;"></div>
     <div class="stadium-events-drawer" id="stadiumEventsDrawer" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="sed-head">
-        <span id="sedTitle">📋 Todos los Eventos</span>
-        <button class="m-btn cancel" style="flex:0; padding:4px 12px; font-size:11.5px;" onclick="toggleStadiumEventsDrawer(false)">Cerrar</button>
+        <span id="sedTitle">Todos los Eventos</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="toggleStadiumEventsDrawer(false)">Cerrar</button>
       </div>
       <div class="sed-list" id="sedList"></div>
     </div>
@@ -441,14 +446,14 @@
   <div class="modal-bg" id="sessionsModal" onclick="if(event.target===this) closeSessionsModal()">
     <div class="audio-modal-box sessions-modal-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head" style="flex-shrink:0;">
-        <span class="tag" style="color:#00e676; font-size:14px;">📊 Historial de Sesiones</span>
+        <span class="tag">Historial de Sesiones</span>
         <div style="display:flex; gap:8px;">
-          <button class="m-btn danger-soft" style="flex:0; padding:6px 12px; font-size:12px;" onclick="clearSessionsHistory()">Limpiar</button>
-          <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeSessionsModal()">Cerrar</button>
+          <button class="m-btn danger-soft" style="flex:0;" onclick="clearSessionsHistory()">Limpiar</button>
+          <button class="m-btn cancel" style="flex:0;" onclick="closeSessionsModal()">Cerrar</button>
         </div>
       </div>
       <div class="sessions-scroll" id="sessionsList" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-        <div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando...</div>
+        <div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
       </div>
     </div>
   </div>
@@ -457,7 +462,7 @@
     <div class="audio-modal-box temp-hist-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head th-head" style="flex-shrink:0;">
         <div class="th-head-left">
-          <span class="tag" style="color:var(--cyan); font-size:13.5px;">🌡️ Historial Térmico</span>
+          <span class="tag">Historial Térmico</span>
           <div class="th-pills">
             <button class="th-pill active" data-sensor="both" onclick="setTempHistorySensor('both')">Ambos</button>
             <button class="th-pill" data-sensor="gpu" onclick="setTempHistorySensor('gpu')">GPU</button>
@@ -471,8 +476,8 @@
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-shrink:0;">
-          <button class="th-icon-btn" id="thToggleTableBtn" onclick="openTempDataModal()" title="Ver datos en tabla">📋</button>
-          <button class="th-icon-btn" id="thSampleBtn" onclick="triggerManualTempSample()" title="Medir temperatura ahora">🔍</button>
+          <button class="th-icon-btn" id="thToggleTableBtn" onclick="openTempDataModal()" title="Ver datos en tabla" aria-label="Ver datos en tabla"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg></button>
+          <button class="th-icon-btn" id="thSampleBtn" onclick="triggerManualTempSample()" title="Medir temperatura ahora" aria-label="Medir temperatura ahora"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         </div>
       </div>
 
@@ -485,8 +490,8 @@
   <div class="modal-bg" id="tempDataModal" onclick="if(event.target===this) closeTempDataModal()">
     <div class="audio-modal-box temp-data-box" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
       <div class="audio-modal-head" style="flex-shrink:0;">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;" id="thDataTitle">📋 Datos Térmicos</span>
-        <button class="m-btn danger-soft" id="thClearBtn" style="flex:0; padding:4px 11px; font-size:11px;" onclick="clearTempHistoryTwoStep()">Limpiar</button>
+        <span class="tag" id="thDataTitle">Datos Térmicos</span>
+        <button class="m-btn danger-soft" id="thClearBtn" style="flex:0;" onclick="clearTempHistoryTwoStep()">Limpiar</button>
       </div>
       <div class="th-table-wrap th-data-scroll" id="thTableWrap" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
     </div>
@@ -513,7 +518,7 @@
   </div>
 
   <div class="modal-bg" id="matchDetailModal" onclick="if(event.target===this) closeMatchDetailModal()">
-    <div class="audio-modal-box" style="border-color:rgba(0,230,118,0.48); max-width:680px; width:95vw; max-height:94dvh; padding:10px 14px; gap:8px;">
+    <div class="audio-modal-box" style="max-width:680px; width:95vw; max-height:94dvh; padding:10px 14px; gap:8px;">
       <div class="md-modal-head">
         <div class="md-head-left">
           <span class="comp-tag lpf" id="mdCompTag">LPF</span>
@@ -521,9 +526,9 @@
         </div>
         <div class="md-venue-top" id="mdVenueTop"></div>
         <div class="md-head-right">
-          <button class="md-watch-btn" id="mdStadiumBtn" onclick="openStadiumFromDetailModal()" title="Abrir tablero de estadio">🏟️ Estadio</button>
-          <button class="md-watch-btn" id="mdWatchBtn" onclick="toggleWatchCurrentMatch()" title="Activar notificaciones especiales">🔔 Alertas</button>
-          <button class="m-btn cancel" style="flex:0; padding:5px 12px; font-size:12px;" onclick="closeMatchDetailModal()">Cerrar</button>
+          <button class="md-watch-btn" id="mdStadiumBtn" onclick="openStadiumFromDetailModal()" title="Abrir tablero de estadio">Estadio</button>
+          <button class="md-watch-btn" id="mdWatchBtn" onclick="toggleWatchCurrentMatch()" title="Activar notificaciones especiales">Alertas</button>
+          <button class="m-btn cancel" style="flex:0;" onclick="closeMatchDetailModal()">Cerrar</button>
         </div>
       </div>
       <div id="mdBody"></div>
@@ -531,20 +536,20 @@
   </div>
 
   <div class="modal-bg" id="hourlyModal" onclick="if(event.target===this) closeHourlyModal()">
-    <div class="audio-modal-box" style="border-color:rgba(0,229,255,0.48); max-width:520px;">
+    <div class="audio-modal-box" style="max-width:520px;">
       <div class="audio-modal-head">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;" id="hourlyTitle">Próximas Horas</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeHourlyModal()">Cerrar</button>
+        <span class="tag" id="hourlyTitle">Próximas Horas</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeHourlyModal()">Cerrar</button>
       </div>
       <div class="hourly-grid" id="hourlyGrid"></div>
     </div>
   </div>
 
   <div class="modal-bg" id="dayForecastModal" onclick="if(event.target===this) closeDayForecastModal()">
-    <div class="audio-modal-box" style="border-color:rgba(0,229,255,0.48); max-width:560px;">
+    <div class="audio-modal-box" style="max-width:560px;">
       <div class="audio-modal-head">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;" id="dfTitle">Pronóstico</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closeDayForecastModal()">Cerrar</button>
+        <span class="tag" id="dfTitle">Pronóstico</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closeDayForecastModal()">Cerrar</button>
       </div>
       <div class="df-tabs" id="dfTabs" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()"></div>
       <div id="dfBody" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:60dvh; scrollbar-width:none;"></div>
@@ -552,22 +557,22 @@
   </div>
 
   <div class="modal-bg" id="pcIpModal" onclick="if(event.target===this) closePcIpModal()">
-    <div class="audio-modal-box" style="border-color:rgba(0,229,255,0.48); max-width:430px;">
+    <div class="audio-modal-box">
       <div class="audio-modal-head">
-        <span class="tag" style="color:var(--cyan); font-size:13.5px;">Conexión con la PC</span>
-        <button class="m-btn cancel" style="flex:0; padding:6px 14px; font-size:12.5px;" onclick="closePcIpModal()">Cerrar</button>
+        <span class="tag">Conexión con la PC</span>
+        <button class="m-btn cancel" style="flex:0;" onclick="closePcIpModal()">Cerrar</button>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <div style="font-size:12px; color:var(--muted);">
-          Estado: <strong id="pcIpStatusTxt" style="color:var(--text);">--</strong>
+      <div class="pcip-form">
+        <div class="pcip-label">
+          Estado: <strong id="pcIpStatusTxt">--</strong>
         </div>
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);" for="pcIpInput">IP o URL del servidor PCMonitor (ej. http://192.168.1.50:8080)</label>
-        <input id="pcIpInput" type="text" placeholder="http://192.168.x.x:8080" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:rgba(255,255,255,0.06); color:#fff; font-size:13.5px; font-weight:700; outline:none;" />
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);" for="pcTokenInput">Token de API (opcional)</label>
-        <input id="pcTokenInput" type="password" placeholder="Dejar vacío si ApiToken no está activo" autocomplete="off" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:rgba(255,255,255,0.06); color:#fff; font-size:13.5px; font-weight:700; outline:none;" />
-        <div style="display:flex; gap:8px;">
-          <button class="m-btn" style="background:rgba(0,229,255,0.20); color:#a5f3fc; border:1px solid rgba(0,229,255,0.45);" onclick="discoverPcFromModal()" id="pcDiscoverBtn">🔍 Buscar PC automáticamente</button>
-          <button class="m-btn" style="background:#00e676; color:#04150c; flex:0.65;" onclick="savePcIpFromModal()">Guardar</button>
+        <label class="pcip-label" for="pcIpInput">IP o URL del servidor PCMonitor (ej. http://192.168.1.50:8080)</label>
+        <input class="pcip-input" id="pcIpInput" type="text" placeholder="http://192.168.x.x:8080" />
+        <label class="pcip-label" for="pcTokenInput">Token de API (opcional)</label>
+        <input class="pcip-input" id="pcTokenInput" type="password" placeholder="Dejar vacío si ApiToken no está activo" autocomplete="off" />
+        <div class="pcip-actions">
+          <button class="m-btn pcip-btn-discover" onclick="discoverPcFromModal()" id="pcDiscoverBtn">Buscar PC automáticamente</button>
+          <button class="m-btn pcip-btn-save" onclick="savePcIpFromModal()">Guardar</button>
         </div>
       </div>
     </div>
@@ -582,7 +587,7 @@
           <div class="card-header">
             <span class="tag">Rendimiento</span>
             <div class="hdr-right-group">
-              <button class="sess-open-btn" id="sessionsOpenBtn" onclick="openSessionsModal()" title="Historial de sesiones de juego" aria-label="Historial de sesiones">📊</button>
+              <button class="sess-open-btn" id="sessionsOpenBtn" onclick="openSessionsModal()" title="Historial de sesiones de juego" aria-label="Historial de sesiones"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></button>
               <span class="pill off" id="fpsBadge">SIN JUEGO</span>
             </div>
           </div>
@@ -622,16 +627,16 @@
             <svg viewBox="0 0 200 70" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="fpsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#00e676" stop-opacity="0.48" />
-                  <stop offset="100%" stop-color="#00e676" stop-opacity="0.04" />
+                  <stop offset="0%" stop-color="#5A9BF6" stop-opacity="0.16" />
+                  <stop offset="100%" stop-color="#5A9BF6" stop-opacity="0.01" />
                 </linearGradient>
                 <pattern id="gridFps" width="25" height="17.5" patternUnits="userSpaceOnUse">
-                  <path d="M 25 0 L 0 0 0 17.5" fill="none" stroke="rgba(0,230,118,0.14)" stroke-width="0.7" />
+                  <path d="M 25 0 L 0 0 0 17.5" fill="none" stroke="#2A2F3A" stroke-opacity="0.6" stroke-width="0.7" />
                 </pattern>
               </defs>
               <rect width="200" height="70" fill="url(#gridFps)" />
               <path id="fpsArea" fill="url(#fpsGrad)" d="" />
-              <polyline id="fpsLine" fill="none" stroke="#00e676" stroke-width="2" stroke-linejoin="round" points="" />
+              <polyline id="fpsLine" fill="none" stroke="#5A9BF6" stroke-width="1.75" stroke-linejoin="round" points="" />
             </svg>
           </div>
         </section>
@@ -651,16 +656,16 @@
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="gpuGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.50" />
-                      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0.05" />
+                      <stop offset="0%" stop-color="#5A9BF6" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#5A9BF6" stop-opacity="0.01" />
                     </linearGradient>
                     <pattern id="gridGpu" width="24" height="25" patternUnits="userSpaceOnUse">
-                      <path d="M 24 0 L 0 0 0 25" fill="none" stroke="rgba(0,229,255,0.14)" stroke-width="0.7" />
+                      <path d="M 24 0 L 0 0 0 25" fill="none" stroke="#2A2F3A" stroke-opacity="0.6" stroke-width="0.7" />
                     </pattern>
                   </defs>
                   <rect width="240" height="100" fill="url(#gridGpu)" />
                   <path id="gpuArea" fill="url(#gpuGrad)" d="" />
-                  <polyline id="gpuLine" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linejoin="round" points="" />
+                  <polyline id="gpuLine" fill="none" stroke="#5A9BF6" stroke-width="1.75" stroke-linejoin="round" points="" />
                 </svg>
               </div>
             </div>
@@ -674,8 +679,8 @@
           <section class="card vram-card">
             <div class="card-header">
               <span class="tag">Memoria VRAM</span>
-              <div style="font-size:10.5px; color:var(--muted); font-variant-numeric:tabular-nums;">
-                PC: <strong id="totalPower" style="color:var(--text);">-- W</strong>
+              <div>
+                PC: <strong id="totalPower">-- W</strong>
               </div>
             </div>
 
@@ -685,8 +690,8 @@
                 <span class="vram-fan-pill" id="gpuFan">FAN --</span>
                 <span class="ram-pct" id="vramPct">--%</span>
               </div>
-              <div class="bar-track" style="height: 7px;">
-                <div class="bar-fill" id="vramBar" style="background: var(--vram-grad);"></div>
+              <div class="bar-track">
+                <div class="bar-fill" id="vramBar"></div>
               </div>
               <div class="disk-strip">
                 <div class="disk-item" id="netDown"><div class="disk-top"><span class="disk-label"><strong>↓</strong> RED</span><span class="net-val idle">0 Kb/s</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:0%;"></div></div></div>
@@ -714,16 +719,16 @@
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="cpuGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#9d7bff" stop-opacity="0.52" />
-                      <stop offset="100%" stop-color="#9d7bff" stop-opacity="0.05" />
+                      <stop offset="0%" stop-color="#5A9BF6" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#5A9BF6" stop-opacity="0.01" />
                     </linearGradient>
                     <pattern id="gridCpu" width="24" height="25" patternUnits="userSpaceOnUse">
-                      <path d="M 24 0 L 0 0 0 25" fill="none" stroke="rgba(157,123,255,0.16)" stroke-width="0.7" />
+                      <path d="M 24 0 L 0 0 0 25" fill="none" stroke="#2A2F3A" stroke-opacity="0.6" stroke-width="0.7" />
                     </pattern>
                   </defs>
                   <rect width="240" height="100" fill="url(#gridCpu)" />
                   <path id="cpuArea" fill="url(#cpuGrad)" d="" />
-                  <polyline id="cpuLine" fill="none" stroke="#9d7bff" stroke-width="2.2" stroke-linejoin="round" points="" />
+                  <polyline id="cpuLine" fill="none" stroke="#5A9BF6" stroke-width="1.75" stroke-linejoin="round" points="" />
                 </svg>
               </div>
             </div>
@@ -749,8 +754,8 @@
                 <span class="ram-speed" id="ramSpeed" style="display:none;">-- MHz</span>
                 <span class="ram-pct" id="ramPct">--%</span>
               </div>
-              <div class="bar-track" style="height: 7px;">
-                <div class="bar-fill" id="ramBar" style="background: var(--ram-grad);"></div>
+              <div class="bar-track">
+                <div class="bar-fill" id="ramBar"></div>
               </div>
               <div class="disk-strip" id="diskStrip">
                 <div class="disk-item" id="diskC"><div class="disk-top"><span class="disk-label"><strong>C:</strong> -- GB lib.</span><span class="disk-used">--%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:0%;"></div></div></div>
@@ -919,7 +924,7 @@
 
             <!-- ROW 2: Discord, Libre, Libre, Mute Mic -->
             <button class="sd-btn sd-discord" id="btn-discord" onclick="openDiscordModal()">
-              <svg style="width:clamp(24px,7vh,32px);height:clamp(24px,7vh,32px);" viewBox="0 0 24 24" fill="currentColor"><path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/></svg>
               <span>Discord</span>
             </button>
 
@@ -1020,8 +1025,8 @@
 
           <div class="weather-stats-bar">
             <div class="w-stat-pill">ST <strong id="wFeels">--°</strong></div>
-            <div class="w-stat-pill">💧 <strong id="wHum">--%</strong></div>
-            <div class="w-stat-pill">💨 <strong id="wWind">--</strong></div>
+            <div class="w-stat-pill">HUM <strong id="wHum">--%</strong></div>
+            <div class="w-stat-pill">VIENTO <strong id="wWind">--</strong></div>
           </div>
 
           <div class="weather-scene" id="wSceneBox">
@@ -1054,7 +1059,7 @@
           </div>
 
           <div class="match-list" id="matchList">
-            <div style="font-size:12px; color:var(--muted); text-align:center; margin:auto; grid-row:1/-1;">Cargando partidos...</div>
+            <div class="sk-stack" style="grid-column:1/-1; grid-row:1/-1; margin:auto; width:min(100%, 360px);"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>
           </div>
           <div class="torneos-view" id="torneosView" style="display:none;"></div>
         </section>
@@ -1091,7 +1096,7 @@
                 <button class="pip-qual-btn" data-q="normal" onclick="setPipQuality('normal')">NORMAL</button>
                 <button class="pip-qual-btn active" data-q="hd" onclick="setPipQuality('hd')">HD</button>
               </div>
-              <button class="pip-ctrl-btn" id="pipHideBtn" onclick="togglePipHidePc()">👁 Oculto PC</button>
+              <button class="pip-ctrl-btn" id="pipHideBtn" onclick="togglePipHidePc()">Oculto PC</button>
             </div>
           </div>
 
@@ -1128,7 +1133,7 @@
               </div>
             </div>
             <div class="pip-vol-bar" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
-              <button class="pip-vol-btn" id="pipMuteBtn" onclick="pipMuteToggle()" title="Silenciar">🔊</button>
+              <button class="pip-vol-btn" id="pipMuteBtn" onclick="pipMuteToggle()" title="Silenciar" aria-label="Silenciar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
               <button class="pip-vol-btn" onclick="pipVolStep(-1)" title="Bajar 1%">−</button>
               <input type="range" class="pip-vol-slider" id="pipVolSlider" min="0" max="100" step="1" value="50" />
               <button class="pip-vol-btn" onclick="pipVolStep(1)" title="Subir 1%">+</button>

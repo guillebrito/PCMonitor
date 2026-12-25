@@ -1,3 +1,6 @@
+    const MOD_SPEAKER_ON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    const MOD_SPEAKER_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+    const MOD_SEARCH_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
     // ==================== SCREEN 4: CHROME PIP CONTROLLER ====================
     const PIP_QUAL_KEY = 'pcmonitor_pip_quality_v2';
     let pipQuality = (function () {
@@ -39,7 +42,7 @@
           if (currentPageIdx !== 3) {
             pageBeforePip = currentPageIdx;
             requestAnimationFrame(() => goPage(3));
-            showToast('📺 PiP detectado');
+            showToast('PiP detectado');
           }
         }
       } else {
@@ -69,7 +72,7 @@
       const hideBtn = document.getElementById('pipHideBtn');
       if (hideBtn) {
         hideBtn.classList.toggle('warn-on', pipHiddenOnPc);
-        hideBtn.textContent = pipHiddenOnPc ? '👁 Oculto PC' : '👁 Ocultar PC';
+        hideBtn.textContent = pipHiddenOnPc ? 'Oculto PC' : 'Ocultar PC';
       }
     }
 
@@ -79,7 +82,7 @@
       const v = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
       if (sl) {
         sl.value = v;
-        sl.style.background = `linear-gradient(90deg, var(--cyan) ${v}%, rgba(255,255,255,0.22) ${v}%)`;
+        sl.style.background = `linear-gradient(90deg, var(--accent) ${v}%, var(--bg-hover) ${v}%)`;
       }
       if (pct) pct.textContent = `${v}%`;
     }
@@ -112,7 +115,7 @@
         if (!pipVolDragging) updatePipVolSliderVisual(audio.volume);
         const mBtn = document.getElementById('pipMuteBtn');
         if (mBtn) {
-          mBtn.textContent = audio.muted ? '🔇' : '🔊';
+          mBtn.innerHTML = audio.muted ? MOD_SPEAKER_OFF_SVG : MOD_SPEAKER_ON_SVG;
           mBtn.classList.toggle('warn-on', !!audio.muted);
         }
       }
@@ -422,7 +425,7 @@
         ov.style.background = IS_NATIVE_APK ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.48)';
         ov.classList.toggle('on', oledDimOn);
       }
-      if (btn) btn.textContent = oledDimOn ? '🌙 Atenuado Nocturno: ON' : '🌙 Atenuado Nocturno: OFF';
+      if (btn) btn.textContent = oledDimOn ? 'Atenuado Nocturno: ON' : 'Atenuado Nocturno: OFF';
       if (IS_NATIVE_APK) {
         applyNativeBrightness(oledDimOn ? 0.06 : userBrightnessPref);
       }
@@ -441,7 +444,7 @@
       const btn = document.getElementById('ecoModeBtn');
       if (btn) {
         btn.classList.toggle('on', ecoModeOn);
-        btn.textContent = ecoModeOn ? '⚡ Modo Ahorro (Eco): ON' : '⚡ Modo Ahorro (Eco): OFF';
+        btn.textContent = ecoModeOn ? 'Modo Ahorro (Eco): ON' : 'Modo Ahorro (Eco): OFF';
       }
     }
 
@@ -769,9 +772,9 @@
           btn.classList.add(isOff ? 'is-armed-off' : 'is-armed-on');
           const minsLeft = Math.max(1, Math.ceil((st.remainingSec || 0) / 60));
           const shortLbl = minsLeft >= 60 ? (Math.floor(minsLeft / 60) + 'h' + (minsLeft % 60 > 0 ? (minsLeft % 60) : '')) : (minsLeft + 'm');
-          btn.textContent = '⏱ ' + (isOff ? 'Off ' : 'On ') + shortLbl;
+          btn.textContent = (isOff ? 'Off ' : 'On ') + shortLbl;
         } else {
-          btn.textContent = '⏱ Timer';
+          btn.textContent = 'Timer';
         }
       }
       const banner = document.getElementById('acTimerActiveBanner');
@@ -1118,15 +1121,16 @@
     function applyButtonColor(el, hex) {
       const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
       if (!m) return;
+      const cleanHex = '#' + m[1].toUpperCase();
       const n = parseInt(m[1], 16);
       const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-      const lr = Math.round(r + (255 - r) * 0.45), lg = Math.round(g + (255 - g) * 0.45), lb = Math.round(b + (255 - b) * 0.45);
+      const lr = Math.round(r + (225 - r) * 0.35), lg = Math.round(g + (229 - g) * 0.35), lb = Math.round(b + (235 - b) * 0.35);
       el.classList.add('has-color');
-      el.style.setProperty('--bc', `rgb(${r}, ${g}, ${b})`);
-      el.style.setProperty('--bc-border', `rgba(${r}, ${g}, ${b}, 0.38)`);
+      el.style.setProperty('--bc', cleanHex);
+      el.style.setProperty('--bc-border', `rgba(${r}, ${g}, ${b}, 0.24)`);
       el.style.setProperty('--bc-text', `rgb(${lr}, ${lg}, ${lb})`);
-      el.style.setProperty('--bc-bg', `rgba(${r}, ${g}, ${b}, 0.12)`);
-      el.style.setProperty('--bc-glow', `rgba(${r}, ${g}, ${b}, 0.22)`);
+      el.style.setProperty('--bc-bg', `rgba(${r}, ${g}, ${b}, 0.08)`);
+      el.style.setProperty('--bc-glow', `rgba(${r}, ${g}, ${b}, 0.10)`);
     }
 
     function buildCustomButtonIconHtml(btn) {
@@ -1368,7 +1372,7 @@
       drawer.style.display = open ? 'flex' : 'none';
       if (btn) {
         btn.classList.toggle('active', open);
-        btn.textContent = open ? '🎚️ Audio IPC ▴' : '🎚️ Audio IPC ▾';
+        btn.textContent = open ? 'Audio IPC ▴' : 'Audio IPC ▾';
       }
     }
 
@@ -1395,7 +1399,7 @@
         chip.className = 'dc-freq-chip' + (String(c.id) === activeId ? ' active' : '');
         const chSpan = document.createElement('span');
         chSpan.className = 'dc-freq-ch';
-        chSpan.textContent = '🔊 ' + (c.name || c.id);
+        chSpan.textContent = c.name || c.id;
         chip.appendChild(chSpan);
         if (c.guildName) {
           const gSpan = document.createElement('span');
@@ -1445,11 +1449,11 @@
       }
       if (muteBtn) {
         muteBtn.classList.toggle('active', !!(dc && dc.muted));
-        muteBtn.textContent = (dc && dc.muted) ? '🎙️ Mic Muteado' : '🎙️ Silenciar Mic';
+        muteBtn.textContent = (dc && dc.muted) ? 'Mic silenciado' : 'Silenciar mic';
       }
       if (deafBtn) {
         deafBtn.classList.toggle('active', !!(dc && dc.deafened));
-        deafBtn.textContent = (dc && dc.deafened) ? '🔇 Ensordecido' : '🔇 Ensordecer';
+        deafBtn.textContent = (dc && dc.deafened) ? 'Ensordecido' : 'Ensordecer';
       }
       if (leaveBtn) leaveBtn.disabled = !inVoice;
       renderDiscordFrequentChannels(dc);
@@ -1482,7 +1486,7 @@
         return;
       }
 
-      chTitle.textContent = '🔊 ' + dc.channelName + (dc.guildName ? (' · ' + dc.guildName) : '');
+      chTitle.textContent = dc.channelName + (dc.guildName ? (' · ' + dc.guildName) : '');
       const parts = Array.isArray(dc.participants) ? dc.participants : [];
       if (partCount) partCount.textContent = String(parts.length);
       if (dcUserDraggingId) return;
@@ -1514,7 +1518,7 @@
           const mBtn = row.querySelector('.dc-user-mute');
           if (mBtn) {
             mBtn.classList.toggle('muted', localMute);
-            mBtn.textContent = localMute ? '🔇' : '🔊';
+            mBtn.innerHTML = localMute ? MOD_SPEAKER_OFF_SVG : MOD_SPEAKER_ON_SVG;
             mBtn.dataset.muted = localMute ? '1' : '0';
           }
           const sl = row.querySelector('.dc-ipc-slider');
@@ -1572,7 +1576,7 @@
 
         const mBtn = document.createElement('button');
         mBtn.className = 'dc-user-mute' + (localMute ? ' muted' : '');
-        mBtn.textContent = localMute ? '🔇' : '🔊';
+        mBtn.innerHTML = localMute ? MOD_SPEAKER_OFF_SVG : MOD_SPEAKER_ON_SVG;
         mBtn.dataset.muted = localMute ? '1' : '0';
 
         const sl = document.createElement('input');
@@ -1601,7 +1605,7 @@
           const nextMute = (mBtn.dataset.muted !== '1');
           mBtn.dataset.muted = nextMute ? '1' : '0';
           mBtn.classList.toggle('muted', nextMute);
-          mBtn.textContent = nextMute ? '🔇' : '🔊';
+          mBtn.innerHTML = nextMute ? MOD_SPEAKER_OFF_SVG : MOD_SPEAKER_ON_SVG;
           const v = Math.max(0, Math.min(200, parseInt(sl.value, 10) || 0));
           if (uid) sendUserVoice(uid, v, nextMute);
         };
@@ -1776,7 +1780,7 @@
       const btn = document.getElementById('gamesSortBtn');
       if (!btn) return;
       const isRecent = (gamesSortMode === 'recent');
-      btn.textContent = isRecent ? '🕒' : '↕ A–Z';
+      btn.textContent = isRecent ? 'Recientes' : 'A–Z';
       btn.title = isRecent ? 'Orden: Recientes (tocá para A–Z)' : 'Orden: A–Z (tocá para Recientes)';
       btn.classList.toggle('is-recent', isRecent);
     }
@@ -1812,7 +1816,7 @@
     async function loadGamesLibrary() {
       const scroll = document.getElementById('gamesScroll');
       if (!gamesLibraryData && scroll) {
-        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando biblioteca...</div>';
+        scroll.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div><div class="sk-line lg"></div><div class="sk-line"></div></div>';
       }
       try {
         const res = await apiFetch('/api/games', { cache: 'no-store' });
@@ -1826,7 +1830,7 @@
         renderGamesView();
       } catch (e) {
         if (scroll) {
-          scroll.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:24px;">Sin conexión con la PC</div>';
+          scroll.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin conexión con la PC</div><div class="empty-state-sub">Verificá que PCMonitor esté abierto en tu equipo.</div></div>';
         }
       }
     }
@@ -1843,7 +1847,7 @@
       const scroll = document.getElementById('gamesScroll');
       if (!scroll) return;
       if (!gamesLibraryData || !gamesLibraryData.ok) {
-        scroll.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:24px;">Cargando...</div>';
+        scroll.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
         return;
       }
 
@@ -1859,7 +1863,7 @@
         const emptyMsg = (activeGamesPlatform === 'fav')
           ? 'Mantené apretada la carátula de un juego para agregarlo a favoritos.'
           : 'No hay juegos que coincidan con el filtro.';
-        scroll.innerHTML = `<div style="font-size:13px; color:var(--muted); text-align:center; padding:26px;">${emptyMsg}</div>`;
+        scroll.innerHTML = `<div class="empty-state"><div class="empty-state-title">Sin juegos</div><div class="empty-state-sub">${emptyMsg}</div></div>`;
         return;
       }
 
@@ -2252,7 +2256,7 @@
       if (wBtn) {
         const watched = isMatchWatched(stadiumMatchId, ev);
         wBtn.classList.toggle('on', watched);
-        wBtn.textContent = watched ? '🔔 Alertas ON' : '🔔 Alertas';
+        wBtn.textContent = watched ? 'Alertas ON' : 'Alertas';
       }
 
       const evStrip = document.getElementById('stadiumEvents');
@@ -2336,7 +2340,7 @@
       const btn = document.getElementById('stadiumEventsBtn');
       if (!list) return;
       const tl = buildStadiumTimeline(comp, stadiumEventsSummary);
-      if (btn) btn.textContent = tl.length ? ('\u{1F4CB} Eventos (' + tl.length + ')') : '\u{1F4CB} Eventos';
+      if (btn) btn.textContent = tl.length ? ('Eventos (' + tl.length + ')') : 'Eventos';
       if (!stadiumEventsOpen) return;
       if (!tl.length) {
         list.innerHTML = '<div style="font-size:12px; color:var(--muted); text-align:center; padding:18px;">Sin eventos registrados todavía</div>';
@@ -2441,7 +2445,7 @@
         const d = await res.json();
         const arr = (d && Array.isArray(d.sessions)) ? d.sessions : [];
         if (!arr.length) {
-          list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:26px;">Todavía no hay sesiones registradas.<br>Se guardan solas al terminar un juego (mín. 20 s).</div>';
+          list.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin sesiones registradas</div><div class="empty-state-sub">Se guardan solas al terminar un juego (mín. 20 s).</div></div>';
           return;
         }
         list.innerHTML = arr.map(s => {
@@ -2460,7 +2464,7 @@
           </div>`;
         }).join('');
       } catch (e) {
-        list.innerHTML = '<div style="font-size:13px; color:var(--red); text-align:center; padding:26px;">Sin conexión con la PC</div>';
+        list.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin conexión con la PC</div></div>';
       }
     }
 
@@ -2685,9 +2689,9 @@
     let thClearTimer = null;
 
     const TH_TIER_META = {
-      idle:   { label: 'Reposo', color: '#00e676', hint: '<15%' },
-      medium: { label: 'Medio',  color: '#fbbf24', hint: '15–49%' },
-      high:   { label: 'Alto',   color: '#ff5c72', hint: '≥50%' }
+      idle:   { label: 'Reposo', color: '#4DB388', hint: '<15%' },
+      medium: { label: 'Medio',  color: '#D49B4B', hint: '15–49%' },
+      high:   { label: 'Alto',   color: '#E57B84', hint: '≥50%' }
     };
 
     const TH_PERIOD_NAMES = {
@@ -2708,7 +2712,7 @@
       if (titleEl) {
         const pLbl = TH_PERIOD_NAMES[thPeriod] || thPeriod;
         const sLbl = thSensor === 'both' ? 'Ambos' : thSensor.toUpperCase();
-        titleEl.textContent = '📋 Datos · ' + pLbl + ' · ' + sLbl;
+        titleEl.textContent = 'Datos · ' + pLbl + ' · ' + sLbl;
       }
       if (thData) renderTempHistoryTableOnly();
       modal.classList.add('open');
@@ -2782,6 +2786,9 @@
     async function loadTempHistory() {
       const chart = document.getElementById('thChartWrap');
       const table = document.getElementById('thTableWrap');
+      if (!thData && chart) {
+        chart.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
+      }
       try {
         const res = await apiFetch('/api/temps/history', { cache: 'no-store' });
         const d = await res.json();
@@ -2838,7 +2845,7 @@
       const abOn = !!(lastStatsData && lastStatsData.afterburner);
 
       if (!items || !items.length) {
-        wrap.innerHTML = '<div class="th-empty">Todavía no hay mediciones.<br>Se guarda una cada 5 min o tocá <b>🔍</b>.</div>';
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin mediciones todavía</div><div class="empty-state-sub">Se guarda una cada 5 min o usá el botón de muestreo manual.</div></div>';
         return;
       }
 
@@ -2881,8 +2888,8 @@
         let svg = '';
         [lo, lo + spanY / 2, hi].forEach(gv => {
           const y = toY(gv).toFixed(1);
-          svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
-          svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#94a3b8" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
+          svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#2A2F3A" stroke-dasharray="3,3"/>`;
+          svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#8B94A6" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
         });
 
         const spansMultiDay = ordered.length > 1 && ordered[0].date && ordered[ordered.length - 1].date && ordered[0].date !== ordered[ordered.length - 1].date;
@@ -2893,7 +2900,7 @@
             if (spansMultiDay && s.date && s.date.length >= 10) {
               lbl = s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + ' ' + (s.time || '');
             }
-            svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(lbl)}</text>`;
+            svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#8B94A6" font-size="10" text-anchor="middle">${escMd(lbl)}</text>`;
           }
         });
 
@@ -2905,7 +2912,7 @@
         const drawRecentSensor = (isGpu) => {
           const tempKey = isGpu ? 'gpuTemp' : 'cpuTemp';
           const tierKey = isGpu ? 'gpuTier' : 'cpuTier';
-          const lineCol = isGpu ? 'rgba(0,229,255,0.72)' : 'rgba(167,139,250,0.82)';
+          const lineCol = isGpu ? '#5A9BF6' : '#A6AEBD';
           const dash = isGpu ? '' : ' stroke-dasharray="5,3"';
           const pts = [];
           let dots = '';
@@ -2916,10 +2923,10 @@
             if (typeof v === 'number' && v > 0 && thVisibleTiers[tr]) {
               const x = toX(i);
               const y = toY(v);
-              const tierCol = (TH_TIER_META[tr] && TH_TIER_META[tr].color) || '#38bdf8';
+              const tierCol = (TH_TIER_META[tr] && TH_TIER_META[tr].color) || '#5A9BF6';
               pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
               if (!dense || i % dotStep === 0 || i === ordered.length - 1) {
-                dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR}" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.3"/>`;
+                dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR}" fill="${tierCol}" stroke="${isGpu ? '#111317' : '#A6AEBD'}" stroke-width="1.3"/>`;
               }
               lastPt = { x, y };
             }
@@ -2929,7 +2936,7 @@
           }
           svg += dots;
           if (lastPt) {
-            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#22d3ee' : '#c4b5fd' });
+            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#78B0F8' : '#A6AEBD' });
           }
         };
 
@@ -2937,7 +2944,7 @@
         if (showCpu) drawRecentSensor(false);
 
         layoutThEndLabels(endLabels, pT + 8, H - pB - 2, 13).forEach(lb => {
-          svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.5" font-weight="800">${lb.text}</text>`;
+          svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.5" font-weight="600">${lb.text}</text>`;
         });
 
         wrap.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
@@ -2981,14 +2988,14 @@
       let svg = '';
       [lo, lo + spanY / 2, hi].forEach(gv => {
         const y = toY(gv).toFixed(1);
-        svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,3"/>`;
-        svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#94a3b8" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
+        svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#2A2F3A" stroke-dasharray="3,3"/>`;
+        svg += `<text x="${pL - 6}" y="${(parseFloat(y) + 4).toFixed(1)}" fill="#8B94A6" font-size="10.5" text-anchor="end">${Math.round(gv)}°</text>`;
       });
 
       const xStep = Math.max(1, Math.ceil(items.length / 8));
       items.forEach((it, i) => {
         if (i % xStep === 0 || i === items.length - 1) {
-          svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="middle">${escMd(it.label || it.key || '')}</text>`;
+          svg += `<text x="${toX(i).toFixed(1)}" y="${H - 5}" fill="#8B94A6" font-size="10" text-anchor="middle">${escMd(it.label || it.key || '')}</text>`;
         }
       });
 
@@ -3005,7 +3012,7 @@
               const x = toX(i);
               const y = toY(v);
               pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-              circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${tierCol}" stroke="${isGpu ? '#04070c' : '#c4b5fd'}" stroke-width="1.4"/>`;
+              circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${tierCol}" stroke="${isGpu ? '#111317' : '#A6AEBD'}" stroke-width="1.4"/>`;
               lastPt = { x, y };
             }
           });
@@ -3016,7 +3023,7 @@
           }
           svg += circles;
           if (lastPt) {
-            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#22d3ee' : '#c4b5fd' });
+            endLabels.push({ x: lastPt.x + 8, y: lastPt.y + 4, text: isGpu ? 'GPU' : 'CPU', color: isGpu ? '#78B0F8' : '#A6AEBD' });
           }
         };
 
@@ -3025,7 +3032,7 @@
       });
 
       layoutThEndLabels(endLabels, pT + 8, H - pB - 2, 13).forEach(lb => {
-        svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.2" font-weight="800">${lb.text}</text>`;
+        svg += `<text x="${Math.min(W - 4, lb.x).toFixed(1)}" y="${lb.y.toFixed(1)}" fill="${lb.color}" font-size="10.2" font-weight="600">${lb.text}</text>`;
       });
 
       wrap.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
@@ -3069,23 +3076,23 @@
         const rows = rev.map(it => {
           const cell = (t) => {
             const o = it[t];
-            if (!o) return '<span style="color:#475569;">--</span>';
+            if (!o) return '<span style="color:#6C7688;">--</span>';
             if (thSensor === 'both') {
               const hasG = (typeof o.gpu === 'number' && o.gpu > 0);
               const hasC = (typeof o.cpu === 'number' && o.cpu > 0);
-              if (!hasG && !hasC) return '<span style="color:#475569;">--</span>';
-              return `<span class="th-g">G ${fmtThTemp(hasG ? o.gpu : null)}</span> <span style="color:#475569;">/</span> <span class="th-c">C ${fmtThTemp(hasC ? o.cpu : null)}</span>`;
+              if (!hasG && !hasC) return '<span style="color:#6C7688;">--</span>';
+              return `<span class="th-g">G ${fmtThTemp(hasG ? o.gpu : null)}</span> <span style="color:#6C7688;">/</span> <span class="th-c">C ${fmtThTemp(hasC ? o.cpu : null)}</span>`;
             }
             const maxKey = thSensor === 'cpu' ? 'cpuMax' : 'gpuMax';
-            if (typeof o[thSensor] !== 'number' || o[thSensor] <= 0) return '<span style="color:#475569;">--</span>';
+            if (typeof o[thSensor] !== 'number' || o[thSensor] <= 0) return '<span style="color:#6C7688;">--</span>';
             const mx = (typeof o[maxKey] === 'number' && o[maxKey] > 0) ? `<span class="th-sub">máx ${Math.round(o[maxKey])}° · ${o.cnt}${unitLbl}</span>` : '';
             return `${fmtThTemp(o[thSensor])}${mx}`;
           };
           return `<tr>
             <td>${escMd(it.label || it.key)}</td>
-            <td style="color:#6ee7b7;">${cell('idle')}</td>
-            <td style="color:#fcd34d;">${cell('medium')}</td>
-            <td style="color:#fda4af;">${cell('high')}</td>
+            <td style="color:#4DB388;">${cell('idle')}</td>
+            <td style="color:#D49B4B;">${cell('medium')}</td>
+            <td style="color:#E57B84;">${cell('high')}</td>
           </tr>`;
         }).join('');
         tblEl.innerHTML = `<table class="th-table"><thead><tr><th>${thPeriod === 'monthly' ? 'Mes' : (thPeriod === 'weekly' ? 'Semana' : 'Día')}</th><th>Reposo</th><th>Medio</th><th>Alto</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -3108,7 +3115,7 @@
             const cLatest = cVals.length ? cVals[cVals.length - 1] : null;
             return `<button class="th-kpi ${tier}${offCls}" onclick="toggleTempHistoryTier('${tier}')">
               <span class="th-kpi-lbl"><span class="th-kpi-dot"></span>${meta.label}</span>
-              <span class="th-kpi-dual"><span class="th-g">G ${fmtThTemp(gLatest)}</span><span style="color:#475569;">·</span><span class="th-c">C ${fmtThTemp(cLatest)}</span></span>
+              <span class="th-kpi-dual"><span class="th-g">G ${fmtThTemp(gLatest)}</span><span style="color:#6C7688;">·</span><span class="th-c">C ${fmtThTemp(cLatest)}</span></span>
             </button>`;
           }
           const vals = kpiSource.map(x => x[tier] && x[tier][thSensor]).filter(v => typeof v === 'number' && v > 0);
@@ -3150,7 +3157,7 @@
       } catch (e) {
         showToast('Sin conexión con la PC');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔍'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = MOD_SEARCH_SVG; }
       }
     }
 

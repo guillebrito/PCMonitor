@@ -380,22 +380,22 @@
             <path d="M168 23H114a8 8 0 0 1-1.2-15.8A11 11 0 0 1 136 6a8 8 0 0 1 11 4a6.5 6.5 0 0 1 21 13z" fill="rgba(148,163,184,0.18)"/>
             <path d="M84 22H42a7 7 0 0 1-1-13.9A9 9 0 0 1 60 8a6 6 0 0 1 24 14z" fill="rgba(148,163,184,0.14)"/>
             <!-- Animated rain outside umbrella -->
-            <g class="anim-rain" stroke="#38bdf8" stroke-width="1.7" stroke-linecap="round" opacity="0.85">
+            <g class="anim-rain" stroke="#5A9BF6" stroke-width="1.7" stroke-linecap="round" opacity="0.72">
               <line x1="20" y1="22" x2="14" y2="38"/><line x1="36" y1="54" x2="30" y2="70"/>
               <line x1="68" y1="14" x2="62" y2="28"/><line x1="168" y1="22" x2="162" y2="38"/>
               <line x1="196" y1="36" x2="190" y2="52"/><line x1="22" y1="84" x2="16" y2="100"/>
               <line x1="196" y1="76" x2="190" y2="92"/>
             </g>
-            <g class="anim-rain2" stroke="#7dd3fc" stroke-width="1.5" stroke-linecap="round" opacity="0.7">
+            <g class="anim-rain2" stroke="#8B94A6" stroke-width="1.5" stroke-linecap="round" opacity="0.65">
               <line x1="28" y1="36" x2="22" y2="52"/><line x1="48" y1="20" x2="42" y2="34"/>
               <line x1="156" y1="14" x2="150" y2="28"/><line x1="184" y1="54" x2="178" y2="70"/>
               <line x1="206" y1="58" x2="200" y2="74"/><line x1="34" y1="90" x2="28" y2="104"/>
             </g>
             ${bolt}
-            <!-- Wide glowing umbrella sheltering everyone -->
-            <path d="M44 51 C56 19, 164 19, 176 51 Z" fill="#00e5ff" fill-opacity="0.24" stroke="#00e5ff" stroke-width="2.2" stroke-linejoin="round"/>
-            <path d="M76 51 C82 30, 96 24, 110 24 C124 24, 138 30, 144 51" stroke="#00e5ff" stroke-opacity="0.45" stroke-width="1.3"/>
-            <line x1="110" y1="19" x2="110" y2="24" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Wide umbrella sheltering everyone -->
+            <path d="M44 51 C56 19, 164 19, 176 51 Z" fill="#5A9BF6" fill-opacity="0.22" stroke="#5A9BF6" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M76 51 C82 30, 96 24, 110 24 C124 24, 138 30, 144 51" stroke="#5A9BF6" stroke-opacity="0.45" stroke-width="1.3"/>
+            <line x1="110" y1="19" x2="110" y2="24" stroke="#5A9BF6" stroke-width="2.2" stroke-linecap="round"/>
             <path d="M110 51 L110 78 C110 83, 116.5 83, 116.5 78" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
             <!-- Person in yellow hooded raincoat -->
             ${personFace(96, 52, false, false)}
@@ -409,11 +409,11 @@
             <circle cx="111.5" cy="72" r="2.2" fill="#fbd3b6"/>
             <path d="M86 71 L79 83" stroke="#f59e0b" stroke-width="4.4" stroke-linecap="round"/>
             <circle cx="78.5" cy="83.5" r="2.2" fill="#fbd3b6"/>
-            <!-- Pants & cyan rain boots -->
+            <!-- Pants & rain boots -->
             <rect x="88" y="98" width="6.2" height="10" rx="2" fill="#334155"/>
             <rect x="97.8" y="98" width="6.2" height="10" rx="2" fill="#334155"/>
-            <path d="M86 108 H94.5 L94.5 113.5 H85.5 C85.5 110.5, 86 108, 86 108 Z" fill="#00e5ff"/>
-            <path d="M97.5 108 H106 L106.5 113.5 H97.5 Z" fill="#00e5ff"/>
+            <path d="M86 108 H94.5 L94.5 113.5 H85.5 C85.5 110.5, 86 108, 86 108 Z" fill="#5A9BF6"/>
+            <path d="M97.5 108 H106 L106.5 113.5 H97.5 Z" fill="#5A9BF6"/>
             <!-- Pets cozily sheltered under the umbrella -->
             ${buildCalicoCatSvg(57, 114, 'rain')}
             ${buildShihTzuSvg(151, 114, 'rain')}
@@ -574,19 +574,19 @@
         cls: 'scene-mild',
         tip: 'Clima ideal',
         svg: `<svg class="weather-char-svg" viewBox="0 0 220 124" preserveAspectRatio="xMidYMax meet" fill="none">
-          <ellipse cx="110" cy="116" rx="98" ry="6.5" fill="rgba(0,229,255,0.1)"/>
+          <ellipse cx="110" cy="116" rx="98" ry="6.5" fill="rgba(90,155,246,0.12)"/>
           <g class="anim-float">
             <path d="M194 34H156a8 8 0 0 1-1-15.8A10 10 0 0 1 174 16a7 7 0 0 1 20 18z" fill="#cbd5e1" fill-opacity="0.18" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="1.4"/>
             <path d="M74 28H46a6 6 0 0 1-.8-11.9A8 8 0 0 1 60 15a5.5 5.5 0 0 1 14 13z" fill="#cbd5e1" fill-opacity="0.13"/>
           </g>
           ${personFace(108, 47, false, false)}
-          <!-- Crisp white tee + cyan overshirt -->
-          <rect x="94" y="62" width="28" height="35" rx="9" fill="#00e5ff" fill-opacity="0.86"/>
-          <rect x="102.5" y="62" width="11" height="35" fill="#f8fafc" opacity="0.92"/>
+          <!-- Crisp white tee + steel cobalt overshirt -->
+          <rect x="94" y="62" width="28" height="35" rx="9" fill="#5A9BF6" fill-opacity="0.86"/>
+          <rect x="102.5" y="62" width="11" height="35" fill="#E6E8ED" opacity="0.92"/>
           <!-- Left arm relaxed, right arm waving -->
-          <path d="M94 67 L84 82" stroke="#0891b2" stroke-width="4.6" stroke-linecap="round"/>
+          <path d="M94 67 L84 82" stroke="#4486E4" stroke-width="4.6" stroke-linecap="round"/>
           <circle cx="83.5" cy="82.5" r="2.2" fill="#fbd3b6"/>
-          <path d="M122 67 L133 56" stroke="#0891b2" stroke-width="4.6" stroke-linecap="round"/>
+          <path d="M122 67 L133 56" stroke="#4486E4" stroke-width="4.6" stroke-linecap="round"/>
           <circle cx="134" cy="55" r="2.4" fill="#fbd3b6"/>
           <!-- Jeans & sneakers -->
           <rect x="98" y="97" width="7.8" height="12" rx="2.5" fill="#1e293b"/>
@@ -922,7 +922,7 @@
       if (subBtn) {
         subBtn.classList.toggle('on', mdShowSubs);
         const subCnt = (ctx && ctx.summary) ? extractSummarySubsCount(ctx.summary) : 0;
-        subBtn.textContent = subCnt > 0 ? `🔄 Cambios (${subCnt})` : '🔄 Cambios';
+        subBtn.textContent = subCnt > 0 ? `Cambios (${subCnt})` : 'Cambios';
       }
     }
 
@@ -1055,12 +1055,12 @@
       let html = items.map(x => x.html).join('');
 
       if (mdShowSubs && ctx.summaryLoading) {
-        html += '<div style="font-size:11px; color:var(--muted); text-align:center; padding:6px;">Cargando sustituciones...</div>';
+        html += '<div class="sk-stack"><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       } else if (!items.length) {
         const msg = (!ctx.isLive && !ctx.isPost)
           ? 'El partido aún no comenzó'
           : (!mdShowSubs && totalSubsInSummary > 0
-              ? 'Sin goles ni tarjetas (activá 🔄 Cambios para ver sustituciones)'
+              ? 'Sin goles ni tarjetas (activá Cambios para ver sustituciones)'
               : 'Sin goles, tarjetas ni sustituciones registradas en ESPN');
         html = `<div class="md-empty-msg">${msg}</div>`;
       }
@@ -1068,7 +1068,7 @@
     }
 
     function renderMatchStatsHtml(ctx) {
-      if (ctx.summaryLoading) return '<div class="md-empty-msg">Cargando estadísticas...</div>';
+      if (ctx.summaryLoading) return '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       if (!ctx.summary) {
         return `<div class="md-empty-msg">${ctx.isLive || ctx.isPost ? 'No hay estadísticas disponibles para este partido' : 'Las estadísticas estarán disponibles cuando comience el partido'}</div>`;
       }
@@ -1234,7 +1234,7 @@
     }
 
     function renderMatchLineupsHtml(ctx) {
-      if (ctx.summaryLoading) return '<div class="md-empty-msg">Cargando alineaciones...</div>';
+      if (ctx.summaryLoading) return '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       if (!ctx.summary) {
         return `<div class="md-empty-msg">${ctx.isLive || ctx.isPost ? 'Alineaciones no disponibles para este partido' : 'Las alineaciones suelen publicarse cerca del inicio'}</div>`;
       }
@@ -1384,7 +1384,7 @@
       const scoreObj = buildScoreDigitsHtml(home, away, isLive, isPost);
       const clkObj = formatDetailClockBadge(ev, st, isLive, isPost);
       const delBtnHtml = canDelete
-        ? `<button class="md-del-btn" onclick="deleteFromDetailModal()">🗑 Eliminar</button>`
+        ? `<button class="md-del-btn" onclick="deleteFromDetailModal()">Eliminar</button>`
         : '';
 
       document.getElementById('mdBody').innerHTML = `
@@ -1402,10 +1402,10 @@
         </div>
         <div class="md-bottom-bar">
           <div class="md-toolbar">
-            <button class="md-tab-btn active" data-view="events" onclick="setMatchDetailView('events')">⚽ Eventos</button>
-            <button class="md-tab-btn" data-view="stats" onclick="setMatchDetailView('stats')">📊 Estadísticas</button>
-            <button class="md-tab-btn" data-view="lineups" onclick="setMatchDetailView('lineups')">👥 Alineaciones</button>
-            <button class="md-sub-toggle${mdShowSubs ? ' on' : ''}" id="mdSubToggleBtn" onclick="toggleMatchSubs()">🔄 Cambios</button>
+            <button class="md-tab-btn active" data-view="events" onclick="setMatchDetailView('events')">Eventos</button>
+            <button class="md-tab-btn" data-view="stats" onclick="setMatchDetailView('stats')">Estadísticas</button>
+            <button class="md-tab-btn" data-view="lineups" onclick="setMatchDetailView('lineups')">Alineaciones</button>
+            <button class="md-sub-toggle${mdShowSubs ? ' on' : ''}" id="mdSubToggleBtn" onclick="toggleMatchSubs()">Cambios</button>
           </div>
           ${delBtnHtml}
         </div>`;
@@ -1815,7 +1815,7 @@
       }
       btn.style.display = 'inline-flex';
       btn.classList.toggle('on', active);
-      btn.textContent = active ? '🔔 Activo' : '🔔 Alertas';
+      btn.textContent = active ? 'Activo' : 'Alertas';
     }
 
     function toggleWatchMatch(item) {
@@ -1849,7 +1849,7 @@
         seedWatchedSnapshot(item);
         syncMdWatchBtnUI();
         if (lastWidgetsData) renderFutbolSection(lastWidgetsData);
-        showToast('🔔 Notificaciones especiales activadas');
+        showToast('Notificaciones especiales activadas', 'success');
       }
       return true;
     }
@@ -2149,7 +2149,7 @@
       const fx = document.getElementById('goalFx');
 
       banner.classList.remove('theme-boca', 'theme-smt', 'theme-arg');
-      let colors = ['#00e676', '#a7f3d0'];
+      let colors = ['#5A9BF6', '#4DB388'];
       if (theme === 'boca') {
         banner.classList.add('theme-boca');
         pill.textContent = '💙💛 ¡GOOOL DE BOCA!';
@@ -2856,7 +2856,7 @@
           if (autoStadiumTriggeredIds.has(item.id)) return;
           if (!isConfiguredFavMatch(item.ev)) return;
           autoStadiumTriggeredIds.add(item.id);
-          showToast('\u{1F3DF}\uFE0F Modo Estadio automático activado');
+          showToast('Modo Estadio automático activado');
           openStadiumById(item.id);
         });
       });
@@ -3647,10 +3647,10 @@
       const seasonTag = new Date().getFullYear();
       return `<div class="bracket-wrap">
         <div class="bk-head">
-          <span class="bk-title">🏆 ELIMINATORIAS · ${escMd(meta.name.toUpperCase())}</span>
+          <span class="bk-title">ELIMINATORIAS · ${escMd(meta.name.toUpperCase())}</span>
           <div class="bk-toggle">
-            <button class="bk-tog-btn active" onclick="setFixtureView('bracket')">🏆 Llaves</button>
-            <button class="bk-tog-btn" onclick="setFixtureView('list')">📋 Lista</button>
+            <button class="bk-tog-btn active" onclick="setFixtureView('bracket')">Llaves</button>
+            <button class="bk-tog-btn" onclick="setFixtureView('list')">Lista</button>
           </div>
         </div>
         <div class="bk-scroll">
@@ -3722,8 +3722,8 @@
       const toggleHdr = bracket ? `<div class="bk-head" style="margin-bottom:6px;">
         <span class="bk-title" style="color:var(--muted);">PARTIDOS · ${escMd(meta.name.toUpperCase())}</span>
         <div class="bk-toggle">
-          <button class="bk-tog-btn" onclick="setFixtureView('bracket')">🏆 Llaves</button>
-          <button class="bk-tog-btn active" onclick="setFixtureView('list')">📋 Lista</button>
+          <button class="bk-tog-btn" onclick="setFixtureView('bracket')">Llaves</button>
+          <button class="bk-tog-btn active" onclick="setFixtureView('list')">Lista</button>
         </div>
       </div>` : '';
 
@@ -3811,7 +3811,7 @@
       let bodyHtml = '';
 
       if (!data) {
-        bodyHtml = '<div style="text-align:center; color:var(--muted); padding:32px; font-size:13px;">Cargando datos del torneo...</div>';
+        bodyHtml = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       } else if (!data.ok) {
         bodyHtml = '<div style="text-align:center; color:var(--red); padding:32px; font-size:13px;">No se pudieron cargar los datos de este torneo.</div>';
       } else {

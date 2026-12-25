@@ -265,7 +265,7 @@
       if (tokInp) tokInp.value = getApiToken();
       if (st) {
         st.textContent = pcOfflineMode ? 'PC APAGADA (Modo autónomo)' : 'LIVE · Conectado a la PC';
-        st.style.color = pcOfflineMode ? '#94a3b8' : '#00e676';
+        st.style.color = pcOfflineMode ? '#94a3b8' : '#4DB388';
       }
       modal.classList.add('open');
     }
@@ -323,14 +323,14 @@
         } else {
           if (st) {
             st.textContent = 'No se encontró la PC encendida';
-            st.style.color = '#fbbf24';
+            st.style.color = '#D49B4B';
           }
           showToast('No se encontró la PC en la red');
         }
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '🔍 Buscar PC automáticamente';
+          btn.textContent = 'Buscar PC automáticamente';
         }
       }
     }
@@ -385,29 +385,36 @@
     document.body.dataset.page = '0';
 
     const THEME_SVG_PALETTES = {
-      oled:    { fps: '#00e676', gpu: '#00e5ff', cpu: '#9d7bff' },
-      amber:   { fps: '#ffb300', gpu: '#ff6b2b', cpu: '#38bdf8' },
-      crimson: { fps: '#ff2e55', gpu: '#ff5c72', cpu: '#cbd5e1' }
+      slate:   { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
+      oled:    { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
+      amber:   { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' },
+      crimson: { fps: '#5A9BF6', gpu: '#5A9BF6', cpu: '#5A9BF6' }
     };
 
     function applyTheme(themeId) {
-      const t = THEME_SVG_PALETTES[themeId] ? themeId : 'oled';
+      const t = 'slate';
       if (t === appliedTheme) return;
       appliedTheme = t;
       document.body.setAttribute('data-theme', t);
       const pal = THEME_SVG_PALETTES[t];
       const setSvgColor = (lineId, gradId, gridId, hex) => {
         const line = document.getElementById(lineId);
-        if (line) line.setAttribute('stroke', hex);
+        if (line) {
+          line.setAttribute('stroke', hex);
+          line.setAttribute('stroke-width', '1.75');
+        }
         const grad = document.getElementById(gradId);
         if (grad) {
           const stops = grad.querySelectorAll('stop');
-          stops.forEach(s => s.setAttribute('stop-color', hex));
+          stops.forEach((s, idx) => {
+            s.setAttribute('stop-color', hex);
+            s.setAttribute('stop-opacity', idx === 0 ? '0.16' : '0.01');
+          });
         }
         const grid = document.getElementById(gridId);
         if (grid) {
           const p = grid.querySelector('path');
-          if (p) { p.setAttribute('stroke', hex); p.setAttribute('stroke-opacity', '0.16'); }
+          if (p) { p.setAttribute('stroke', '#2A2F3A'); p.setAttribute('stroke-opacity', '0.6'); }
         }
       };
       setSvgColor('fpsLine', 'fpsGrad', 'gridFps', pal.fps);
@@ -591,12 +598,18 @@
       }
     } catch (e) {}
 
-    function showToast(msg) {
+    function showToast(msg, type) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
+      el.classList.remove('toast-success', 'toast-warn', 'toast-error');
+      const t = String(type || 'info').toLowerCase();
+      if (t === 'success' || t === 'warn' || t === 'error') {
+        el.classList.add('toast-' + t);
+      }
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      toastTimer = setTimeout(() => el.classList.remove('show'), t === 'error' ? 4500 : 2400);
     }
 
     function flashBtn(el) {
@@ -882,7 +895,7 @@
       const list = document.getElementById('audioList');
       if (!list) return;
       if (!silent) {
-        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando dispositivos...</div>';
+        list.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       }
       try {
         const res = await apiFetch('/api/audio/devices', { cache: 'no-store' });
@@ -952,7 +965,7 @@
       if (!list) return;
       if (silent && mixerDraggingProc) return;
       if (!silent) {
-        list.innerHTML = '<div style="font-size:13px; color:var(--muted); text-align:center; padding:14px;">Cargando sesiones...</div>';
+        list.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div></div>';
       }
       try {
         const res = await apiFetch('/api/audio/sessions', { cache: 'no-store' });
@@ -1337,7 +1350,7 @@
       el.dataset.lastKey = key;
       const idleCls = mbps < 0.01 ? ' idle' : '';
       const upCls = isUp ? ' up' : '';
-      const barBg = isUp ? 'linear-gradient(90deg, #00e5ff, #38bdf8)' : 'linear-gradient(90deg, #00e676, #34d399)';
+      const barBg = '#5A9BF6';
       el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${arrow}</strong> RED</span><span class="net-val${upCls}${idleCls}">${txt}</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${pct}%; background:${barBg};"></div></div>`;
     }
 
@@ -1359,7 +1372,7 @@
       const isWarn = !isCrit && (usedPct >= 75 || free < 30);
       const lvlCls = isCrit ? ' crit' : (isWarn ? ' warn' : '');
       const freeStyle = isCrit ? ' style="color:var(--red);"' : (isWarn ? ' style="color:var(--amber);"' : '');
-      const barBg = isCrit ? 'var(--red)' : (isWarn ? 'var(--amber)' : 'linear-gradient(90deg, #00e5ff, #38bdf8)');
+      const barBg = isCrit ? '#E57B84' : (isWarn ? '#D49B4B' : '#5A9BF6');
       el.innerHTML = `<div class="disk-top"><span class="disk-label"><strong>${label}</strong> <span${freeStyle}>${free} GB lib.</span></span><span class="disk-used${lvlCls}">${usedPct}%</span></div><div class="disk-bar-track"><div class="disk-bar-fill" style="width:${usedPct}%; background:${barBg};"></div></div>`;
     }
 
@@ -1826,7 +1839,7 @@
           const ctx = c.getContext('2d');
           ctx.drawImage(img, 0, 0, 24, 24);
           const data = ctx.getImageData(0, 0, 24, 24).data;
-          let bestR = 56, bestG = 189, bestB = 248, bestScore = -1;
+          let bestR = 90, bestG = 155, bestB = 246, bestScore = -1;
           let sumR = 0, sumG = 0, sumB = 0, weightSum = 0;
           for (let i = 0; i < data.length; i += 4) {
             const a = data[i + 3];
@@ -1852,8 +1865,8 @@
           g = Math.min(255, Math.round(g * boost));
           b = Math.min(255, Math.round(b * boost));
           btn.style.setProperty('--swgoh-accent', `rgb(${r}, ${g}, ${b})`);
-          btn.style.setProperty('--swgoh-bg', `rgba(${r}, ${g}, ${b}, 0.24)`);
-          btn.style.setProperty('--swgoh-glow', `rgba(${r}, ${g}, ${b}, 0.48)`);
+          btn.style.setProperty('--swgoh-bg', `rgba(${r}, ${g}, ${b}, 0.10)`);
+          btn.style.setProperty('--swgoh-glow', `rgba(${r}, ${g}, ${b}, 0.14)`);
         } catch (e) {}
       }
       if (img.complete && img.naturalWidth > 0) applyColor();
