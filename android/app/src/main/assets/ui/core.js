@@ -2153,6 +2153,11 @@
         // Live theme & customization prefs sync from PCMonitor desktop window
         if (d.theme) applyTheme(d.theme);
         if (d.prefs && typeof applyServerPrefs === 'function') applyServerPrefs(d.prefs);
+        if (d.prefs && d.prefs.voice && typeof applyServerVoiceConfig === 'function') {
+          applyServerVoiceConfig(d.prefs.voice);
+        } else if (d.config && d.config.voice && typeof applyServerVoiceConfig === 'function') {
+          applyServerVoiceConfig(d.config.voice);
+        }
         if (typeof updateDemoBadge === 'function') updateDemoBadge(!!d.demoMode);
         if (typeof trackPostGameSession === 'function') trackPostGameSession(d);
         if (typeof checkHardwareAlerts === 'function') checkHardwareAlerts(d);

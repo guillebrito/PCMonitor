@@ -1352,6 +1352,16 @@ namespace PCMonitor
                     }
                     g.DrawArc(pen, r.X + 6, r.Y + 12, 4, 3, 0, 180);
                 }
+                else if (k == "voice")
+                {
+                    using (GraphicsPath mic = ThemeHelper.CreateRoundedRect(new Rectangle(r.X + 5, r.Y + 1, 6, 9), 3))
+                    {
+                        g.DrawPath(pen, mic);
+                    }
+                    g.DrawArc(pen, r.X + 3, r.Y + 4, 10, 8, 0, 180);
+                    g.DrawLine(pen, r.X + 8, r.Y + 12, r.X + 8, r.Y + 14);
+                    g.DrawLine(pen, r.X + 5, r.Y + 14, r.X + 11, r.Y + 14);
+                }
                 else if (k == "demo")
                 {
                     g.DrawEllipse(pen, r.X + 1, r.Y + 1, 14, 14);

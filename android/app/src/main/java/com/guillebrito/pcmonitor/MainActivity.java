@@ -1,5 +1,6 @@
 package com.guillebrito.pcmonitor;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
@@ -8,13 +9,19 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.View;
@@ -37,16 +44,27 @@ import java.util.Collections;
 /**
  * Fullscreen OLED WebView host for PCMonitor.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
 
     private static final String ASSET_ORIGIN = "appassets.androidplatform.net";
     private static final String START_URL = "http://appassets.androidplatform.net/assets/index.html";
     private static final String PREFS_NAME = "pcmonitor_prefs";
     private static final String KEY_SAVED_SCREEN_TIMEOUT = "saved_screen_off_timeout_ms";
+    private static final int REQ_RECORD_AUDIO = 4102;
+    private static final long PROX_MIN_WAVE_MS = 40L;
+    private static final long PROX_MAX_WAVE_MS = 950L;
+    private static final long PROX_COOLDOWN_MS = 1800L;
 
     private WebView webView;
     private PCMonitorBridge bridge;
     private WebViewAssetLoader assetLoader;
+    private SensorManager sensorManager;
+    private Sensor proximitySensor;
+    private boolean proximityRegistered = false;
+    private boolean proxIsNear = false;
+    private long proxNearStartMs = 0L;
+    private long proxLastTriggerMs = 0L;
+    private String pendingVoiceSource = "manual";
     private boolean batteryReceiverRegistered = false;
     private boolean powerReceiverRegistered = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -134,6 +152,13 @@ public class MainActivity extends Activity {
 
         bridge = new PCMonitorBridge(this, webView);
         bridge.applySavedBrightness();
+        try {
+            sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            if (sensorManager != null) {
+                proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+            }
+        } catch (Exception ignored) {
+        }
         String initAutoIr = handleTvAutoIrIntent(getIntent());
         if ("off".equalsIgnoreCase(initAutoIr) || "suppress".equalsIgnoreCase(initAutoIr)) {
             suppressNextResumeWake = true;
@@ -291,6 +316,7 @@ public class MainActivity extends Activity {
                     bridge.notifyUsbConnection(true, 0);
                 }
                 applyImmersiveFullscreen();
+                syncProximitySensor();
             }
         });
 
@@ -354,6 +380,7 @@ public class MainActivity extends Activity {
                 bridge.applySavedBrightness();
                 bridge.notifyStandbyBlackout(false);
             }
+            syncProximitySensor();
         }
     }
 
@@ -369,6 +396,7 @@ public class MainActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         if (!isResumed && !isScreenInteractive()) return;
         inStandbyBlackout = true;
+        unregisterProximitySensor();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         try {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -511,11 +539,16 @@ public class MainActivity extends Activity {
                 bridge.pushBatteryToWebView(sticky);
             }
         }
+        syncProximitySensor();
     }
 
     @Override
     protected void onPause() {
         isResumed = false;
+        unregisterProximitySensor();
+        if (bridge != null) {
+            bridge.stopVoiceCommand();
+        }
         if (!isScreenInteractive()) {
             mainHandler.removeCallbacks(disconnectSleepRunnable);
             sleepScheduled = false;
@@ -545,8 +578,145 @@ public class MainActivity extends Activity {
         }
     }
 
+    public void syncProximitySensor() {
+        boolean shouldRegister = isResumed
+                && !isFinishing()
+                && !isDestroyed()
+                && isScreenInteractive()
+                && !inStandbyBlackout
+                && bridge != null
+                && bridge.isVoiceProximityEnabled()
+                && sensorManager != null
+                && proximitySensor != null;
+        if (shouldRegister) {
+            if (!proximityRegistered) {
+                proxIsNear = false;
+                proxNearStartMs = 0L;
+                try {
+                    proximityRegistered = sensorManager.registerListener(
+                            this, proximitySensor, SensorManager.SENSOR_DELAY_UI);
+                } catch (Exception ignored) {
+                    proximityRegistered = false;
+                }
+            }
+        } else {
+            unregisterProximitySensor();
+        }
+    }
+
+    private void unregisterProximitySensor() {
+        if (proximityRegistered && sensorManager != null) {
+            try {
+                sensorManager.unregisterListener(this);
+            } catch (Exception ignored) {
+            }
+        }
+        proximityRegistered = false;
+        proxIsNear = false;
+        proxNearStartMs = 0L;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event == null || event.sensor == null || event.sensor.getType() != Sensor.TYPE_PROXIMITY) {
+            return;
+        }
+        if (event.values == null || event.values.length == 0) {
+            return;
+        }
+        float dist = event.values[0];
+        float maxRange = event.sensor.getMaximumRange();
+        boolean near;
+        if (maxRange > 0f) {
+            near = dist < Math.min(maxRange, 3.0f);
+        } else {
+            near = (dist == 0f);
+        }
+
+        long now = SystemClock.elapsedRealtime();
+        if (near) {
+            if (!proxIsNear) {
+                proxIsNear = true;
+                proxNearStartMs = now;
+            }
+            return;
+        }
+
+        if (proxIsNear) {
+            long elapsed = now - proxNearStartMs;
+            proxIsNear = false;
+            proxNearStartMs = 0L;
+            if (elapsed >= PROX_MIN_WAVE_MS
+                    && elapsed <= PROX_MAX_WAVE_MS
+                    && (now - proxLastTriggerMs) >= PROX_COOLDOWN_MS
+                    && !inStandbyBlackout
+                    && bridge != null
+                    && !bridge.isVoiceListening()) {
+                proxLastTriggerMs = now;
+                bridge.startVoiceCommand("proximity");
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        // No-op
+    }
+
+    public void requestRecordAudioPermission(final String pendingSource) {
+        final String src = (pendingSource != null && !pendingSource.trim().isEmpty())
+                ? pendingSource.trim()
+                : "manual";
+        pendingVoiceSource = src;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            if (bridge != null) {
+                bridge.startVoiceCommand(src);
+            }
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed()) return;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    if (bridge != null) {
+                        bridge.startVoiceCommand(src);
+                    }
+                } else {
+                    try {
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+                    } catch (Exception ignored) {
+                        if (bridge != null) {
+                            bridge.notifyVoiceError("Permiso de micrófono denegado", src);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_RECORD_AUDIO) {
+            boolean granted = grantResults != null
+                    && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                if (bridge != null) {
+                    bridge.startVoiceCommand(pendingVoiceSource);
+                }
+            } else {
+                if (bridge != null) {
+                    bridge.notifyVoiceError("Permiso de micrófono denegado", pendingVoiceSource);
+                }
+            }
+        }
+    }
+
     @Override
     protected void onDestroy() {
+        unregisterProximitySensor();
         mainHandler.removeCallbacks(disconnectSleepRunnable);
         mainHandler.removeCallbacks(restoreTimeoutRunnable);
         restoreScreenOffTimeout();
@@ -566,6 +736,7 @@ public class MainActivity extends Activity {
             powerReceiverRegistered = false;
         }
         if (bridge != null) {
+            bridge.stopVoiceCommand();
             bridge.shutdown();
         }
         if (webView != null) {

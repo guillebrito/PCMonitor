@@ -2614,7 +2614,9 @@
       GEO_CACHE_KEY,
       GAMES_FAV_KEY,
       AC_STATE_KEY,
-      'pcmon_player_collapsed_v1'
+      'pcmon_player_collapsed_v1',
+      'pcmon_voice_proximity_v1',
+      'pcmon_voice_doubletap_v1'
     ];
     const PREFS_UPDATED_AT_KEY = 'pcmon_prefs_updated_at';
     let prefsBackupLoadedOnce = false;
@@ -2719,6 +2721,7 @@
                 if (gm && gm.classList.contains('open')) renderGamesView();
               }
               if (typeof syncPlayerCollapsedFromStorage === 'function') syncPlayerCollapsedFromStorage();
+              if (typeof syncVoiceTriggersFromStorage === 'function') syncVoiceTriggersFromStorage();
               if (typeof syncMdWatchBtnUI === 'function') syncMdWatchBtnUI();
               if (typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
                 renderFutbolSection(lastWidgetsData);

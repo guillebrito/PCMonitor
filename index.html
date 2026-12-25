@@ -27,6 +27,19 @@
   </div>
 
   <div class="fs-hint" id="fsHint">Tocá cualquier parte para pantalla completa</div>
+  <div class="voice-overlay" id="voiceOverlay" aria-live="polite" role="status">
+    <div class="voice-pill-row">
+      <span class="voice-dot" id="voiceDot"></span>
+      <div class="voice-text-col">
+        <div class="voice-status" id="voiceStatus">Escuchando...</div>
+        <div class="voice-transcript" id="voiceTranscript"></div>
+      </div>
+      <button type="button" class="voice-cancel-btn" id="voiceCancelBtn" onclick="cancelVoiceOverlay()" aria-label="Cancelar voz">Cancelar</button>
+    </div>
+    <div class="voice-danger-bar" id="voiceDangerBar">
+      <div class="voice-danger-fill" id="voiceDangerFill"></div>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
   <div class="goal-banner" id="goalBanner" onclick="closeGoalAlert()">
     <div class="goal-fx" id="goalFx"></div>
@@ -1184,5 +1197,6 @@
 <script src="/ui/core.js"></script>
 <script src="/ui/futbol.js"></script>
 <script src="/ui/modals.js"></script>
+<script src="/ui/voice.js"></script>
 </body>
 </html>

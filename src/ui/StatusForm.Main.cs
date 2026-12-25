@@ -120,11 +120,13 @@ namespace PCMonitor
             BuildViewWeatherAndFootball(TopTabPanels[2]);
             BuildViewHwAlerts(TopTabPanels[3]);
             BuildTabDemo(TopTabPanels[4]);
+            BuildVoiceTab(TopTabPanels[5]);
 
             LoadButtonsFromConfig();
             LoadRulesFromConfig();
             LoadTeamsUi();
             LoadHwAlertsUi();
+            LoadVoiceUi();
 
             SelectTopTab(0);
             ApplyFormTheme(Program.CurrentTheme);
@@ -192,6 +194,11 @@ namespace PCMonitor
             if (keyData == (Keys.Control | Keys.D5) || keyData == (Keys.Control | Keys.NumPad5))
             {
                 SelectTopTab(4);
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.D6) || keyData == (Keys.Control | Keys.NumPad6))
+            {
+                SelectTopTab(5);
                 return true;
             }
             if (keyData == (Keys.Control | Keys.S))
@@ -380,14 +387,14 @@ namespace PCMonitor
             SidebarPanel.Controls.Add(SidebarTopDivider);
             DividerPanels.Add(SidebarTopDivider);
 
-            // 5 navigation items (36px tall, 8px gap)
-            string[] labels = new string[] { "Estado", "Botonera", "Clima y Fútbol", "Alertas HW", "Simulador Demo" };
-            string[] icons = new string[] { "status", "deck", "weather", "alerts", "demo" };
-            NavItems = new NavItemButton[5];
-            TopTabPanels = new Panel[5];
+            // 6 navigation items (36px tall, 8px gap)
+            string[] labels = new string[] { "Estado", "Botonera", "Clima y Fútbol", "Alertas HW", "Simulador Demo", "Voz" };
+            string[] icons = new string[] { "status", "deck", "weather", "alerts", "demo", "voice" };
+            NavItems = new NavItemButton[6];
+            TopTabPanels = new Panel[6];
 
             int navY = 110;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 int idx = i;
                 NavItemButton item = new NavItemButton();
@@ -941,6 +948,7 @@ namespace PCMonitor
             ApplyCustomDirtyBarTheme();
             UpdateColorSwatchPreview();
             ApplyDemoTheme();
+            ApplyVoiceTheme();
 
             if (Ctx != null) Ctx.SyncMenuTheme(Palette.Id);
             this.Invalidate(true);

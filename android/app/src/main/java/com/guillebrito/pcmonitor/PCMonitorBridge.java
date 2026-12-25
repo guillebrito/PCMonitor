@@ -1,5 +1,6 @@
 package com.guillebrito.pcmonitor;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -8,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.hardware.ConsumerIrManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -17,6 +19,7 @@ import android.net.Network;
 import android.net.RouteInfo;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -26,10 +29,14 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -71,6 +78,8 @@ public class PCMonitorBridge {
     private static final String KEY_DISCONNECT_SLEEP = "disconnect_sleep_sec";
     private static final String KEY_TV_AUTO_OFF_PENDING_WAKE = "tv_auto_off_pending_wake";
     private static final String KEY_TV_SUPPRESS_OFF = "tv_suppress_off_until_reconnect";
+    private static final String KEY_VOICE_PROXIMITY = "voice_proximity_enabled";
+    private static final String KEY_VOICE_DOUBLE_TAP = "voice_doubletap_enabled";
     static final String KEY_AC_TIMER_TRIGGER = "ac_timer_trigger_ms";
     static final String KEY_AC_TIMER_ACTION = "ac_timer_action";
     static final String KEY_AC_TIMER_MODE = "ac_timer_mode";
@@ -115,6 +124,10 @@ public class PCMonitorBridge {
     private final Object irAutoLock = new Object();
     private String lastAutoIrAction = "";
     private long lastAutoIrElapsedMs = 0L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private SpeechRecognizer speechRecognizer;
+    private volatile boolean voiceListening = false;
+    private volatile String activeVoiceSource = "";
     private volatile boolean destroyed = false;
     private volatile boolean flashlightOn = false;
     private boolean tvIrToggle = false;
@@ -158,6 +171,17 @@ public class PCMonitorBridge {
 
     public void shutdown() {
         destroyed = true;
+        voiceListening = false;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            destroySpeechRecognizerInternal();
+        } else {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    destroySpeechRecognizerInternal();
+                }
+            });
+        }
         if (torchCallbackRegistered && cameraManager != null) {
             try {
                 cameraManager.unregisterTorchCallback(torchCallback);
@@ -1310,5 +1334,269 @@ public class PCMonitorBridge {
     private static String quoteJs(String s) {
         String quoted = JSONObject.quote(s != null ? s : "");
         return quoted.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+    }
+
+    private static String jsonEscape(String s) {
+        return quoteJs(s);
+    }
+
+    boolean isVoiceProximityEnabled() {
+        return prefs.getBoolean(KEY_VOICE_PROXIMITY, true);
+    }
+
+    boolean isVoiceListening() {
+        return voiceListening;
+    }
+
+    void notifyVoiceError(String message, String source) {
+        emitVoiceState("error", message, "[]", source);
+    }
+
+    private void emitVoiceState(String state, String text, String candidatesJsonArray, String source) {
+        if (destroyed) return;
+        String cands = (candidatesJsonArray != null && !candidatesJsonArray.isEmpty()) ? candidatesJsonArray : "[]";
+        postJs("if(window.__onVoiceState)window.__onVoiceState("
+                + jsonEscape(state) + ","
+                + jsonEscape(text) + ","
+                + cands + ","
+                + jsonEscape(source) + ");");
+    }
+
+    private void destroySpeechRecognizerInternal() {
+        SpeechRecognizer sr = speechRecognizer;
+        speechRecognizer = null;
+        if (sr != null) {
+            try {
+                sr.cancel();
+            } catch (Exception ignored) {
+            }
+            try {
+                sr.destroy();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private static String mapVoiceError(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_NO_MATCH:
+                return "No se entendió el comando";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                return "No se escuchó voz";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                return "Sin conexión para reconocimiento de voz";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                return "Falta permiso de micrófono";
+            case SpeechRecognizer.ERROR_AUDIO:
+                return "Error de micrófono";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                return "Reconocedor de voz ocupado";
+            case SpeechRecognizer.ERROR_SERVER:
+                return "Error del servicio de voz";
+            case SpeechRecognizer.ERROR_CLIENT:
+                return "Reconocimiento cancelado";
+            default:
+                return "Error de reconocimiento de voz";
+        }
+    }
+
+    @JavascriptInterface
+    public boolean isVoiceAvailable() {
+        try {
+            return SpeechRecognizer.isRecognitionAvailable(appContext);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void setVoiceTriggers(boolean proximityEnabled, boolean doubleTapEnabled) {
+        prefs.edit()
+                .putBoolean(KEY_VOICE_PROXIMITY, proximityEnabled)
+                .putBoolean(KEY_VOICE_DOUBLE_TAP, doubleTapEnabled)
+                .apply();
+        if (destroyed || activity == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || activity.isFinishing()) return;
+                if (activity instanceof MainActivity) {
+                    ((MainActivity) activity).syncProximitySensor();
+                }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public String getVoiceTriggersJson() {
+        boolean prox = isVoiceProximityEnabled();
+        boolean dbl = prefs.getBoolean(KEY_VOICE_DOUBLE_TAP, true);
+        return "{\"proximity\":" + prox + ",\"doubleTap\":" + dbl + "}";
+    }
+
+    @JavascriptInterface
+    public boolean startVoiceCommand(String source) {
+        final String src = (source != null && !source.trim().isEmpty()) ? source.trim() : "manual";
+        if (destroyed) return false;
+        if (!isVoiceAvailable()) {
+            emitVoiceState("error", "Reconocimiento de voz no disponible", "[]", src);
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).requestRecordAudioPermission(src);
+            } else {
+                emitVoiceState("error", "Falta permiso de micrófono", "[]", src);
+            }
+            return false;
+        }
+
+        Runnable startTask = new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed) return;
+                destroySpeechRecognizerInternal();
+                activeVoiceSource = src;
+                voiceListening = true;
+                final SpeechRecognizer sr;
+                try {
+                    sr = SpeechRecognizer.createSpeechRecognizer(appContext);
+                } catch (Exception e) {
+                    voiceListening = false;
+                    emitVoiceState("error", "No se pudo iniciar el micrófono", "[]", src);
+                    return;
+                }
+                speechRecognizer = sr;
+                sr.setRecognitionListener(new RecognitionListener() {
+                    @Override
+                    public void onReadyForSpeech(Bundle params) {
+                        if (destroyed || sr != speechRecognizer) return;
+                        emitVoiceState("listening", "", "[]", activeVoiceSource);
+                    }
+
+                    @Override
+                    public void onBeginningOfSpeech() {
+                    }
+
+                    @Override
+                    public void onRmsChanged(float rmsdB) {
+                    }
+
+                    @Override
+                    public void onBufferReceived(byte[] buffer) {
+                    }
+
+                    @Override
+                    public void onEndOfSpeech() {
+                    }
+
+                    @Override
+                    public void onError(int error) {
+                        if (destroyed || sr != speechRecognizer) return;
+                        String s = activeVoiceSource;
+                        voiceListening = false;
+                        destroySpeechRecognizerInternal();
+                        emitVoiceState("error", mapVoiceError(error), "[]", s);
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        if (destroyed || sr != speechRecognizer) return;
+                        String s = activeVoiceSource;
+                        ArrayList<String> matches = (results != null)
+                                ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        JSONArray arr = new JSONArray();
+                        String top = "";
+                        if (matches != null) {
+                            for (int i = 0; i < matches.size() && arr.length() < 4; i++) {
+                                String item = matches.get(i);
+                                if (item == null) continue;
+                                String trimmed = item.trim();
+                                if (trimmed.isEmpty()) continue;
+                                if (top.isEmpty()) top = trimmed;
+                                arr.put(trimmed);
+                            }
+                        }
+                        voiceListening = false;
+                        destroySpeechRecognizerInternal();
+                        if (top.isEmpty()) {
+                            emitVoiceState("error", "No se entendió el comando", "[]", s);
+                        } else {
+                            String arrJson = arr.toString()
+                                    .replace("\u2028", "\\u2028")
+                                    .replace("\u2029", "\\u2029");
+                            emitVoiceState("result", top, arrJson, s);
+                        }
+                    }
+
+                    @Override
+                    public void onPartialResults(Bundle partialResults) {
+                        if (destroyed || sr != speechRecognizer) return;
+                        ArrayList<String> matches = (partialResults != null)
+                                ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        if (matches != null && !matches.isEmpty()) {
+                            String first = matches.get(0);
+                            if (first != null && !first.trim().isEmpty()) {
+                                emitVoiceState("partial", first.trim(), "[]", activeVoiceSource);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onEvent(int eventType, Bundle params) {
+                    }
+                });
+
+                vibrate("low20");
+
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L);
+
+                try {
+                    sr.startListening(intent);
+                } catch (Exception e) {
+                    voiceListening = false;
+                    destroySpeechRecognizerInternal();
+                    emitVoiceState("error", "Error al iniciar reconocimiento de voz", "[]", src);
+                }
+            }
+        };
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            startTask.run();
+        } else {
+            mainHandler.post(startTask);
+        }
+        return true;
+    }
+
+    @JavascriptInterface
+    public void stopVoiceCommand() {
+        Runnable stopTask = new Runnable() {
+            @Override
+            public void run() {
+                String s = activeVoiceSource;
+                voiceListening = false;
+                destroySpeechRecognizerInternal();
+                if (!destroyed) {
+                    emitVoiceState("idle", "", "[]", s);
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            stopTask.run();
+        } else {
+            mainHandler.post(stopTask);
+        }
     }
 }

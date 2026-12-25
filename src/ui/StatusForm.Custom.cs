@@ -164,7 +164,7 @@ namespace PCMonitor
         // ==================== UNIFIED DIRTY API ====================
         public bool HasUnsavedChanges()
         {
-            return DeckDirty || WeatherFootballDirty || HwAlertsDirty;
+            return DeckDirty || WeatherFootballDirty || HwAlertsDirty || VoiceDirty;
         }
 
         public void SaveActiveDirtyView()
@@ -184,9 +184,15 @@ namespace PCMonitor
                 SaveHwAlertsToConfig();
                 return;
             }
+            if (ActiveTopTab == 5 && VoiceDirty)
+            {
+                SaveVoiceToConfig();
+                return;
+            }
             if (DeckDirty) SaveButtonsToConfig();
             else if (WeatherFootballDirty) SaveWeatherAndFootballToConfig();
             else if (HwAlertsDirty) SaveHwAlertsToConfig();
+            else if (VoiceDirty) SaveVoiceToConfig();
         }
 
         private bool SaveAllDirtyViews()
@@ -206,6 +212,11 @@ namespace PCMonitor
                 SelectTopTab(3);
                 return false;
             }
+            if (VoiceDirty && !SaveVoiceToConfig())
+            {
+                SelectTopTab(5);
+                return false;
+            }
             return true;
         }
 
@@ -214,6 +225,7 @@ namespace PCMonitor
             if (DeckDirty) DiscardDeckChanges();
             if (WeatherFootballDirty) DiscardWeatherFootballChanges();
             if (HwAlertsDirty) DiscardHwAlertsChanges();
+            if (VoiceDirty) DiscardVoiceChanges();
         }
 
         private void BuildDirtyBar(Control parent, out CardPanel bar, out Label lbl, out FlatButton discardBtn, out FlatButton saveBtn, EventHandler onDiscard, EventHandler onSave)

@@ -52,6 +52,10 @@ namespace PCMonitor
         public static int GpuTempAlertC = 85;
         public static int DiskLowAlertGB = 15;
 
+        // Voice commands triggers (Phase 1A)
+        public static bool VoiceProximityEnabled = true;
+        public static bool VoiceDoubleTapEnabled = true;
+
         public class CustomButtonConfig
         {
             public string Id;
@@ -327,6 +331,9 @@ namespace PCMonitor
                 int dAlert = ExtractJsonInt(json, "diskLowAlertGB", DiskLowAlertGB);
                 if (dAlert >= 1 && dAlert <= 500) DiskLowAlertGB = dAlert;
 
+                VoiceProximityEnabled = ExtractJsonBool(json, "voiceProximityEnabled", true);
+                VoiceDoubleTapEnabled = ExtractJsonBool(json, "voiceDoubleTapEnabled", true);
+
                 List<CustomButtonConfig> parsedButtons = ExtractCustomButtons(json);
                 if (parsedButtons != null && parsedButtons.Count > 0)
                 {
@@ -392,6 +399,8 @@ namespace PCMonitor
                     sb.AppendLine("  \"cpuTempAlertC\": " + CpuTempAlertC + ",");
                     sb.AppendLine("  \"gpuTempAlertC\": " + GpuTempAlertC + ",");
                     sb.AppendLine("  \"diskLowAlertGB\": " + DiskLowAlertGB + ",");
+                    sb.AppendLine("  \"voiceProximityEnabled\": " + (VoiceProximityEnabled ? "true" : "false") + ",");
+                    sb.AppendLine("  \"voiceDoubleTapEnabled\": " + (VoiceDoubleTapEnabled ? "true" : "false") + ",");
                     sb.AppendLine("  \"specialRules\": {");
                     sb.AppendLine("    \"stremioAutoAudio\": " + (StremioAutoAudio ? "true" : "false") + ",");
                     sb.AppendLine("    \"stremioMonitor2Fullscreen\": " + (StremioMonitor2Fullscreen ? "true" : "false") + ",");
@@ -516,6 +525,10 @@ namespace PCMonitor
             sb.Append("\"cpuTempC\":").Append(CpuTempAlertC).Append(",");
             sb.Append("\"gpuTempC\":").Append(GpuTempAlertC).Append(",");
             sb.Append("\"diskLowGB\":").Append(DiskLowAlertGB);
+            sb.Append("},");
+            sb.Append("\"voice\":{");
+            sb.Append("\"proximity\":").Append(VoiceProximityEnabled ? "true" : "false").Append(",");
+            sb.Append("\"doubleTap\":").Append(VoiceDoubleTapEnabled ? "true" : "false");
             sb.Append("},");
             sb.Append("\"demoMode\":").Append(DemoSimulator.Enabled ? "true" : "false").Append(",");
             sb.Append("\"specialRules\":{");

@@ -33,6 +33,18 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 - Chips de **canales de voz frecuentes** para entrar directo sin abrir Discord.
 - Control de volumen de salida, entrada y **volumen individual por participante**.
 
+### 🎙️ Comandos de Voz (Fase 1A)
+- **Activación rápida sin menú:** pasá la mano frente al **sensor de proximidad** del celular o hacé **doble toque** en cualquier barra de sección (`Rendimiento`, `GPU`, `CPU`, `Accesos Rápidos`, `Clima`, etc.).
+- **Comandos soportados (es-AR):**
+  - **Aire acondicionado (IR):** encender/apagar, temperatura (`16–30°C`), subir/bajar, modos (*frío, calor, seco, ventilador, auto*), velocidad, *turbo/swing/luz/sueño* y temporizador.
+  - **TV Philips (IR):** encender/apagar, volumen, mute, canales, HDMI/fuente, menú/inicio, info y atrás.
+  - **Apps, Juegos y Botonera:** abrir apps integradas, cualquier botón personalizado por su nombre, el lanzador de juegos o un juego instalado, capturas, recorte, portapapeles y escritorio.
+  - **Audio, Música y Discord:** volumen de PC exacto o relativo, mute, cambio de salida de audio, reproducción multimedia, mute de mic, ensordecer, salir de voz y acceso rápido a hubs.
+  - **Fútbol, Clima y Pantallas:** cambiar de pantalla, consultar pronóstico, ver partidos o abrir Modo Estadio de tu equipo favorito.
+  - **Celular y Energía PC:** linterna, pantalla apagada, modo noche, brillo, bloquear PC, y **suspender / reiniciar / apagar con confirmación de seguridad (5 s para cancelar)**.
+- **Modo autónomo:** los comandos de **Aire, TV, Clima, Fútbol, pantallas y celular** funcionan incluso con la **PC apagada**.
+- **Configuración y guía:** activá o desactivá cada disparador y consultá la lista completa de frases desde la pestaña **Voz** (`Ctrl+6`) en la app de PC.
+
 ### 🌤️ Reloj, Clima, Fútbol y Modo Cine PiP
 - Hora, pronóstico por hora/diario, resultados de fútbol (calendario completo de **Los más grandes** como Boca, San Martín de Tucumán, Inter Miami, etc.), torneos y **Modo Estadio OLED**. Todas las reglas (alertas automáticas de goles, inicio/tiempos, rojas, amarillas, resultado final, festejo de campeón, salto automático a Fútbol, vibración y Modo Estadio) se aplican a cada equipo favorito y se activan o desactivan individualmente desde la app de PC.
 - **Modo autónomo:** cuando la PC está apagada, tu escritorio sigue teniendo reloj, clima, fútbol y control IR.
@@ -40,7 +52,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 
 ### ⚡ Diseñado para vivir en tu escritorio
 - Conexión estable y automática por **USB / ADB** (también funciona por Wi-Fi o desde Chrome como PWA).
-- **Panel de control de escritorio rediseñado:** ventana redimensionable con barra lateral, **3 temas sincronizados PC ↔ celular** (**Matte Slate** técnico con Steel Cobalt, **Moss Carbon** equilibrado en verde salvia y **Midnight Stealth** ultra oscuro nocturno — cambiables desde *Estado* o el menú de la bandeja), barra unificada de cambios sin guardar, atajos (`Ctrl+1..5`, `Ctrl+S`, `Esc`) y **editor visual de Botonera espejo del celular** (`Expandida 4×3` / `Contraída 6×3`) con **arrastrar y soltar (drag-and-drop)** directo para reordenar botones.
+- **Panel de control de escritorio rediseñado:** ventana redimensionable con barra lateral, **3 temas sincronizados PC ↔ celular** (**Matte Slate** técnico con Steel Cobalt, **Moss Carbon** equilibrado en verde salvia y **Midnight Stealth** ultra oscuro nocturno — cambiables desde *Estado* o el menú de la bandeja), barra unificada de cambios sin guardar, atajos (`Ctrl+1..6`, `Ctrl+S`, `Esc`) y **editor visual de Botonera espejo del celular** (`Expandida 4×3` / `Contraída 6×3`) con **arrastrar y soltar (drag-and-drop)** directo para reordenar botones.
 - Encendido y apagado automático de pantalla al conectar/desconectar la PC.
 - **Modo Demo** integrado y respaldo automático de preferencias.
 

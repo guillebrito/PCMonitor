@@ -175,6 +175,7 @@ if ($Apk -or $Install) {
         & $Adb @AdbArgs install -r $ApkPath
         if ($LASTEXITCODE -ne 0) { throw 'Error instalando APK via ADB' }
         try { & $Adb @AdbArgs shell appops set com.guillebrito.pcmonitor WRITE_SETTINGS allow 2>$null } catch { }
+        try { & $Adb @AdbArgs shell pm grant com.guillebrito.pcmonitor android.permission.RECORD_AUDIO 2>$null } catch { }
         & $Adb @AdbArgs shell am force-stop com.guillebrito.pcmonitor
         & $Adb @AdbArgs shell am start -n com.guillebrito.pcmonitor/.MainActivity
         Write-Host 'OK -> APK instalado y abierto' -ForegroundColor Green
