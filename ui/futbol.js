@@ -1662,7 +1662,68 @@
       } catch (e) {}
     }
 
-    // ---- Configurable default alert teams (prefs.alertTeams -> localStorage pcmon_alert_teams) ----
+    // ---- Configurable rules for "Los más grandes" (prefs.favFootballRules -> localStorage pcmon_fav_rules_v1) ----
+    const FAV_RULES_KEY = 'pcmon_fav_rules_v1';
+    const DEFAULT_FAV_RULES = {
+      autoAlerts: true,
+      goals: true,
+      kickoff: true,
+      redCards: true,
+      yellowCards: true,
+      finalOverlay: true,
+      championOverlay: true,
+      goalJumpScreen: true,
+      vibration: true,
+      autoStadium: false
+    };
+    function loadFavFootballRules() {
+      const merged = Object.assign({}, DEFAULT_FAV_RULES);
+      try {
+        const raw = localStorage.getItem(FAV_RULES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(DEFAULT_FAV_RULES).forEach(k => {
+              if (typeof parsed[k] === 'boolean') merged[k] = parsed[k];
+            });
+          }
+        }
+      } catch (e) {}
+      return merged;
+    }
+    let favFootballRules = loadFavFootballRules();
+    function saveFavFootballRules() {
+      try { localStorage.setItem(FAV_RULES_KEY, JSON.stringify(favFootballRules)); } catch (e) {}
+    }
+    function footballVibrate(level, pattern) {
+      if (!favFootballRules.vibration) return;
+      nativeVibrate(level, pattern);
+    }
+
+    function teamMatchesFavNorm(teamId, teamNameNorm, favNorm) {
+      if (!favNorm) return false;
+      const id = String(teamId || '');
+      const nm = String(teamNameNorm || '');
+      if (favNorm.includes('boca') && id === '5') return true;
+      if (favNorm.includes('san martin') && favNorm.includes('tucum')) {
+        if (id === '17814' || /san martin.*tucum|san martin\s*\(t\)/.test(nm)) return true;
+      }
+      if (favNorm.includes('inter miami') && id === '20232') return true;
+      if (favNorm === 'argentina' && id === '202') return true;
+      if (favNorm.includes('river') && id === '16') return true;
+      if (favNorm.includes('independiente') && id === '11') return true;
+      if (favNorm.includes('racing') && id === '15') return true;
+      if (favNorm.includes('san lorenzo') && id === '18') return true;
+      if ((favNorm.includes('atletico tucuman') || favNorm.includes('atl tucuman')) && id === '10481') return true;
+      if (favNorm.includes('real madrid') && id === '86') return true;
+      if (favNorm.includes('barcelona') && id === '83') return true;
+      if ((favNorm === 'brasil' || favNorm === 'brazil') && id === '205') return true;
+      if ((favNorm === 'espana' || favNorm === 'spain') && id === '164') return true;
+      if (favNorm.length >= 3 && nm && (nm === favNorm || nm.includes(favNorm))) return true;
+      return false;
+    }
+
+    // ---- Configurable default alert teams (always synced from "Los más grandes") ----
     const ALERT_TEAMS_KEY = 'pcmon_alert_teams';
     const DEFAULT_ALERT_TEAMS = ['Boca Juniors', 'San Martín de Tucumán', 'Argentina'];
     function loadAlertTeams() {
@@ -1677,24 +1738,19 @@
     }
     let alertTeamsList = loadAlertTeams();
     function evMatchesTeamList(ev, rawList) {
-      const norm = (rawList || []).map(t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()).filter(Boolean);
+      const norm = (rawList || []).map(t => normTeamText(t)).filter(Boolean);
       if (!norm.length) return false;
       const comp = ev && ev.competitions && ev.competitions[0];
       if (!comp || !Array.isArray(comp.competitors)) return false;
       return comp.competitors.some(c => {
         const id = c && c.team && String(c.team.id || '');
-        const nm = String((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-        return norm.some(fav => {
-          if (fav.includes('boca') && id === '5') return true;
-          if (fav.includes('san martin') && fav.includes('tucum') && id === '17814') return true;
-          if (fav === 'argentina' && id === '202') return true;
-          if (fav.includes('san martin') && fav.includes('tucum') && /san martin.*tucum|san martin\s*\(t\)/.test(nm)) return true;
-          return fav.length >= 3 && !!nm && (nm === fav || nm.includes(fav));
-        });
+        const nm = normTeamText((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '');
+        return norm.some(fav => teamMatchesFavNorm(id, nm, fav));
       });
     }
     function isDefaultWatchedMatch(ev) {
-      return evMatchesTeamList(ev, alertTeamsList);
+      if (!favFootballRules.autoAlerts) return false;
+      return isConfiguredFavMatch(ev);
     }
 
     function detectSpecialMatchTeam(ev) {
@@ -1703,15 +1759,27 @@
       if (comps.length < 2) return null;
       const home = comps.find(c => c.homeAway === 'home') || comps[0];
       const away = comps.find(c => c.homeAway === 'away') || comps[1];
-      const checkComp = (cm, isHome) => {
+      const checkNamed = (cm, isHome) => {
         const tm = (cm && cm.team) || {};
         const t = detectSpecialTeamTheme(tm.id, tm.shortDisplayName || tm.displayName);
         if (t !== 'default') {
-          return { theme: t, teamComp: cm, oppComp: isHome ? away : home, isHome: isHome };
+          return { theme: t, teamComp: cm, oppComp: isHome ? away : home, isHome: isHome, teamName: tm.shortDisplayName || tm.displayName || '' };
         }
         return null;
       };
-      return checkComp(home, true) || checkComp(away, false);
+      const named = checkNamed(home, true) || checkNamed(away, false);
+      if (named) return named;
+
+      const checkFav = (cm, isHome) => {
+        const tm = (cm && cm.team) || {};
+        const id = String(tm.id || '');
+        const nm = normTeamText(tm.displayName || tm.shortDisplayName || '');
+        if (configuredFavTeamsNorm.some(fav => teamMatchesFavNorm(id, nm, fav))) {
+          return { theme: 'fav', teamComp: cm, oppComp: isHome ? away : home, isHome: isHome, teamName: tm.shortDisplayName || tm.displayName || 'Favorito' };
+        }
+        return null;
+      };
+      return checkFav(home, true) || checkFav(away, false);
     }
 
     function isMatchWatched(id, ev) {
@@ -1890,10 +1958,10 @@
       document.getElementById('smSub').textContent = opts.subTxt || '';
 
       b.classList.add('show');
-      if (kind === 'goal') nativeVibrate('special_goal', [440]);
-      else if (kind === 'yellow') nativeVibrate('special_yellow', [85]);
-      else if (kind === 'red') nativeVibrate('special_red', [90, 90, 90]);
-      else if (kind === 'kickoff') nativeVibrate('special_kickoff', [75]);
+      if (kind === 'goal') footballVibrate('special_goal', [440]);
+      else if (kind === 'yellow') footballVibrate('special_yellow', [85]);
+      else if (kind === 'red') footballVibrate('special_red', [90, 90, 90]);
+      else if (kind === 'kickoff') footballVibrate('special_kickoff', [75]);
 
       clearTimeout(specialAlertTimer);
       const dur = (kind === 'goal' || kind === 'red') ? 10500 : 7500;
@@ -1957,7 +2025,7 @@
       const motifEl = document.getElementById('mfMotif');
 
       if (cardEl) {
-        cardEl.classList.remove('mf-theme-boca', 'mf-theme-smt', 'mf-theme-arg', 'mf-res-win', 'mf-res-draw', 'mf-res-loss');
+        cardEl.classList.remove('mf-theme-boca', 'mf-theme-smt', 'mf-theme-arg', 'mf-theme-miami', 'mf-theme-fav', 'mf-res-win', 'mf-res-draw', 'mf-res-loss');
       }
 
       const fav = detectSpecialMatchTeam(ev);
@@ -1966,6 +2034,7 @@
         cardEl.classList.add('mf-theme-' + fav.theme, 'mf-res-' + res);
         const oppName = (fav.oppComp && fav.oppComp.team && (fav.oppComp.team.shortDisplayName || fav.oppComp.team.displayName)) || 'Rival';
         const favCrest = getCompLogo(fav.teamComp);
+        const favUp = String(fav.teamName || 'Favorito').toUpperCase();
 
         const themeCopy = {
           boca: {
@@ -1982,6 +2051,16 @@
             win:  { badge: '🇦🇷 ☀️ ¡GANÓ ARGENTINA! ☀️ 🇦🇷', title: '¡TRIUNFO ALBICELESTE!', motif: '⭐⭐⭐ ¡VAMOS ARGENTINA CARAJO!' },
             draw: { badge: '🇦🇷 EMPATE DE ARGENTINA', title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'IGUALDAD FINAL DE LA SCALONETA' },
             loss: { badge: 'FINAL DEL PARTIDO · ARGENTINA', title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'FINAL DEL ENCUENTRO · ¡VAMOS SELECCIÓN!' }
+          },
+          miami: {
+            win:  { badge: '🩷🖤 ¡GANÓ INTER MIAMI! 🩷🖤', title: '¡VICTORIA DE LAS GARZAS!', motif: '🏟️ CHASE STADIUM DE FIESTA · ¡VAMOS MIAMI!' },
+            draw: { badge: '🩷🖤 EMPATE DE INTER MIAMI', title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'SE REPARTIERON PUNTOS · ¡VAMOS INTER!' },
+            loss: { badge: 'FINAL DEL PARTIDO · INTER MIAMI', title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'A SEGUIR PELEANDO · ¡VAMOS MIAMI!' }
+          },
+          fav: {
+            win:  { badge: `⭐ ¡GANÓ ${favUp}!`, title: `¡VICTORIA DE ${favUp}!`, motif: '🏟️ FINAL DEL PARTIDO · LOS MÁS GRANDES' },
+            draw: { badge: `⭐ EMPATE DE ${favUp}`, title: `EMPATE ANTE ${oppName.toUpperCase()}`, motif: 'SE REPARTIERON PUNTOS' },
+            loss: { badge: `FINAL DEL PARTIDO · ${favUp}`, title: `DERROTA ANTE ${oppName.toUpperCase()}`, motif: 'FINAL DEL ENCUENTRO' }
           }
         };
         const cfg = themeCopy[fav.theme][res];
@@ -2079,7 +2158,7 @@
         }
         matchFinalQueue.push(item);
         syncFinalDismissText();
-        nativeVibrate('special_final', [420, 140, 460]);
+        footballVibrate('special_final', [420, 140, 460]);
         return;
       }
       currentFinalOverlayId = itemId;
@@ -2087,7 +2166,7 @@
       closeSpecialMatchAlert();
       renderMatchFinalOverlay(item);
       ov.classList.add('show');
-      nativeVibrate('special_final', [420, 140, 460]);
+      footballVibrate('special_final', [420, 140, 460]);
     }
 
     window.testSpecialAlert = function (kind) {
@@ -2141,14 +2220,14 @@
       showSpecialMatchAlert(samples[kind] || samples.goal);
     };
 
-    function showGoalAlert(teamsTxt, subTxt, theme, crestUrl) {
+    function showGoalAlert(teamsTxt, subTxt, theme, crestUrl, teamLabel) {
       const banner = document.getElementById('goalBanner');
       if (!banner) return;
       const pill = document.getElementById('goalPill');
       const crest = document.getElementById('goalCrest');
       const fx = document.getElementById('goalFx');
 
-      banner.classList.remove('theme-boca', 'theme-smt', 'theme-arg');
+      banner.classList.remove('theme-boca', 'theme-smt', 'theme-arg', 'theme-miami', 'theme-fav');
       let colors = ['#5A9BF6', '#4DB388'];
       if (theme === 'boca') {
         banner.classList.add('theme-boca');
@@ -2162,6 +2241,14 @@
         banner.classList.add('theme-arg');
         pill.textContent = '🇦🇷 ⭐⭐⭐ ¡ARGENTINA!';
         colors = ['#38bdf8', '#ffffff', '#facc15'];
+      } else if (theme === 'miami') {
+        banner.classList.add('theme-miami');
+        pill.textContent = '🩷🖤 ¡GOOOL DE INTER MIAMI!';
+        colors = ['#F472B6', '#18181B', '#FBCFE8'];
+      } else if (theme === 'fav') {
+        banner.classList.add('theme-fav');
+        pill.textContent = `⭐ ¡GOL DE ${String(teamLabel || 'FAVORITO').toUpperCase()}!`;
+        colors = ['#5A9BF6', '#93C5FD', '#E2E8F0'];
       } else {
         pill.textContent = '⚽ ¡GOL!';
       }
@@ -2195,8 +2282,8 @@
       document.getElementById('goalTeams').textContent = teamsTxt;
       document.getElementById('goalSub').textContent = subTxt;
       banner.classList.add('show');
-      if (theme === 'boca' || theme === 'arg' || theme === 'smt') {
-        nativeVibrate('goal', [90, 40, 120, 40, 160]);
+      if (theme === 'boca' || theme === 'arg' || theme === 'smt' || theme === 'miami' || theme === 'fav') {
+        footballVibrate('goal', [90, 40, 120, 40, 160]);
       }
       clearTimeout(goalTimer);
       goalTimer = setTimeout(() => banner.classList.remove('show'), theme && theme !== 'default' ? 9000 : 7500);
@@ -2224,6 +2311,7 @@
       if (id === '5' || /boca/i.test(name)) return 'boca';
       if (id === '17814' || /san mart[ií]n.*tucum|san mart[ií]n\s*\(t\)/i.test(name)) return 'smt';
       if (id === '202' || /^argentina$/i.test(name)) return 'arg';
+      if (id === '20232' || /inter miami/i.test(name)) return 'miami';
       return 'default';
     }
 
@@ -2269,7 +2357,13 @@
       const ov = document.getElementById('championOverlay');
       if (!ov || !opts) return;
       const teamName = opts.teamName || 'Campeón';
-      const theme = opts.theme || detectSpecialTeamTheme(opts.teamId, teamName);
+      let theme = opts.theme || detectSpecialTeamTheme(opts.teamId, teamName);
+      if (theme === 'default') {
+        const wNorm = normTeamText(teamName);
+        if (configuredFavTeamsNorm.some(fav => teamMatchesFavNorm(opts.teamId, wNorm, fav))) {
+          theme = 'fav';
+        }
+      }
       const trophySlug = opts.trophySlug || 'arg.1';
       const tourneyTxt = [opts.tournamentName || 'Campeón', opts.scoreLine || ''].filter(Boolean).join(' · ');
 
@@ -2289,6 +2383,16 @@
           motif: '🏟️ LA CIUDADELA DE FIESTA · ¡DALE CIRUJA CAMPEÓN! 🔥',
           colors: ['#ef4444', '#ffffff', '#fca5a5', '#f87171']
         },
+        miami: {
+          badge: '🩷🖤 ¡INTER MIAMI CAMPEÓN! 🩷🖤',
+          motif: '🏟️ ¡CAMPEÓN EN MIAMI! ⭐',
+          colors: ['#F472B6', '#18181B', '#FBCFE8', '#FFFFFF']
+        },
+        fav: {
+          badge: `⭐ ¡${String(teamName).toUpperCase()} CAMPEÓN! ⭐`,
+          motif: '🏆 ¡TU EQUIPO ES CAMPEÓN! ⭐',
+          colors: ['#5A9BF6', '#93C5FD', '#FACC15', '#FFFFFF']
+        },
         default: {
           badge: '🏆 ¡CAMPEÓN! 🏆',
           motif: '✨ NUEVO CAMPEÓN CORONADO ✨',
@@ -2297,7 +2401,7 @@
       };
       const cfg = cfgMap[theme] || cfgMap.default;
 
-      ov.classList.remove('theme-boca', 'theme-arg', 'theme-smt');
+      ov.classList.remove('theme-boca', 'theme-arg', 'theme-smt', 'theme-miami', 'theme-fav');
       if (theme !== 'default') ov.classList.add('theme-' + theme);
 
       document.getElementById('champBadge').textContent = cfg.badge;
@@ -2348,7 +2452,7 @@
       }
 
       ov.classList.add('show');
-      nativeVibrate('champion', [120, 60, 120, 60, 260, 80, 320]);
+      footballVibrate('champion', [120, 60, 120, 60, 260, 80, 320]);
       clearTimeout(championTimer);
       championTimer = setTimeout(closeChampionCelebration, theme !== 'default' ? 20000 : 15000);
     }
@@ -2442,41 +2546,62 @@
             const crestUrl = getCompLogo(scoringComp);
 
             const theme = detectSpecialTeamTheme(scId, scoringTeam);
+            const scoringIsFav = configuredFavTeamsNorm.some(fav => teamMatchesFavNorm(scId, normTeamText(scoringTeam), fav));
+            const effectiveTheme = theme !== 'default' ? theme : (scoringIsFav ? 'fav' : 'default');
             const details = Array.isArray(comp.details) ? comp.details.filter(dt => dt.scoringPlay) : [];
             const lastGoal = details.length ? details[details.length - 1] : null;
             const scorer = (lastGoal && lastGoal.athletesInvolved && lastGoal.athletesInvolved[0] && lastGoal.athletesInvolved[0].displayName) || scoringTeam;
             const min = (lastGoal && lastGoal.clock && lastGoal.clock.displayValue) || ((getEventStatus(item.ev).shortDetail) || '');
 
             if (isMatchWatched(item.id, item.ev)) {
-              const goalPill = theme === 'boca' ? '💙💛 ¡GOL DE BOCA!'
-                : (theme === 'smt' ? '❤️🤍 ¡GOL DEL SANTO!'
-                : (theme === 'arg' ? '🇦🇷 ¡GOL ARGENTINA!' : '⚽ ¡GOL!'));
-              showSpecialMatchAlert({
-                kind: 'goal',
-                pill: goalPill,
-                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
-                subTxt: `${item.tag} · ${scorer} ${min}`.trim(),
-                crestUrl: crestUrl
-              });
-            } else {
-              const goalFlavors = {
-                boca: '🏟️ LA BOMBONERA · ¡DALE BOOO!',
-                smt: '🏟️ LA CIUDADELA · ¡VAMOS CIRUJA!',
-                arg: '🏆 CAMPEONES DEL MUNDO · ¡MUCHACHOS!'
-              };
-              const flavor = goalFlavors[theme] || '';
-              const subLine = flavor ? `${flavor} · ${scorer} ${min}`.trim() : `${item.tag} · ${scorer} ${min}`.trim();
-              showGoalAlert(`${hName} ${hs} - ${as} ${aName}`, subLine, theme, crestUrl);
-
-              const matchTabs = tabsByEventId.get(item.id) || [];
-              const focusableTabs = matchTabs.filter(t => t !== 'otros');
-              if (focusableTabs.length > 0) {
+              if (favFootballRules.goals) {
+                const goalPill = theme === 'boca' ? '💙💛 ¡GOL DE BOCA!'
+                  : (theme === 'smt' ? '❤️🤍 ¡GOL DEL SANTO!'
+                  : (theme === 'arg' ? '🇦🇷 ¡GOL ARGENTINA!'
+                  : (theme === 'miami' ? '🩷🖤 ¡GOL INTER MIAMI!'
+                  : (scoringIsFav ? `⭐ ¡GOL DE ${String(scoringTeam).toUpperCase()}!` : '⚽ ¡GOL!'))));
+                showSpecialMatchAlert({
+                  kind: 'goal',
+                  pill: goalPill,
+                  teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                  subTxt: `${item.tag} · ${scorer} ${min}`.trim(),
+                  crestUrl: crestUrl
+                });
+              }
+              if (favFootballRules.goalJumpScreen) {
+                const matchTabs = tabsByEventId.get(item.id) || [];
+                const focusableTabs = matchTabs.filter(t => t !== 'otros');
                 shouldJumpScreenForGoal = true;
                 if (!browsingTorneosHere) {
-                  let chosenTab = focusableTabs[0];
-                  if (focusableTabs.includes(activeFutbolTab)) chosenTab = activeFutbolTab;
-                  else if (focusableTabs.includes('boca')) chosenTab = 'boca';
-                  goalTabToFocus = chosenTab;
+                  if (focusableTabs.includes('boca')) goalTabToFocus = 'boca';
+                  else if (focusableTabs.includes(activeFutbolTab)) goalTabToFocus = activeFutbolTab;
+                  else if (focusableTabs.length > 0) goalTabToFocus = focusableTabs[0];
+                }
+              }
+            } else {
+              if (favFootballRules.goals) {
+                const goalFlavors = {
+                  boca: '🏟️ LA BOMBONERA · ¡DALE BOOO!',
+                  smt: '🏟️ LA CIUDADELA · ¡VAMOS CIRUJA!',
+                  arg: '🏆 CAMPEONES DEL MUNDO · ¡MUCHACHOS!',
+                  miami: '🏟️ CHASE STADIUM · ¡VAMOS MIAMI!'
+                };
+                const flavor = goalFlavors[theme] || '';
+                const subLine = flavor ? `${flavor} · ${scorer} ${min}`.trim() : `${item.tag} · ${scorer} ${min}`.trim();
+                showGoalAlert(`${hName} ${hs} - ${as} ${aName}`, subLine, effectiveTheme, crestUrl, scoringTeam);
+              }
+
+              if (favFootballRules.goalJumpScreen) {
+                const matchTabs = tabsByEventId.get(item.id) || [];
+                const focusableTabs = matchTabs.filter(t => t !== 'otros');
+                if (focusableTabs.length > 0) {
+                  shouldJumpScreenForGoal = true;
+                  if (!browsingTorneosHere) {
+                    let chosenTab = focusableTabs[0];
+                    if (focusableTabs.includes(activeFutbolTab)) chosenTab = activeFutbolTab;
+                    else if (focusableTabs.includes('boca')) chosenTab = 'boca';
+                    goalTabToFocus = chosenTab;
+                  }
                 }
               }
             }
@@ -2509,50 +2634,60 @@
           const as = parseInt(getCompScore(away), 10) || 0;
 
           if (!hasPrevPhase) {
-            // Seed silently on first observation (including auto-watched Boca/SMT/Arg)
+            // Seed silently on first observation (including auto-watched favorites)
             knownWatchedPhases.set(item.id, curPhase);
           } else if (scoresBootstrapped && prevPhase !== curPhase && curState === 'in' && !goalFiredMatchIds.has(item.id)) {
             if (prevPhase === 'pre' && curPhase === '1H') {
-              showSpecialMatchAlert({
-                kind: 'kickoff',
-                pill: '🏟️ ¡ARRANCÓ!',
-                teamsTxt: `${hName} vs ${aName}`,
-                subTxt: `${item.tag} · Pitazo inicial`,
-                crestUrl: getCompLogo(home)
-              });
+              if (favFootballRules.kickoff) {
+                showSpecialMatchAlert({
+                  kind: 'kickoff',
+                  pill: '🏟️ ¡ARRANCÓ!',
+                  teamsTxt: `${hName} vs ${aName}`,
+                  subTxt: `${item.tag} · Pitazo inicial`,
+                  crestUrl: getCompLogo(home)
+                });
+              }
               seedWatchedSnapshot(item);
             } else if ((prevPhase === 'HT' || prevPhase === '1H') && curPhase === '2H') {
-              showSpecialMatchAlert({
-                kind: 'kickoff',
-                pill: '⏱️ ¡2° TIEMPO!',
-                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
-                subTxt: `${item.tag} · Comenzó el segundo tiempo`,
-                crestUrl: getCompLogo(home)
-              });
+              if (favFootballRules.kickoff) {
+                showSpecialMatchAlert({
+                  kind: 'kickoff',
+                  pill: '⏱️ ¡2° TIEMPO!',
+                  teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                  subTxt: `${item.tag} · Comenzó el segundo tiempo`,
+                  crestUrl: getCompLogo(home)
+                });
+              }
             } else if ((prevPhase === '2H' || prevPhase === 'ET_BREAK') && curPhase === 'ET1') {
-              showSpecialMatchAlert({
-                kind: 'kickoff',
-                pill: '⏱️ ¡SUPLEMENTARIO!',
-                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
-                subTxt: `${item.tag} · Inicio 1° tiempo complementario`,
-                crestUrl: getCompLogo(home)
-              });
+              if (favFootballRules.kickoff) {
+                showSpecialMatchAlert({
+                  kind: 'kickoff',
+                  pill: '⏱️ ¡SUPLEMENTARIO!',
+                  teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                  subTxt: `${item.tag} · Inicio 1° tiempo complementario`,
+                  crestUrl: getCompLogo(home)
+                });
+              }
             } else if ((prevPhase === 'ET1' || prevPhase === 'ET_HT') && curPhase === 'ET2') {
-              showSpecialMatchAlert({
-                kind: 'kickoff',
-                pill: '⏱️ ¡2° SUPLEMENTARIO!',
-                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
-                subTxt: `${item.tag} · Inicio 2° tiempo complementario`,
-                crestUrl: getCompLogo(home)
-              });
+              if (favFootballRules.kickoff) {
+                showSpecialMatchAlert({
+                  kind: 'kickoff',
+                  pill: '⏱️ ¡2° SUPLEMENTARIO!',
+                  teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                  subTxt: `${item.tag} · Inicio 2° tiempo complementario`,
+                  crestUrl: getCompLogo(home)
+                });
+              }
             } else if (curPhase === 'PEN' && prevPhase !== 'PEN') {
-              showSpecialMatchAlert({
-                kind: 'kickoff',
-                pill: '🎯 ¡PENALES!',
-                teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
-                subTxt: `${item.tag} · Definición por penales`,
-                crestUrl: getCompLogo(home)
-              });
+              if (favFootballRules.kickoff) {
+                showSpecialMatchAlert({
+                  kind: 'kickoff',
+                  pill: '🎯 ¡PENALES!',
+                  teamsTxt: `${hName} ${hs} - ${as} ${aName}`,
+                  subTxt: `${item.tag} · Definición por penales`,
+                  crestUrl: getCompLogo(home)
+                });
+              }
             }
           }
 
@@ -2569,8 +2704,9 @@
                   newCards.push(c);
                 }
               });
-              if (newCards.length > 0 && !goalFiredMatchIds.has(item.id)) {
-                const pick = newCards.find(c => c.isRed) || newCards[0];
+              const allowedCards = newCards.filter(c => c.isRed ? favFootballRules.redCards : favFootballRules.yellowCards);
+              if (allowedCards.length > 0 && !goalFiredMatchIds.has(item.id)) {
+                const pick = allowedCards.find(c => c.isRed) || allowedCards[0];
                 showSpecialMatchAlert({
                   kind: pick.isRed ? 'red' : 'yellow',
                   pill: pick.isRed ? '🟥 ¡ROJA!' : '🟨 AMARILLA',
@@ -2587,7 +2723,9 @@
             finalShownIds.add(item.id);
             if (!isTitleFinal) {
               celebratedChampIds.add(item.id);
-              enqueueMatchFinalOverlay(item);
+              if (favFootballRules.finalOverlay) {
+                enqueueMatchFinalOverlay(item);
+              }
             }
             watchedMatchIds.delete(String(item.id));
             knownWatchedCardKeys.delete(item.id);
@@ -2597,7 +2735,7 @@
         }
         if (curState !== 'post') knownWatchedPhases.set(item.id, curPhase);
 
-        if (scoresBootstrapped && prevState === 'in' && curState === 'post' && !celebratedChampIds.has(item.id) && isTitleFinalEvent(item.ev, item.tag)) {
+        if (favFootballRules.championOverlay && scoresBootstrapped && prevState === 'in' && curState === 'post' && !celebratedChampIds.has(item.id) && isTitleFinalEvent(item.ev, item.tag)) {
           const comp = item.ev.competitions && item.ev.competitions[0];
           const comps = comp && Array.isArray(comp.competitors) ? comp.competitors : [];
           if (comps.length >= 2) {
@@ -2680,6 +2818,9 @@
       'conmebol.sudamericana': 'SUDAMERICANA',
       'conmebol.recopa': 'RECOPA',
       'fifa.cwc': 'MUNDIAL CL.',
+      'usa.1': 'MLS',
+      'concacaf.champions': 'CONCACAF',
+      'concacaf.leagues.cup': 'LEAGUES CUP',
       'club.friendly': 'AMISTOSO',
       'fifa.friendly': 'AMISTOSO'
     };
@@ -2818,7 +2959,27 @@
           }
         }
       }
-      if (typeof prefs.autoStadiumFavorites === 'boolean') autoStadiumFavoritesOn = prefs.autoStadiumFavorites;
+      if (prefs.favFootballRules && typeof prefs.favFootballRules === 'object') {
+        const prevAutoAlerts = favFootballRules.autoAlerts;
+        let rulesChanged = false;
+        Object.keys(DEFAULT_FAV_RULES).forEach(k => {
+          if (typeof prefs.favFootballRules[k] === 'boolean' && favFootballRules[k] !== prefs.favFootballRules[k]) {
+            favFootballRules[k] = prefs.favFootballRules[k];
+            rulesChanged = true;
+          }
+        });
+        if (rulesChanged) saveFavFootballRules();
+        autoStadiumFavoritesOn = !!favFootballRules.autoStadium;
+        if (favFootballRules.autoAlerts !== prevAutoAlerts && typeof lastWidgetsData !== 'undefined' && lastWidgetsData && typeof renderFutbolSection === 'function') {
+          renderFutbolSection(lastWidgetsData);
+        }
+      } else if (typeof prefs.autoStadiumFavorites === 'boolean') {
+        autoStadiumFavoritesOn = prefs.autoStadiumFavorites;
+        if (favFootballRules.autoStadium !== prefs.autoStadiumFavorites) {
+          favFootballRules.autoStadium = prefs.autoStadiumFavorites;
+          saveFavFootballRules();
+        }
+      }
       if (prefs.hwAlerts && typeof prefs.hwAlerts === 'object') hwAlertCfg = prefs.hwAlerts;
       if (!prefs.weatherAuto && prefs.weatherCity) {
         try {
@@ -2845,7 +3006,7 @@
     let hwAlertCfg = null;
     const autoStadiumTriggeredIds = new Set();
     function checkAutoStadiumFavorites(w) {
-      if (!autoStadiumFavoritesOn || !w || typeof openStadiumById !== 'function') return;
+      if (!(autoStadiumFavoritesOn || favFootballRules.autoStadium) || !w || typeof openStadiumById !== 'function') return;
       if (typeof stadiumMatchId !== 'undefined' && stadiumMatchId) return;
       FUTBOL_TAB_ORDER.forEach(tab => {
         if (stadiumMatchId) return;
@@ -2869,14 +3030,7 @@
       return comp.competitors.some(c => {
         const id = c && c.team && String(c.team.id || '');
         const nm = normTeamText((c && c.team && (c.team.displayName || c.team.shortDisplayName)) || '');
-        return configuredFavTeamsNorm.some(fav => {
-          if (fav.includes('boca') && id === '5') return true;
-          if ((fav.includes('san martin') && fav.includes('tucum')) && id === '17814') return true;
-          if (fav === 'argentina' && id === '202') return true;
-          if (fav === 'san martin de tucuman' && /san martin.*tucum|san martin\s*\(t\)/.test(nm)) return true;
-          if (fav.length >= 3 && nm && (nm === fav || nm.includes(fav))) return true;
-          return false;
-        });
+        return configuredFavTeamsNorm.some(fav => teamMatchesFavNorm(id, nm, fav));
       });
     }
 
@@ -2967,12 +3121,12 @@
               if (needArg1 && !isArg1TeamMatch(ev, arg1Set) && !(tab === 'boca' && isConfiguredFavMatch(ev))) return;
               if (filterFn && !filterFn(ev)) return;
               if (isCanceledOrInvalidMatch(ev)) return;
-              if ((tab === 'arg' || tab === 'boca') && group.tag !== 'LPF' && group.tag !== 'BOCA' && group.tag !== 'SAN MARTÍN' && isStaleCupArchiveMatch(ev)) return;
+              if ((tab === 'arg' || tab === 'boca') && group.tag !== 'LPF' && group.tag !== 'BOCA' && group.tag !== 'SAN MARTÍN' && group.tag !== 'FAV' && isStaleCupArchiveMatch(ev)) return;
               const id = String(ev.id || (ev.date + '_' + (ev.name || '')));
               if (seenIds.has(id)) return;
               seenIds.add(id);
               let tag = group.tag;
-              if (tag === 'AUTO') {
+              if (tag === 'AUTO' || tag === 'FAV') {
                 tag = deriveAutoLeagueTag(ev);
               } else if ((tag === 'BOCA' || tag === 'SAN MARTÍN') && ev.league && ev.league.abbreviation) {
                 tag = ev.league.slug === 'arg.2' ? 'PRIMERA NAC.' : ev.league.abbreviation.toUpperCase();
@@ -4266,6 +4420,7 @@
       bocaAllFixtures: null,
       smtArg2Schedule: null,
       smtAllFixtures: null,
+      extraFavSchedules: [],
       selSlugs: ['fifa.world', 'conmebol.america', 'fifa.worldq.conmebol', 'fifa.worldq.uefa', 'uefa.nations', 'uefa.euro', 'fifa.friendly'],
       selTags:  ['MUNDIAL', 'COPA AMÉRICA', 'ELIM. SUD.', 'ELIM. UEFA', 'NATIONS', 'EUROCOPA', 'AMISTOSO'],
       selData:  [null, null, null, null, null, null, null],
@@ -4406,7 +4561,7 @@
             { tag: 'PRIMERA NAC.', data: s.arg2Board },
             { tag: 'SAN MARTÍN', data: s.smtAllFixtures },
             { tag: 'PRIMERA NAC.', data: s.smtArg2Schedule }
-          ],
+          ].concat(Array.isArray(s.extraFavSchedules) ? s.extraFavSchedules : []),
           selecciones: s.selSlugs.map((_, i) => ({ tag: s.selTags[i], data: s.selData[i] })).concat(s.selHistory),
           europa: s.eurSlugs.map((_, i) => ({ tag: s.eurTags[i], data: s.eurData[i] })).concat(s.eurHistory),
           otros: s.otrosSlugs.map((_, i) => ({ tag: s.otrosTags[i], data: s.otrosData[i] })).concat(s.otrosHistory)
@@ -4426,6 +4581,39 @@
       if (bFix) s.bocaAllFixtures = bFix;
       if (sArg2) s.smtArg2Schedule = sArg2;
       if (sFix) s.smtAllFixtures = sFix;
+
+      const extraFavSpecs = [];
+      const seenFavIds = new Set();
+      const pushFavSpec = (lg, id) => { if (!seenFavIds.has(id)) { seenFavIds.add(id); extraFavSpecs.push({ lg, id }); } };
+      (configuredFavTeamsNorm || []).forEach(key => {
+        if (!key || key.length < 3) return;
+        if (key.includes('boca') || (key.includes('san martin') && key.includes('tucum'))) return;
+        if (key.includes('inter miami')) pushFavSpec('usa.1', '20232');
+        else if (key.includes('river')) pushFavSpec('arg.1', '16');
+        else if (key.includes('independiente')) pushFavSpec('arg.1', '11');
+        else if (key.includes('racing')) pushFavSpec('arg.1', '15');
+        else if (key.includes('san lorenzo')) pushFavSpec('arg.1', '18');
+        else if (key.includes('atletico tucuman') || key.includes('atl tucuman')) pushFavSpec('arg.1', '10481');
+        else if (key.includes('real madrid')) pushFavSpec('esp.1', '86');
+        else if (key.includes('barcelona')) pushFavSpec('esp.1', '83');
+        else if (key === 'argentina') pushFavSpec('all', '202');
+        else if (key === 'brasil' || key === 'brazil') pushFavSpec('all', '205');
+        else if (key === 'espana' || key === 'spain') pushFavSpec('all', '164');
+      });
+      if (extraFavSpecs.length) {
+        const favUrls = [];
+        extraFavSpecs.forEach(sp => {
+          favUrls.push(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${sp.id}/schedule?fixture=true`);
+          if (sp.lg && sp.lg !== 'all') {
+            favUrls.push(`https://site.api.espn.com/apis/site/v2/sports/soccer/${sp.lg}/teams/${sp.id}/schedule`);
+          }
+        });
+        const favRes = await mapLimit(favUrls, 4, u => safeNativeJson(u));
+        const nextExtra = favRes.filter(d => d && Array.isArray(d.events) && d.events.length).map(d => ({ tag: 'FAV', data: d }));
+        if (nextExtra.length) s.extraFavSchedules = nextExtra;
+      } else {
+        s.extraFavSchedules = [];
+      }
 
       const histTasks = [];
       const pastCounts =   [6, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2];

@@ -39,6 +39,15 @@ namespace PCMonitor
 
         // 15-feature round preferences & hardware alerts
         public static bool AutoStadiumFavorites = false;
+        public static bool FavAutoAlerts = true;
+        public static bool FavAlertGoals = true;
+        public static bool FavAlertKickoff = true;
+        public static bool FavAlertRedCards = true;
+        public static bool FavAlertYellowCards = true;
+        public static bool FavFinalOverlay = true;
+        public static bool FavChampionOverlay = true;
+        public static bool FavGoalJumpScreen = true;
+        public static bool FavAlertVibration = true;
         public static string AlertTeams = "Boca Juniors,San Martín de Tucumán,Argentina";
         public static bool HwAlertsEnabled = true;
         public static int CpuTempAlertC = 85;
@@ -319,6 +328,15 @@ namespace PCMonitor
                 DiscordDeckMigrated = ExtractJsonBool(json, "discordDeckMigrated", false);
 
                 AutoStadiumFavorites = ExtractJsonBool(json, "autoStadiumFavorites", AutoStadiumFavorites);
+                FavAutoAlerts = ExtractJsonBool(json, "favAutoAlerts", FavAutoAlerts);
+                FavAlertGoals = ExtractJsonBool(json, "favAlertGoals", FavAlertGoals);
+                FavAlertKickoff = ExtractJsonBool(json, "favAlertKickoff", FavAlertKickoff);
+                FavAlertRedCards = ExtractJsonBool(json, "favAlertRedCards", FavAlertRedCards);
+                FavAlertYellowCards = ExtractJsonBool(json, "favAlertYellowCards", FavAlertYellowCards);
+                FavFinalOverlay = ExtractJsonBool(json, "favFinalOverlay", FavFinalOverlay);
+                FavChampionOverlay = ExtractJsonBool(json, "favChampionOverlay", FavChampionOverlay);
+                FavGoalJumpScreen = ExtractJsonBool(json, "favGoalJumpScreen", FavGoalJumpScreen);
+                FavAlertVibration = ExtractJsonBool(json, "favAlertVibration", FavAlertVibration);
                 s = ExtractJsonString(json, "alertTeams");
                 if (s != null) AlertTeams = s.Trim();
                 HwAlertsEnabled = ExtractJsonBool(json, "hwAlertsEnabled", HwAlertsEnabled);
@@ -409,7 +427,18 @@ namespace PCMonitor
                     sb.AppendLine("  \"demoMode\": " + (DemoMode ? "true" : "false") + ",");
                     sb.AppendLine("  \"discordDeckMigrated\": " + (DiscordDeckMigrated ? "true" : "false") + ",");
                     sb.AppendLine("  \"autoStadiumFavorites\": " + (AutoStadiumFavorites ? "true" : "false") + ",");
-                    sb.AppendLine("  \"alertTeams\": \"" + Program.Esc(AlertTeams) + "\",");
+                    sb.AppendLine("  \"alertTeams\": \"" + Program.Esc(FavoriteTeams) + "\",");
+                    sb.AppendLine("  \"favFootballRules\": {");
+                    sb.AppendLine("    \"favAutoAlerts\": " + (FavAutoAlerts ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favAlertGoals\": " + (FavAlertGoals ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favAlertKickoff\": " + (FavAlertKickoff ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favAlertRedCards\": " + (FavAlertRedCards ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favAlertYellowCards\": " + (FavAlertYellowCards ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favFinalOverlay\": " + (FavFinalOverlay ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favChampionOverlay\": " + (FavChampionOverlay ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favGoalJumpScreen\": " + (FavGoalJumpScreen ? "true" : "false") + ",");
+                    sb.AppendLine("    \"favAlertVibration\": " + (FavAlertVibration ? "true" : "false"));
+                    sb.AppendLine("  },");
                     sb.AppendLine("  \"hwAlertsEnabled\": " + (HwAlertsEnabled ? "true" : "false") + ",");
                     sb.AppendLine("  \"cpuTempAlertC\": " + CpuTempAlertC + ",");
                     sb.AppendLine("  \"gpuTempAlertC\": " + GpuTempAlertC + ",");
@@ -482,7 +511,7 @@ namespace PCMonitor
 
         public static string[] GetAlertTeamsList()
         {
-            return SplitTeamsList(AlertTeams);
+            return FavAutoAlerts ? GetFavoriteTeamsList() : new string[0];
         }
 
         public static string BuildClientConfigJson()
@@ -496,6 +525,18 @@ namespace PCMonitor
             sb.Append("\"weatherAuto\":").Append(WeatherAuto ? "true" : "false").Append(",");
             sb.Append("\"disconnectSleepSeconds\":").Append(DisconnectSleepSeconds).Append(",");
             sb.Append("\"autoStadiumFavorites\":").Append(AutoStadiumFavorites ? "true" : "false").Append(",");
+            sb.Append("\"favFootballRules\":{");
+            sb.Append("\"autoAlerts\":").Append(FavAutoAlerts ? "true" : "false").Append(",");
+            sb.Append("\"goals\":").Append(FavAlertGoals ? "true" : "false").Append(",");
+            sb.Append("\"kickoff\":").Append(FavAlertKickoff ? "true" : "false").Append(",");
+            sb.Append("\"redCards\":").Append(FavAlertRedCards ? "true" : "false").Append(",");
+            sb.Append("\"yellowCards\":").Append(FavAlertYellowCards ? "true" : "false").Append(",");
+            sb.Append("\"finalOverlay\":").Append(FavFinalOverlay ? "true" : "false").Append(",");
+            sb.Append("\"championOverlay\":").Append(FavChampionOverlay ? "true" : "false").Append(",");
+            sb.Append("\"goalJumpScreen\":").Append(FavGoalJumpScreen ? "true" : "false").Append(",");
+            sb.Append("\"vibration\":").Append(FavAlertVibration ? "true" : "false").Append(",");
+            sb.Append("\"autoStadium\":").Append(AutoStadiumFavorites ? "true" : "false");
+            sb.Append("},");
             sb.Append("\"favoriteTeams\":[");
             for (int i = 0; i < teams.Length; i++)
             {

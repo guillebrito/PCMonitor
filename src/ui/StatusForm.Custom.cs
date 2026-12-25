@@ -95,10 +95,19 @@ namespace PCMonitor
         private Label ExtraTeamsLbl;
         private FlatInputHost ExtraTeamsHost;
         private TextBox ExtraTeamsBox;
-        private Label AlertTeamsLbl;
-        private FlatInputHost AlertTeamsHost;
-        private TextBox AlertTeamsBox;
+        private CardPanel FootballRulesCard;
+        private Label FootballRulesHintLbl;
+        private FlatToggle FavAutoAlertsToggle;
+        private FlatToggle FavAlertGoalsToggle;
+        private FlatToggle FavAlertKickoffToggle;
+        private FlatToggle FavAlertRedCardsToggle;
+        private FlatToggle FavAlertYellowCardsToggle;
+        private FlatToggle FavFinalOverlayToggle;
+        private FlatToggle FavChampionOverlayToggle;
+        private FlatToggle FavGoalJumpScreenToggle;
+        private FlatToggle FavAlertVibrationToggle;
         private FlatToggle AutoStadiumToggle;
+        private Panel WfBottomSpacer;
         private Label TeamsFeedbackLbl;
 
         private string SelectedCityName = "";
@@ -1381,7 +1390,7 @@ namespace PCMonitor
             WeatherCard.Controls.Add(CityResultsCombo);
 
             // Fútbol card
-            FootballCard = MakeCard(panel, 28, 280, 740, 358, "Fútbol — Equipos favoritos y alertas", false);
+            FootballCard = MakeCard(panel, 28, 280, 740, 268, "Fútbol — Los más grandes", false);
             TeamsFeedbackLbl = MakeMutedLabel(FootballCard, "", 360, 17, 360, 18);
             TeamsFeedbackLbl.TextAlign = ContentAlignment.MiddleRight;
 
@@ -1406,7 +1415,7 @@ namespace PCMonitor
             };
             TeamsWrap.Controls.Add(TeamsCheckedList);
 
-            ExtraTeamsLbl = MakeMutedLabel(FootballCard, "Otros equipos favoritos (separados por coma):", 20, 210, 500, 16);
+            ExtraTeamsLbl = MakeMutedLabel(FootballCard, "Otros equipos favoritos (separados por coma):", 20, 208, 500, 16);
             ExtraTeamsBox = new TextBox();
             ExtraTeamsBox.BorderStyle = BorderStyle.None;
             ExtraTeamsBox.Font = BodyFont;
@@ -1415,25 +1424,54 @@ namespace PCMonitor
                 if (SuppressTeamsEvents) return;
                 SetWeatherFootballDirty(true);
             };
-            ExtraTeamsHost = MakeInputHost(FootballCard, ExtraTeamsBox, 20, 228, 700, 28);
+            ExtraTeamsHost = MakeInputHost(FootballCard, ExtraTeamsBox, 20, 226, 700, 28);
 
-            AlertTeamsLbl = MakeMutedLabel(FootballCard, "Equipos con alertas especiales por defecto (separados por coma):", 20, 266, 520, 16);
-            AlertTeamsBox = new TextBox();
-            AlertTeamsBox.BorderStyle = BorderStyle.None;
-            AlertTeamsBox.Font = BodyFont;
-            AlertTeamsBox.TextChanged += delegate
-            {
-                if (SuppressTeamsEvents) return;
-                SetWeatherFootballDirty(true);
-            };
-            AlertTeamsHost = MakeInputHost(FootballCard, AlertTeamsBox, 20, 284, 700, 28);
+            // Reglas de Los más grandes card
+            FootballRulesCard = MakeCard(panel, 28, 564, 740, 366, "Reglas de Los más grandes", false);
+            FootballRulesHintLbl = MakeMutedLabel(
+                FootballRulesCard,
+                "Se aplican automáticamente a todos los equipos de Los más grandes.",
+                20, 40, 680, 18
+            );
 
-            AutoStadiumToggle = MakeFlatToggle(FootballCard, "Auto-activar Modo Estadio al iniciar partido de Los más grandes", 20, 322, 680, 26);
-            AutoStadiumToggle.CheckedChanged += delegate
+            int ry = 66;
+            FavAutoAlertsToggle = MakeFlatToggle(FootballRulesCard, "Seguir partidos automáticamente (activar alertas en cada partido)", 20, ry, 680, 26); ry += 28;
+            FavAlertGoalsToggle = MakeFlatToggle(FootballRulesCard, "Notificar goles con banner y festejo del equipo", 20, ry, 680, 26); ry += 28;
+            FavAlertKickoffToggle = MakeFlatToggle(FootballRulesCard, "Notificar inicio de partido, 2° tiempo, suplementario y penales", 20, ry, 680, 26); ry += 28;
+            FavAlertRedCardsToggle = MakeFlatToggle(FootballRulesCard, "Notificar tarjetas rojas", 20, ry, 680, 26); ry += 28;
+            FavAlertYellowCardsToggle = MakeFlatToggle(FootballRulesCard, "Notificar tarjetas amarillas", 20, ry, 680, 26); ry += 28;
+            FavFinalOverlayToggle = MakeFlatToggle(FootballRulesCard, "Mostrar tarjeta de resultado final al terminar el partido", 20, ry, 680, 26); ry += 28;
+            FavChampionOverlayToggle = MakeFlatToggle(FootballRulesCard, "Mostrar festejo especial de campeón al ganar una final", 20, ry, 680, 26); ry += 28;
+            FavGoalJumpScreenToggle = MakeFlatToggle(FootballRulesCard, "Saltar automáticamente a la pantalla Fútbol al haber gol", 20, ry, 680, 26); ry += 28;
+            FavAlertVibrationToggle = MakeFlatToggle(FootballRulesCard, "Vibrar el celular con las alertas de fútbol", 20, ry, 680, 26); ry += 28;
+            AutoStadiumToggle = MakeFlatToggle(FootballRulesCard, "Auto-activar Modo Estadio al iniciar un partido en vivo", 20, ry, 680, 26);
+
+            FlatToggle[] ruleToggles = new FlatToggle[]
             {
-                if (SuppressTeamsEvents) return;
-                SetWeatherFootballDirty(true);
+                FavAutoAlertsToggle,
+                FavAlertGoalsToggle,
+                FavAlertKickoffToggle,
+                FavAlertRedCardsToggle,
+                FavAlertYellowCardsToggle,
+                FavFinalOverlayToggle,
+                FavChampionOverlayToggle,
+                FavGoalJumpScreenToggle,
+                FavAlertVibrationToggle,
+                AutoStadiumToggle
             };
+            for (int i = 0; i < ruleToggles.Length; i++)
+            {
+                ruleToggles[i].CheckedChanged += delegate
+                {
+                    if (SuppressTeamsEvents) return;
+                    SetWeatherFootballDirty(true);
+                };
+            }
+
+            WfBottomSpacer = new Panel();
+            WfBottomSpacer.BackColor = Color.Transparent;
+            WfBottomSpacer.SetBounds(28, 946, 10, 20);
+            panel.Controls.Add(WfBottomSpacer);
 
             panel.Resize += delegate { LayoutWeatherFootballView(panel); };
             LayoutWeatherFootballView(panel);
@@ -1441,7 +1479,7 @@ namespace PCMonitor
 
         private void LayoutWeatherFootballView(Panel panel)
         {
-            if (WeatherCard == null || FootballCard == null) return;
+            if (WeatherCard == null || FootballCard == null || FootballRulesCard == null) return;
             int pad = 28;
             int contentW = Math.Max(620, Math.Min(760, panel.ClientSize.Width - pad * 2));
             WfDirtyBar.Location = new Point(pad + contentW - WfDirtyBar.Width, 22);
@@ -1456,12 +1494,34 @@ namespace PCMonitor
             CitySearchBtn.SetBounds(20 + innerW - searchBtnW, 82, searchBtnW, 30);
             CityResultsCombo.SetBounds(20, 124, innerW, 28);
 
-            FootballCard.SetBounds(pad, 280, contentW, 360);
+            FootballCard.SetBounds(pad, 280, contentW, 268);
             TeamsFeedbackLbl.SetBounds(Math.Max(300, contentW - 380), 17, 360, 18);
             TeamsWrap.SetBounds(20, 48, innerW, 152);
-            ExtraTeamsHost.SetBounds(20, 228, innerW, 28);
-            AlertTeamsHost.SetBounds(20, 284, innerW, 28);
-            AutoStadiumToggle.SetBounds(20, 322, innerW, 26);
+            ExtraTeamsHost.SetBounds(20, 226, innerW, 28);
+
+            FootballRulesCard.SetBounds(pad, 564, contentW, 366);
+            FootballRulesHintLbl.SetBounds(20, 40, innerW, 18);
+            FlatToggle[] ruleToggles = new FlatToggle[]
+            {
+                FavAutoAlertsToggle,
+                FavAlertGoalsToggle,
+                FavAlertKickoffToggle,
+                FavAlertRedCardsToggle,
+                FavAlertYellowCardsToggle,
+                FavFinalOverlayToggle,
+                FavChampionOverlayToggle,
+                FavGoalJumpScreenToggle,
+                FavAlertVibrationToggle,
+                AutoStadiumToggle
+            };
+            for (int i = 0; i < ruleToggles.Length; i++)
+            {
+                if (ruleToggles[i] != null)
+                {
+                    ruleToggles[i].SetBounds(20, 66 + i * 28, innerW, 26);
+                }
+            }
+            if (WfBottomSpacer != null) WfBottomSpacer.SetBounds(pad, 946, 10, 20);
         }
 
         private void TriggerCitySearch()
@@ -1576,12 +1636,31 @@ namespace PCMonitor
                 }
 
                 ExtraTeamsBox.Text = string.Join(", ", extras.ToArray());
-                if (AlertTeamsBox != null) AlertTeamsBox.Text = string.Join(", ", AppConfig.GetAlertTeamsList());
+                if (FavAutoAlertsToggle != null) FavAutoAlertsToggle.SetCheckedSilent(AppConfig.FavAutoAlerts);
+                if (FavAlertGoalsToggle != null) FavAlertGoalsToggle.SetCheckedSilent(AppConfig.FavAlertGoals);
+                if (FavAlertKickoffToggle != null) FavAlertKickoffToggle.SetCheckedSilent(AppConfig.FavAlertKickoff);
+                if (FavAlertRedCardsToggle != null) FavAlertRedCardsToggle.SetCheckedSilent(AppConfig.FavAlertRedCards);
+                if (FavAlertYellowCardsToggle != null) FavAlertYellowCardsToggle.SetCheckedSilent(AppConfig.FavAlertYellowCards);
+                if (FavFinalOverlayToggle != null) FavFinalOverlayToggle.SetCheckedSilent(AppConfig.FavFinalOverlay);
+                if (FavChampionOverlayToggle != null) FavChampionOverlayToggle.SetCheckedSilent(AppConfig.FavChampionOverlay);
+                if (FavGoalJumpScreenToggle != null) FavGoalJumpScreenToggle.SetCheckedSilent(AppConfig.FavGoalJumpScreen);
+                if (FavAlertVibrationToggle != null) FavAlertVibrationToggle.SetCheckedSilent(AppConfig.FavAlertVibration);
                 if (AutoStadiumToggle != null) AutoStadiumToggle.SetCheckedSilent(AppConfig.AutoStadiumFavorites);
                 if (TeamsFeedbackLbl != null)
                 {
+                    int activeRules = 0;
+                    if (AppConfig.FavAutoAlerts) activeRules++;
+                    if (AppConfig.FavAlertGoals) activeRules++;
+                    if (AppConfig.FavAlertKickoff) activeRules++;
+                    if (AppConfig.FavAlertRedCards) activeRules++;
+                    if (AppConfig.FavAlertYellowCards) activeRules++;
+                    if (AppConfig.FavFinalOverlay) activeRules++;
+                    if (AppConfig.FavChampionOverlay) activeRules++;
+                    if (AppConfig.FavGoalJumpScreen) activeRules++;
+                    if (AppConfig.FavAlertVibration) activeRules++;
+                    if (AppConfig.AutoStadiumFavorites) activeRules++;
                     TeamsFeedbackLbl.Text = "Activos: " + current.Length + " equipo" + (current.Length == 1 ? "" : "s") +
-                        " · Alertas: " + AppConfig.GetAlertTeamsList().Length;
+                        " · " + activeRules + "/10 reglas";
                 }
             }
             finally
@@ -1662,9 +1741,17 @@ namespace PCMonitor
                 if (!dup) selected.Add(name);
             }
             AppConfig.FavoriteTeams = string.Join(",", selected.ToArray());
+            AppConfig.AlertTeams = AppConfig.FavoriteTeams;
 
-            string[] alertCleaned = AppConfig.SplitTeamsList(AlertTeamsBox.Text ?? "");
-            AppConfig.AlertTeams = string.Join(",", alertCleaned);
+            AppConfig.FavAutoAlerts = FavAutoAlertsToggle.Checked;
+            AppConfig.FavAlertGoals = FavAlertGoalsToggle.Checked;
+            AppConfig.FavAlertKickoff = FavAlertKickoffToggle.Checked;
+            AppConfig.FavAlertRedCards = FavAlertRedCardsToggle.Checked;
+            AppConfig.FavAlertYellowCards = FavAlertYellowCardsToggle.Checked;
+            AppConfig.FavFinalOverlay = FavFinalOverlayToggle.Checked;
+            AppConfig.FavChampionOverlay = FavChampionOverlayToggle.Checked;
+            AppConfig.FavGoalJumpScreen = FavGoalJumpScreenToggle.Checked;
+            AppConfig.FavAlertVibration = FavAlertVibrationToggle.Checked;
             AppConfig.AutoStadiumFavorites = AutoStadiumToggle.Checked;
 
             AppConfig.Save(Program.BaseDir);

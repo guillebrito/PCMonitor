@@ -698,7 +698,7 @@
             <div class="metric-row">
               <div class="tm-chart gpu-box">
                 <div class="tm-pct-overlay" id="gpuUsage">--%</div>
-                <div class="tm-temp-overlay cold" id="gpuTemp" onclick="openTempHistoryModal('gpu')" title="Ver historial de temperaturas GPU">--<span class="deg-c">°C</span></div>
+                <div class="tm-temp-overlay cold" id="gpuTemp" onclick="openTempHistoryModal('both')" title="Ver historial de temperaturas (CPU y GPU)">--<span class="deg-c">°C</span></div>
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="gpuGrad" x1="0" y1="0" x2="0" y2="1">
@@ -761,7 +761,7 @@
             <div class="metric-row">
               <div class="tm-chart cpu-box">
                 <div class="tm-pct-overlay" id="cpuUsage">--%</div>
-                <div class="tm-temp-overlay cold" id="cpuTemp" onclick="openTempHistoryModal('cpu')" title="Ver historial de temperaturas CPU">--<span class="deg-c">°C</span></div>
+                <div class="tm-temp-overlay cold" id="cpuTemp" onclick="openTempHistoryModal('both')" title="Ver historial de temperaturas (CPU y GPU)">--<span class="deg-c">°C</span></div>
                 <svg viewBox="0 0 240 100" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="cpuGrad" x1="0" y1="0" x2="0" y2="1">

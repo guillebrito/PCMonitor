@@ -1959,6 +1959,7 @@ namespace PCMonitor
                    path == "/api/action" || path == "/api/games/launch" ||
                    path == "/api/discord/action" || path == "/api/demo/toggle" ||
                    path == "/api/demo/event" || path == "/api/sessions/clear" ||
+                   path == "/api/sessions/delete" ||
                    path == "/api/temps/sample" || path == "/api/temps/clear" ||
                    path == "/api/bluetooth/toggle" || path == "/api/bluetooth/radio";
         }
@@ -2587,6 +2588,14 @@ namespace PCMonitor
                             else if (path == "/api/sessions/clear")
                             {
                                 string resp = GameSessionsManager.ClearSessions();
+                                SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
+                            }
+                            else if (path == "/api/sessions/delete")
+                            {
+                                long endedAt = 0;
+                                long.TryParse(GetQueryParam(query, "endedAt"), NumberStyles.Integer, CultureInfo.InvariantCulture, out endedAt);
+                                string game = GetQueryParam(query, "game");
+                                string resp = GameSessionsManager.DeleteSession(endedAt, game);
                                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resp), acceptGzip, keepAlive, 0, allowedOrigin);
                             }
                             else if (path == "/api/temps/sample")

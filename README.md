@@ -11,8 +11,8 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 ### 📊 Monitor de hardware en tiempo real
 - Métricas instantáneas de **CPU, GPU, RAM, discos, red y FPS** (compatible con MSI Afterburner / RTSS y NVIDIA).
 - **Alertas térmicas** y de espacio en disco configurables desde la PC.
-- **Historial gráfico automático** (cada 5 min durante 7 días y promedios diarios/semanales/mensuales por 2 años) separado por nivel de carga.
-- **Resumen post-juego** al cerrar cada partida.
+- **Historial gráfico automático** (cada 5 min durante **24 horas** y promedios diarios/semanales/mensuales por 2 años) separado por nivel de carga; tocar la temperatura de CPU o GPU abre la vista combinada de ambos.
+- **Resumen post-juego** al cerrar cada partida (sin mezclar sesiones del modo Demo y con borrado individual manteniendo presionado).
 
 ### 🎛️ Stream Deck + Reproductor OLED contraíble
 - **12 botones en vista normal (`4×3`)** o **18 botones (`6×3`)** al contraer el reproductor a una barra lateral minimalista.
@@ -34,7 +34,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 - Control de volumen de salida, entrada y **volumen individual por participante**.
 
 ### 🌤️ Reloj, Clima, Fútbol y Modo Cine PiP
-- Hora, pronóstico por hora/diario, resultados de fútbol, torneos y **Modo Estadio OLED** con alertas de goles y tarjetas.
+- Hora, pronóstico por hora/diario, resultados de fútbol (calendario completo de **Los más grandes** como Boca, San Martín de Tucumán, Inter Miami, etc.), torneos y **Modo Estadio OLED**. Todas las reglas (alertas automáticas de goles, inicio/tiempos, rojas, amarillas, resultado final, festejo de campeón, salto automático a Fútbol, vibración y Modo Estadio) se aplican a cada equipo favorito y se activan o desactivan individualmente desde la app de PC.
 - **Modo autónomo:** cuando la PC está apagada, tu escritorio sigue teniendo reloj, clima, fútbol y control IR.
 - **Vista Cine (PiP):** seguí un video o stream en el celular mientras usás la pantalla principal.
 

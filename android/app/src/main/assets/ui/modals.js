@@ -2000,6 +2000,7 @@
     let pendingDemoGameEnd = false;
     const postGameTracker = {
       active: false,
+      isDemo: false,
       appName: '',
       startTs: 0,
       fpsSamples: [],
@@ -2016,6 +2017,7 @@
 
     function resetPostGameTracker() {
       postGameTracker.active = false;
+      postGameTracker.isDemo = false;
       postGameTracker.appName = '';
       postGameTracker.startTs = 0;
       postGameTracker.fpsSamples = [];
@@ -2069,7 +2071,7 @@
       const lowIdx = Math.max(0, Math.floor(sorted.length * 0.01));
       const low1 = Math.round(sorted[lowIdx]);
       const avgGpuUsage = postGameTracker.gpuUsageCnt > 0 ? (postGameTracker.gpuUsageSum / postGameTracker.gpuUsageCnt) : null;
-      if (!forceDemo) {
+      if (!forceDemo && !postGameTracker.isDemo) {
         postSessionToPc({
           game: appName,
           endedAt: Date.now(),
@@ -2098,15 +2100,20 @@
     function trackPostGameSession(d) {
       if (!d) return;
       const hasFps = (d.fps !== null && d.fps > 0 && !!d.activeApp);
+      const isDemoNow = !!d.demoMode;
       if (hasFps) {
         if (isExcludedPostGameApp(d.activeApp)) {
           resetPostGameTracker();
           return;
         }
+        if (postGameTracker.active && postGameTracker.isDemo !== isDemoNow) {
+          resetPostGameTracker();
+        }
         // Auto-dismiss post-game card if a new game starts
         if (!postGameTracker.active) {
           closePostGameCard();
           postGameTracker.active = true;
+          postGameTracker.isDemo = isDemoNow;
           postGameTracker.appName = d.activeApp;
           postGameTracker.startTs = Date.now();
           postGameTracker.fpsSamples = [];
@@ -2127,9 +2134,13 @@
           postGameTracker.gpuUsageCnt++;
         }
       } else if (postGameTracker.active) {
+        if (postGameTracker.isDemo && !isDemoNow && !pendingDemoGameEnd) {
+          resetPostGameTracker();
+          return;
+        }
         postGameTracker.offTicks++;
         if (pendingDemoGameEnd || postGameTracker.offTicks >= 6) {
-          const force = pendingDemoGameEnd || !!d.demoMode;
+          const force = pendingDemoGameEnd || isDemoNow || !!postGameTracker.isDemo;
           pendingDemoGameEnd = false;
           finalizePostGameSession(force);
         }
@@ -2466,11 +2477,13 @@
           return;
         }
         list.innerHTML = arr.map(s => {
-          const g = escMd(s.game || 'Juego');
+          const gRaw = String(s.game || 'Juego');
+          const g = escMd(gRaw);
+          const endedAt = Number(s.endedAt) || 0;
           const dur = fmtSessionDuration((Number(s.durationSec) || 0) * 1000);
           const gpuT = Number(s.peakGpuTemp) > 0 ? Math.round(s.peakGpuTemp) + '°' : '--';
           const cpuT = Number(s.peakCpuTemp) > 0 ? Math.round(s.peakCpuTemp) + '°' : '--';
-          return `<div class="sess-row">
+          return `<div class="sess-row" data-ended-at="${endedAt}" data-game="${g}">
             <div class="sess-row-top"><span class="sess-game">${g}</span><span class="sess-when">${escMd(fmtSessionWhen(s.endedAt))} · ${escMd(dur)}</span></div>
             <div class="sess-stats">
               <div class="sess-stat"><b class="fps">${Math.round(Number(s.avgFps) || 0)}</b><span>FPS prom</span></div>
@@ -2478,10 +2491,102 @@
               <div class="sess-stat"><b class="temp">${gpuT}</b><span>GPU pico</span></div>
               <div class="sess-stat"><b class="temp">${cpuT}</b><span>CPU pico</span></div>
             </div>
+            <div class="sess-del-confirm" onclick="event.stopPropagation()">
+              <span class="sess-del-txt">¿Eliminar esta sesión?</span>
+              <div class="sess-del-actions">
+                <button type="button" class="sess-del-btn cancel" onclick="cancelSessionDelete(this, event)">Cancelar</button>
+                <button type="button" class="sess-del-btn danger" onclick="confirmSessionDelete(this, event)">Eliminar</button>
+              </div>
+            </div>
           </div>`;
         }).join('');
+        bindSessionRowLongPress(list);
       } catch (e) {
         list.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin conexión con la PC</div></div>';
+      }
+    }
+
+    function bindSessionRowLongPress(list) {
+      if (!list) return;
+      const HOLD_MS = 550;
+      const MOVE_LIMIT = 10;
+      list.querySelectorAll('.sess-row').forEach(row => {
+        let timer = null;
+        let startX = 0;
+        let startY = 0;
+        const clear = () => {
+          if (timer) { clearTimeout(timer); timer = null; }
+          row.classList.remove('is-pressing');
+        };
+        const start = (x, y, target) => {
+          if (target && target.closest && target.closest('.sess-del-confirm')) return;
+          clear();
+          startX = x;
+          startY = y;
+          row.classList.add('is-pressing');
+          timer = setTimeout(() => {
+            timer = null;
+            row.classList.remove('is-pressing');
+            nativeVibrate('default', [28]);
+            list.querySelectorAll('.sess-row.confirm-del').forEach(other => {
+              if (other !== row) other.classList.remove('confirm-del');
+            });
+            row.classList.add('confirm-del');
+          }, HOLD_MS);
+        };
+        const move = (x, y) => {
+          if (!timer) return;
+          if (Math.abs(x - startX) > MOVE_LIMIT || Math.abs(y - startY) > MOVE_LIMIT) {
+            clear();
+          }
+        };
+        row.addEventListener('touchstart', e => {
+          if (!e.touches || e.touches.length !== 1) return;
+          start(e.touches[0].clientX, e.touches[0].clientY, e.target);
+        }, { passive: true });
+        row.addEventListener('touchmove', e => {
+          if (!e.touches || e.touches.length !== 1) return;
+          move(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        row.addEventListener('touchend', clear, { passive: true });
+        row.addEventListener('touchcancel', clear, { passive: true });
+        row.addEventListener('mousedown', e => {
+          if (e.button !== 0) return;
+          start(e.clientX, e.clientY, e.target);
+        });
+        row.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+        row.addEventListener('mouseup', clear);
+        row.addEventListener('mouseleave', clear);
+        row.addEventListener('contextmenu', e => e.preventDefault());
+      });
+    }
+
+    function cancelSessionDelete(btnEl, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const row = btnEl && btnEl.closest ? btnEl.closest('.sess-row') : null;
+      if (row) row.classList.remove('confirm-del');
+    }
+
+    async function confirmSessionDelete(btnEl, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const row = btnEl && btnEl.closest ? btnEl.closest('.sess-row') : null;
+      if (!row) return;
+      const endedAt = row.getAttribute('data-ended-at') || '0';
+      const game = row.getAttribute('data-game') || '';
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await apiFetch('/api/sessions/delete?endedAt=' + encodeURIComponent(endedAt) + '&game=' + encodeURIComponent(game), { method: 'POST' });
+        const d = await res.json();
+        if (d && d.ok) {
+          showToast('Sesión eliminada', 'success');
+          loadSessionsHistory();
+        } else {
+          showToast((d && d.error) ? d.error : 'No se pudo eliminar la sesión', 'error');
+          if (btnEl) btnEl.disabled = false;
+        }
+      } catch (e) {
+        showToast('No se pudo eliminar la sesión', 'error');
+        if (btnEl) btnEl.disabled = false;
       }
     }
 

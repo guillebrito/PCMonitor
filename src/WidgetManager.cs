@@ -28,6 +28,68 @@ namespace PCMonitor
     // ==================== LIVE WIDGETS MANAGER (WEATHER, FUTBOL) ====================
     static class WidgetManager
     {
+        private class FavScheduleSpec
+        {
+            public string LeagueSlug;
+            public string TeamId;
+            public FavScheduleSpec(string leagueSlug, string teamId)
+            {
+                LeagueSlug = leagueSlug;
+                TeamId = teamId;
+            }
+        }
+
+        private static string NormalizeFavTeamKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            string formD = s.ToLowerInvariant().Trim().Normalize(NormalizationForm.FormD);
+            StringBuilder sb = new StringBuilder(formD.Length);
+            for (int i = 0; i < formD.Length; i++)
+            {
+                char ch = formD[i];
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                {
+                    sb.Append(ch);
+                }
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC);
+        }
+
+        private static void AddFavSpec(List<FavScheduleSpec> list, HashSet<string> seenIds, string leagueSlug, string teamId)
+        {
+            if (seenIds.Add(teamId))
+            {
+                list.Add(new FavScheduleSpec(leagueSlug, teamId));
+            }
+        }
+
+        private static List<FavScheduleSpec> ResolveExtraFavTeamSchedules(string[] favTeams)
+        {
+            List<FavScheduleSpec> list = new List<FavScheduleSpec>();
+            if (favTeams == null || favTeams.Length == 0) return list;
+            HashSet<string> seenIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < favTeams.Length; i++)
+            {
+                string key = NormalizeFavTeamKey(favTeams[i]);
+                if (key.Length < 3) continue;
+                // Boca (5) & San Martin de Tucuman (17814) already have dedicated fetches
+                if (key.Contains("boca") || (key.Contains("san martin") && key.Contains("tucum"))) continue;
+
+                if (key.Contains("inter miami")) AddFavSpec(list, seenIds, "usa.1", "20232");
+                else if (key.Contains("river")) AddFavSpec(list, seenIds, "arg.1", "16");
+                else if (key.Contains("independiente")) AddFavSpec(list, seenIds, "arg.1", "11");
+                else if (key.Contains("racing")) AddFavSpec(list, seenIds, "arg.1", "15");
+                else if (key.Contains("san lorenzo")) AddFavSpec(list, seenIds, "arg.1", "18");
+                else if (key.Contains("atletico tucuman") || key.Contains("atl tucuman")) AddFavSpec(list, seenIds, "arg.1", "10481");
+                else if (key.Contains("real madrid")) AddFavSpec(list, seenIds, "esp.1", "86");
+                else if (key.Contains("barcelona")) AddFavSpec(list, seenIds, "esp.1", "83");
+                else if (key == "argentina") AddFavSpec(list, seenIds, "all", "202");
+                else if (key == "brasil" || key == "brazil") AddFavSpec(list, seenIds, "all", "205");
+                else if (key == "espana" || key == "spain") AddFavSpec(list, seenIds, "all", "164");
+            }
+            return list;
+        }
+
         private static readonly object LockObj = new object();
         private static readonly object GeoLock = new object();
         private static string CachedJson = "{\"ready\":false}";
@@ -374,12 +436,16 @@ namespace PCMonitor
             string allTomorrowData = "null";
             bool clubFriendlyLive = false;
 
-            // 2) BOCA JUNIORS + SAN MARTÍN DE TUCUMÁN extra schedules (team 5 & team 17814)
+            // 2) BOCA JUNIORS + SAN MARTÍN DE TUCUMÁN extra schedules (team 5 & team 17814) + dynamic favorites
             string bocaLpfSchedule = "null";
             string bocaAllFixtures = "null";
             string smtArg2Schedule = "null";
             string smtAllFixtures = "null";
             string arg2Board = "null";
+            List<string> extraFavSchedules = new List<string>();
+            string lastFavScheduleSig = null;
+            DateTime lastFavScheduleUtc = DateTime.MinValue;
+            DateTime lastFavScheduleAttemptUtc = DateTime.MinValue;
 
             // 3) SELECCIONES (World Cup, Copa America, Qualifiers, Euro, Nations, Friendlies)
             string[] selSlugs = new string[] { "fifa.world", "conmebol.america", "fifa.worldq.conmebol", "fifa.worldq.uefa", "uefa.nations", "uefa.euro", "fifa.friendly" };
@@ -560,6 +626,50 @@ namespace PCMonitor
                     for (int c = 0; c < eurLive.Length; c++) if (eurLive[c]) hasLiveMatch = true;
                     for (int c = 0; c < otrosLive.Length; c++) if (otrosLive[c]) hasLiveMatch = true;
 
+                    // Refresh dedicated schedules for extra favorite teams (e.g., Inter Miami, River, Real Madrid, etc.)
+                    string[] favTeamsNow = AppConfig.GetFavoriteTeamsList();
+                    string curFavSig = string.Join("|", favTeamsNow).ToLowerInvariant();
+                    bool favChanged = (curFavSig != lastFavScheduleSig);
+                    bool favRetryOk = (lastFavScheduleAttemptUtc == DateTime.MinValue || (DateTime.UtcNow - lastFavScheduleAttemptUtc).TotalSeconds >= 60);
+                    if ((favChanged && favRetryOk) || (!skipMatchesForWeatherOnly && (DateTime.UtcNow - lastFavScheduleUtc).TotalSeconds >= 900))
+                    {
+                        lastFavScheduleAttemptUtc = DateTime.UtcNow;
+                        List<FavScheduleSpec> favSpecs = ResolveExtraFavTeamSchedules(favTeamsNow);
+                        if (favSpecs.Count == 0)
+                        {
+                            extraFavSchedules = new List<string>();
+                            lastFavScheduleSig = curFavSig;
+                            lastFavScheduleUtc = DateTime.UtcNow;
+                        }
+                        else
+                        {
+                            List<string> newExtraFav = new List<string>();
+                            for (int f = 0; f < favSpecs.Count; f++)
+                            {
+                                FavScheduleSpec spec = favSpecs[f];
+                                string fx = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/" + spec.TeamId + "/schedule?fixture=true");
+                                if (IsPlausibleJsonObject(fx))
+                                {
+                                    newExtraFav.Add("{\"tag\":\"FAV\",\"data\":" + fx + "}");
+                                }
+                                if (!string.IsNullOrEmpty(spec.LeagueSlug) && spec.LeagueSlug != "all")
+                                {
+                                    string lgSched = FetchUrl("https://site.api.espn.com/apis/site/v2/sports/soccer/" + spec.LeagueSlug + "/teams/" + spec.TeamId + "/schedule");
+                                    if (IsPlausibleJsonObject(lgSched))
+                                    {
+                                        newExtraFav.Add("{\"tag\":\"FAV\",\"data\":" + lgSched + "}");
+                                    }
+                                }
+                            }
+                            if (newExtraFav.Count > 0)
+                            {
+                                extraFavSchedules = newExtraFav;
+                                lastFavScheduleSig = curFavSig;
+                                lastFavScheduleUtc = DateTime.UtcNow;
+                            }
+                        }
+                    }
+
                     // Fetch deeper history & Boca / San Martin (T) full schedules every 15 minutes (with 60s retry backoff)
                     if ((DateTime.UtcNow - lastHistoryUtc).TotalSeconds >= 900 || (argHistory.Count == 0 && (DateTime.UtcNow - lastHistoryAttemptUtc).TotalSeconds >= 60))
                     {
@@ -725,6 +835,7 @@ namespace PCMonitor
                     sb.Append("{\"tag\":\"PRIMERA NAC.\",\"data\":").Append(arg2Board).Append("},");
                     sb.Append("{\"tag\":\"SAN MARTÍN\",\"data\":").Append(smtAllFixtures).Append("},");
                     sb.Append("{\"tag\":\"PRIMERA NAC.\",\"data\":").Append(smtArg2Schedule).Append("}");
+                    for (int ef = 0; ef < extraFavSchedules.Count; ef++) sb.Append(",").Append(extraFavSchedules[ef]);
                     sb.Append("],");
 
                     sb.Append("\"selecciones\":[");

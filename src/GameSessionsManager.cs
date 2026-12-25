@@ -141,6 +141,10 @@ namespace PCMonitor
 
         public static string AddSessionJson(string rawJson)
         {
+            if (DemoSimulator.Enabled)
+            {
+                return "{\"ok\":true,\"skipped\":true}";
+            }
             try
             {
                 if (string.IsNullOrEmpty(rawJson))
@@ -191,6 +195,51 @@ namespace PCMonitor
             {
                 AppLogger.LogError("GameSessionsManager.AddSessionJson", ex);
                 return "{\"ok\":false,\"error\":\"" + Program.Esc(ex.Message) + "\"}";
+            }
+        }
+
+        public static string DeleteSession(long endedAt, string game)
+        {
+            lock (FileLock)
+            {
+                try
+                {
+                    List<string> list = LoadRawSessionObjectsLocked();
+                    int idx = -1;
+                    string gClean = (game ?? "").Trim();
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (endedAt > 0 && ExtractLong(list[i], "endedAt", -1) == endedAt)
+                        {
+                            idx = i;
+                            break;
+                        }
+                    }
+                    if (idx < 0 && endedAt <= 0 && gClean.Length > 0)
+                    {
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            string entryGame = (AppConfig.ExtractJsonString(list[i], "game") ?? "").Trim();
+                            if (string.Equals(entryGame, gClean, StringComparison.OrdinalIgnoreCase))
+                            {
+                                idx = i;
+                                break;
+                            }
+                        }
+                    }
+                    if (idx < 0)
+                    {
+                        return "{\"ok\":false,\"error\":\"Sesión no encontrada\"}";
+                    }
+                    list.RemoveAt(idx);
+                    SaveRawSessionObjectsLocked(list);
+                    return "{\"ok\":true,\"removed\":true,\"count\":" + list.Count.ToString(CultureInfo.InvariantCulture) + "}";
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError("GameSessionsManager.DeleteSession", ex);
+                    return "{\"ok\":false,\"error\":\"" + Program.Esc(ex.Message) + "\"}";
+                }
             }
         }
 

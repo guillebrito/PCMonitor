@@ -2745,6 +2745,18 @@
     }
     .goal-banner.theme-arg .goal-pill { background: var(--accent-dim); color: var(--accent-text); border: 1px solid var(--accent); }
 
+    .goal-banner.theme-miami {
+      border-color: var(--border-strong);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 #F472B6;
+    }
+    .goal-banner.theme-miami .goal-pill { background: rgba(244, 114, 182, 0.16); color: #F9A8D4; border: 1px solid #F472B6; }
+
+    .goal-banner.theme-fav {
+      border-color: var(--border-strong);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 var(--accent);
+    }
+    .goal-banner.theme-fav .goal-pill { background: var(--accent-dim); color: var(--accent-text); border: 1px solid var(--accent); }
+
     .goal-pill {
       font-size: 12px;
       font-weight: 600;
@@ -2982,6 +2994,18 @@
     .mf-card.mf-theme-arg.mf-res-loss .mf-badge { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-subtle); }
     .mf-card.mf-theme-arg.mf-res-loss .mf-winner-title { color: var(--status-error); }
 
+    .mf-card.mf-theme-miami { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 #F472B6; }
+    .mf-card.mf-theme-miami.mf-res-win .mf-badge { background: rgba(244, 114, 182, 0.16); color: #F9A8D4; border-color: #F472B6; }
+    .mf-card.mf-theme-miami.mf-res-draw .mf-badge { background: var(--bg-elevated); color: #F9A8D4; border-color: #F472B6; }
+    .mf-card.mf-theme-miami.mf-res-loss .mf-badge { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-subtle); }
+    .mf-card.mf-theme-miami.mf-res-loss .mf-winner-title { color: var(--status-error); }
+
+    .mf-card.mf-theme-fav { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 var(--accent); }
+    .mf-card.mf-theme-fav.mf-res-win .mf-badge { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
+    .mf-card.mf-theme-fav.mf-res-draw .mf-badge { background: var(--bg-elevated); color: var(--accent-text); border-color: var(--accent); }
+    .mf-card.mf-theme-fav.mf-res-loss .mf-badge { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-subtle); }
+    .mf-card.mf-theme-fav.mf-res-loss .mf-winner-title { color: var(--status-error); }
+
     /* 4-Tier Battery Alert Banner */
     .batt-alert-banner {
       position: fixed;
@@ -3098,6 +3122,12 @@
     .champ-overlay.theme-smt .champ-card {
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 #DC2626;
     }
+    .champ-overlay.theme-miami .champ-card {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 #F472B6;
+    }
+    .champ-overlay.theme-fav .champ-card {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 4px 0 0 var(--accent);
+    }
 
     .champ-badge {
       display: inline-flex;
@@ -3115,6 +3145,8 @@
     .champ-overlay.theme-boca .champ-badge { background: var(--status-warn-bg); color: var(--status-warn); border-color: var(--status-warn); }
     .champ-overlay.theme-arg  .champ-badge { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
     .champ-overlay.theme-smt  .champ-badge { background: var(--status-error-bg); color: var(--status-error); border-color: var(--status-error); }
+    .champ-overlay.theme-miami .champ-badge { background: rgba(244, 114, 182, 0.16); color: #F9A8D4; border-color: #F472B6; }
+    .champ-overlay.theme-fav  .champ-badge { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
 
     .champ-hero {
       display: flex;
@@ -5455,6 +5487,33 @@
 .sess-stat b.fps { color: var(--status-ok); }
 .sess-stat b.temp { color: var(--status-warn); }
 .sess-stat span { font-size: 9px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-muted); }
+.sess-row.is-pressing { background: var(--bg-hover); border-color: var(--border-strong); }
+.sess-row.confirm-del { border-color: var(--status-error); }
+.sess-del-confirm {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.sess-row.confirm-del .sess-del-confirm { display: flex; }
+.sess-del-txt { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.sess-del-actions { display: flex; align-items: center; gap: 8px; }
+.sess-del-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-control);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.sess-del-btn.cancel { background: var(--bg-surface); color: var(--text-primary); }
+.sess-del-btn.danger { background: var(--status-error-bg); border-color: var(--status-error); color: var(--status-error); }
+.sess-del-btn:disabled { opacity: 0.55; cursor: default; }
 .m-btn.danger-soft { background: var(--status-error-bg); border: 1px solid var(--status-error); color: var(--status-error); }
 
 .hw-alert-banner {

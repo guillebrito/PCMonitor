@@ -13,8 +13,8 @@ namespace PCMonitor
     {
         private const int SampleIntervalSeconds = 300; // 5 minutes
         private const int MinStartupSkipMinutes = 4;
-        private const int RecentRetentionDays = 7;      // Detailed 5-min samples kept 1 week
-        private const int MaxRecentSamples = 2016;      // 7 days * 288 samples/day
+        private const int RecentRetentionHours = 24;    // Detailed 5-min samples kept 24 hours
+        private const int MaxRecentSamples = 288;       // 24 hours * 12 samples/hour
         private const int RetentionDays = 730;          // 2 years of daily/weekly averages
         private const int RetentionMonths = 24;         // 2 years of monthly averages
         private const int DailyViewCount = 730;
@@ -397,8 +397,8 @@ namespace PCMonitor
         {
             bool changed = false;
 
-            // 1. Detailed 5-min samples: drop older than 7 days (cap at 2016)
-            long recentCutoffMs = ToUnixMs(nowUtc.AddDays(-RecentRetentionDays));
+            // 1. Detailed 5-min samples: drop older than 24 hours (cap at 288)
+            long recentCutoffMs = ToUnixMs(nowUtc.AddHours(-RecentRetentionHours));
             for (int i = Recent.Count - 1; i >= 0; i--)
             {
                 if (Recent[i].Ts < recentCutoffMs)
