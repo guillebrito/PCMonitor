@@ -474,6 +474,37 @@ namespace PCMonitor
             return null;
         }
 
+        private static readonly object RadioCacheLock = new object();
+        private static bool CachedRadioOn = false;
+        private static DateTime CachedRadioUtc = DateTime.MinValue;
+        private const int RADIO_CACHE_TTL_MS = 2500;
+
+        private static void UpdateCachedRadioOn(bool on)
+        {
+            lock (RadioCacheLock)
+            {
+                CachedRadioOn = on;
+                CachedRadioUtc = DateTime.UtcNow;
+            }
+        }
+
+        public static bool GetCachedRadioOn(bool forceRefresh)
+        {
+            if (!forceRefresh)
+            {
+                lock (RadioCacheLock)
+                {
+                    if ((DateTime.UtcNow - CachedRadioUtc).TotalMilliseconds < RADIO_CACHE_TTL_MS)
+                    {
+                        return CachedRadioOn;
+                    }
+                }
+            }
+            bool on = IsRadioOn();
+            UpdateCachedRadioOn(on);
+            return on;
+        }
+
         private static bool IsRadioOn()
         {
             try
@@ -806,6 +837,8 @@ namespace PCMonitor
             try
             {
                 bool radioOn = IsRadioOn();
+                UpdateCachedRadioOn(radioOn);
+                Program.SetBluetoothState(radioOn);
                 Dictionary<string, BtDeviceEntry> map = EnumerateDevices();
                 PopulateBatteries(map);
 
@@ -867,10 +900,14 @@ namespace PCMonitor
                 if (access != RadioAccessStatus.Allowed)
                 {
                     bool cur = IsRadioOn();
+                    UpdateCachedRadioOn(cur);
+                    Program.SetBluetoothState(cur);
                     return "{\"ok\":false,\"radioOn\":" + (cur ? "true" : "false") + ",\"message\":\"Permiso denegado (" + Program.Esc(access.ToString()) + ")\"}";
                 }
                 Thread.Sleep(300);
                 bool nowOn = IsRadioOn();
+                UpdateCachedRadioOn(nowOn);
+                Program.SetBluetoothState(nowOn);
                 string msg = nowOn ? "Bluetooth encendido" : "Bluetooth apagado";
                 return "{\"ok\":true,\"radioOn\":" + (nowOn ? "true" : "false") + ",\"message\":\"" + Program.Esc(msg) + "\"}";
             }

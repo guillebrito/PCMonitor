@@ -3262,6 +3262,10 @@
 
     function _syncBtRadioBtn(radioOn) {
       _btRadioOn = (typeof radioOn === 'boolean') ? radioOn : null;
+      const deckBt = document.getElementById('btn-bluetooth');
+      if (deckBt && _btRadioOn !== null) {
+        deckBt.classList.toggle('is-open', _btRadioOn);
+      }
       const btn = document.getElementById('btRadioToggle');
       if (!btn) return;
       if (_btRadioOn === null) {

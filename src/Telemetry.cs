@@ -182,6 +182,21 @@ namespace PCMonitor
         private static bool AppEa = false;
         private static bool AppUbisoft = false;
         private static bool AppPhoneUsbTether = false;
+        private static bool AppBluetooth = false;
+
+        public static void SetBluetoothState(bool on)
+        {
+            bool changed = false;
+            lock (StatsLock)
+            {
+                if (AppBluetooth != on)
+                {
+                    AppBluetooth = on;
+                    changed = true;
+                }
+            }
+            if (changed) InvalidateStatsCache();
+        }
         private static HashSet<string> ActiveCustomAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static List<GameLauncherManager.RunningGameInfo> ActiveRunningGames = new List<GameLauncherManager.RunningGameInfo>();
         private static volatile bool HasActiveRtssGame = false;
@@ -880,6 +895,7 @@ namespace PCMonitor
             }, IntPtr.Zero);
 
             bool phoneUsbTetherOn = UsbPhoneWatcher.IsUsbTetheringActiveOnWindows();
+            bool bluetoothOn = BluetoothManager.GetCachedRadioOn(false);
             List<GameLauncherManager.RunningGameInfo> runningGames = GameLauncherManager.DetectRunningGames(gameCandidateProcs);
             lock (StatsLock)
             {
@@ -895,6 +911,7 @@ namespace PCMonitor
                 AppEa = eaOpen;
                 AppUbisoft = ubiOpen;
                 AppPhoneUsbTether = phoneUsbTetherOn;
+                AppBluetooth = bluetoothOn;
                 ActiveCustomAppIds = activeCustom;
                 ActiveRunningGames = runningGames;
             }
@@ -1488,7 +1505,7 @@ namespace PCMonitor
             string cpuName, gpuName;
             bool nvOk, mMuted, micM;
             bool aSteam, aDiscord, aSwgoh, aStremio, aYtMusic, aTaskMgr;
-            bool aSettings, aXbox, aEpic, aEa, aUbisoft, aPhoneUsbTether;
+            bool aSettings, aXbox, aEpic, aEa, aUbisoft, aPhoneUsbTether, aBluetooth;
             List<string> aCustomIds;
             List<GameLauncherManager.RunningGameInfo> aRunningGames;
             int mVol;
@@ -1537,6 +1554,7 @@ namespace PCMonitor
                 aEa = AppEa;
                 aUbisoft = AppUbisoft;
                 aPhoneUsbTether = AppPhoneUsbTether;
+                aBluetooth = AppBluetooth;
                 aCustomIds = new List<string>(ActiveCustomAppIds);
                 aRunningGames = new List<GameLauncherManager.RunningGameInfo>(ActiveRunningGames);
             }
@@ -1672,6 +1690,7 @@ namespace PCMonitor
             sb.Append("\"ea\":").Append(aEa ? "true" : "false").Append(",");
             sb.Append("\"ubisoft\":").Append(aUbisoft ? "true" : "false").Append(",");
             sb.Append("\"phone_usbtether\":").Append(aPhoneUsbTether ? "true" : "false").Append(",");
+            sb.Append("\"bluetooth\":").Append(aBluetooth ? "true" : "false").Append(",");
             sb.Append("\"custom\":{");
             for (int ci = 0; ci < aCustomIds.Count; ci++)
             {

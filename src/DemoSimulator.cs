@@ -748,7 +748,8 @@ namespace PCMonitor
             sb.Append("\"swgoh\":false,");
             sb.Append("\"stremio\":false,");
             sb.Append("\"ytmusic\":true,");
-            sb.Append("\"taskmgr\":false");
+            sb.Append("\"taskmgr\":false,");
+            sb.Append("\"bluetooth\":true");
             sb.Append("},");
             sb.Append("\"runningGames\":[],");
 
