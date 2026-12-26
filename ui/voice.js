@@ -175,6 +175,7 @@
         nativeVibrate('voice_soft', [18]);
         return;
       }
+      voicePendingGamesSeq++;
       voiceIsListening = false;
       if (IS_NATIVE_APK && window.PCMonitorNative && typeof window.PCMonitorNative.stopVoiceCommand === 'function') {
         try { window.PCMonitorNative.stopVoiceCommand(); } catch (e) {}
@@ -387,16 +388,16 @@
     }
 
     const VOICE_APP_ALIASES = {
-      stremio: ['stremio', 'estremio', 'stremiu', 'peliculas', 'series'],
-      discord: ['discord', 'discor', 'discorc'],
-      ytmusic: ['yt music', 'ytmusic', 'youtube music', 'musica youtube', 'music'],
-      whatsapp: ['whatsapp', 'wasap', 'wsp', 'wp', 'mensajes'],
+      stremio: ['stremio', 'estremio', 'stremiu', 'estremiu', 'peliculas', 'series'],
+      discord: ['discord', 'discor', 'discorc', 'discort'],
+      ytmusic: ['yt music', 'ytmusic', 'youtube music', 'youtube musica', 'musica youtube', 'yutu music', 'i t music', 'y t music', 'music'],
+      whatsapp: ['whatsapp', 'whatsapp web', 'wasap', 'guasa', 'guasap', 'wsp', 'wp', 'mensajes'],
       taskmgr: ['tareas', 'administrador de tareas', 'task manager', 'taskmgr', 'procesos'],
       explorer: ['explorador', 'explorador de archivos', 'archivos', 'carpetas', 'mi pc'],
       calc: ['calculadora', 'calc'],
       notepad: ['bloc de notas', 'notepad', 'notas', 'editor'],
       settings: ['ajustes', 'configuracion', 'settings', 'opciones windows'],
-      bluetooth: ['bluetooth', 'bt', 'bluetooh'],
+      bluetooth: ['bluetooth', 'bt', 'bluetooh', 'blutu', 'blutut', 'blutuz', 'blue tooth'],
       screenshot: ['captura', 'captura de pantalla', 'screenshot', 'print'],
       snip: ['recorte', 'recortes', 'herramienta de recorte', 'snip'],
       clipboard: ['portapapeles', 'clipboard'],
@@ -404,20 +405,391 @@
       games: ['juegos', 'juego', 'biblioteca', 'biblioteca de juegos', 'games'],
       audiohub: ['audio hub', 'hub de audio', 'mezclador', 'salidas de audio', 'mixer'],
       power: ['energia', 'menu de energia', 'apagado'],
-      chrome: ['chrome', 'google chrome', 'navegador', 'internet'],
-      spotify: ['spotify'],
-      youtube: ['youtube', 'yt'],
-      twitch: ['twitch'],
+      chrome: ['chrome', 'google chrome', 'navegador', 'internet', 'crom', 'crome'],
+      spotify: ['spotify', 'espotifai', 'spotifai', 'spotifi'],
+      youtube: ['youtube', 'you tube', 'yt', 'yutu', 'yutub', 'yutube'],
+      twitch: ['twitch', 'tuich', 'twich'],
       downloads: ['descargas', 'downloads'],
-      swgoh: ['swgoh', 'star wars'],
-      steam: ['steam'],
-      xbox: ['xbox'],
-      epic: ['epic', 'epic games'],
+      swgoh: ['swgoh', 'star wars', 'estar wars', 'galaxy of heroes', 'sw goh', 'eswgoh'],
+      steam: ['steam', 'estim', 'stim'],
+      xbox: ['xbox', 'exbox', 'ekisbox', 'game pass', 'gamepass'],
+      epic: ['epic', 'epic games', 'epik'],
       ea: ['ea', 'ea app', 'origin'],
       ubisoft: ['ubisoft', 'uplay'],
       pip: ['vista cine', 'modo cine', 'pip', 'imagen en imagen'],
-      switchaudio: ['salida de audio', 'cambiar audio', 'switch audio']
+      switchaudio: ['salida de audio', 'cambiar audio', 'switch audio'],
+      flux: ['flux', 'f lux', 'eflux', 'flax', 'ef lux'],
+      antigravity: ['antigravity', 'anti gravity', 'antigravedad', 'anti gravedad', 'anti graviti']
     };
+
+    const VOICE_GAME_ALIASES = {
+      efootball: ['efootball', 'e football', 'e futbol', 'efutbol', 'i futbol', 'ifutbol', 'y futbol', 'yfutbol', 'i football', 'y football', 'es futbol', 'en futbol', 'el futbol', 'football', 'pes', 'pro evolution', 'pro evolution soccer'],
+      ageofempires: ['age of empires', 'age of empire', 'age of empires 2', 'eich of empires', 'eish of empires', 'esh of empires', 'aoe', 'aoe 2', 'age'],
+      hogwartslegacy: ['hogwarts', 'hogwarts legacy', 'howards', 'howard', 'howards legacy', 'joguarts', 'joguar', 'hoguar', 'harry potter'],
+      hollowknightsilksong: ['hollow knight', 'hollow knight silksong', 'silksong', 'silk song', 'silsong', 'sil song', 'holo nait', 'jolo nait', 'hollow night', 'hollow'],
+      projectzomboid: ['project zomboid', 'proyect zomboid', 'proyecto zomboid', 'zomboid', 'somboid', 'zomboi', 'project somboid'],
+      shapez2: ['shapez', 'shapez 2', 'shapes', 'shapes 2', 'sheips', 'sheips 2', 'chapes', 'shapez factory'],
+      slaythespire: ['slay the spire', 'slay spire', 'sley de spair', 'sley the spire', 'spire', 'spair'],
+      swgoh: ['swgoh', 'star wars', 'estar wars', 'galaxy of heroes', 'galaxia de heroes', 'star wars galaxy', 'sw goh', 'eswgoh'],
+      morrowind: ['morrowind', 'morowind', 'morowin', 'elder scrolls', 'elder scroll', 'elder scrolls 3'],
+      thewitcher2: ['the witcher', 'the witcher 2', 'witcher', 'witcher 2', 'wicher', 'wicher 2', 'de wicher', 'guicher', 'wisher'],
+      vampiresurvivors: ['vampire survivors', 'vampire survivor', 'vampir survivor', 'vampires', 'vampiros', 'vampire', 'bampair'],
+      deeprockgalactic: ['deep rock', 'deep rock galactic', 'dip rock', 'dip roc', 'deep rock survivor', 'rock galactic'],
+      deepcorp: ['deep corp', 'dip corp', 'deep core', 'dip cor'],
+      findtheneedle: ['find the needle', 'fain de nidel', 'needle', 'nidel'],
+      noasteroids: ['no asteroids', 'asteroids', 'asteroides', 'no asteroides'],
+      planbterraform: ['plan b', 'plan b terraform', 'plan be', 'terraform'],
+      balatro: ['balatro', 'baladro', 'valatro'],
+      brotato: ['brotato', 'brotado', 'potato'],
+      counterstrike: ['counter strike', 'counter', 'caunter', 'cs', 'cs2', 'csgo', 'cs go'],
+      minecraft: ['minecraft', 'maincraft', 'maincra', 'maincraf'],
+      fortnite: ['fortnite', 'fornait', 'fornite', 'fortnait'],
+      valorant: ['valorant', 'balorant', 'valo'],
+      gta: ['gta', 'gta 5', 'gta v', 'grand theft auto'],
+      leagueoflegends: ['league of legends', 'lol', 'liga de leyendas', 'lig of leyends'],
+      rocketleague: ['rocket league', 'roket lig', 'rocket', 'roket'],
+      eafc: ['ea fc', 'fc 24', 'fc 25', 'fc 26', 'fifa'],
+      eldenring: ['elden ring', 'elden'],
+      cyberpunk: ['cyberpunk', 'ciberpunk', 'cyberpunk 2077', 'saiberpunk'],
+      skyrim: ['skyrim', 'eskairim', 'skairim'],
+      fallout: ['fallout', 'folaut', 'falaut'],
+      stardewvalley: ['stardew valley', 'stardew', 'estardiu', 'stardiu'],
+      terraria: ['terraria', 'teraria'],
+      hades: ['hades', 'ades'],
+      cuphead: ['cuphead', 'capjed', 'kapjed'],
+      celeste: ['celeste'],
+      baldursgate: ['baldurs gate', 'baldur', 'baldurs', 'bg3'],
+      residentevil: ['resident evil', 'resident', 'residen evil'],
+      palworld: ['palworld', 'pal world', 'palguorld'],
+      helldivers: ['helldivers', 'helldivers 2', 'jeldaibers']
+    };
+
+    const VOICE_GENERIC_TOKENS = {
+      the: true, of: true, de: true, la: true, el: true, los: true, las: true,
+      edition: true, definitive: true, enhanced: true, web: true, app: true,
+      game: true, games: true, factory: true
+    };
+
+    const VOICE_PHONETIC_WORDS = [
+      [/\bfootball\b/g, 'futbol'],
+      [/\bknight\b/g, 'nait'],
+      [/\bnight\b/g, 'nait'],
+      [/\blight\b/g, 'lait'],
+      [/\bfight\b/g, 'fait'],
+      [/\bright\b/g, 'rait'],
+      [/\bhigh\b/g, 'jai'],
+      [/\bhollow\b/g, 'olo'],
+      [/\b(?:hogwarts|howards|joguarts)\b/g, 'oguarts'],
+      [/\b(?:witcher|wicher|guicher|wisher)\b/g, 'uicher'],
+      [/\bwitch\b/g, 'uich'],
+      [/\bwatch\b/g, 'uoch'],
+      [/\b(?:slay|sley)\b/g, 'slei'],
+      [/\b(?:spire|spair)\b/g, 'spair'],
+      [/\b(?:vampire|bampair)\b/g, 'bampair'],
+      [/\b(?:survivors|survivor)\b/g, 'surbaibor'],
+      [/\b(?:zomboid|somboid|zomboi)\b/g, 'somboid'],
+      [/\b(?:project|proyect|proyecto)\b/g, 'proyekt'],
+      [/\b(?:shapez|shapes|sheips|chapes)\b/g, 'sheip'],
+      [/\b(?:deep|dip)\b/g, 'dip'],
+      [/\b(?:rock|roc)\b/g, 'rok'],
+      [/\b(?:needle|nidel)\b/g, 'nidel'],
+      [/\b(?:find|fain)\b/g, 'fain'],
+      [/\b(?:legacy|legasi)\b/g, 'legasi'],
+      [/\b(?:gravity|graviti|gravedad)\b/g, 'grabiti'],
+      [/\b(?:factory|faktori)\b/g, 'faktori'],
+      [/\b(?:empires|empire|empair)\b/g, 'empair'],
+      [/\b(?:age|eich|eish|esh)\b/g, 'eich'],
+      [/\b(?:morrowind|morowind|morowin)\b/g, 'morouind'],
+      [/\b(?:scrolls|scroll)\b/g, 'skrol'],
+      [/\b(?:silksong|silsong)\b/g, 'silksong'],
+      [/\b(?:asteroids|asteroides)\b/g, 'asteroid'],
+      [/\b(?:bluetooth|blutu|blutut|blutuz)\b/g, 'blutut'],
+      [/\b(?:whatsapp|wasap|guasa|guasap)\b/g, 'uasap'],
+      [/\b(?:youtube|yutu|yutub|yutube)\b/g, 'yutub'],
+      [/\b(?:music|musica|miusik)\b/g, 'miusik'],
+      [/\b(?:chrome|crom|crome)\b/g, 'krom'],
+      [/\b(?:spotify|espotifai|spotifai|spotifi)\b/g, 'spotifai'],
+      [/\b(?:twitch|tuich|twich)\b/g, 'tuich'],
+      [/\b(?:steam|estim|stim)\b/g, 'stim'],
+      [/\b(?:xbox|exbox|ekisbox)\b/g, 'eksboks'],
+      [/\b(?:minecraft|maincraft|maincra)\b/g, 'mainkraft'],
+      [/\b(?:fortnite|fornait|fornite)\b/g, 'fornait'],
+      [/\b(?:counter|caunter)\b/g, 'kaunter'],
+      [/\b(?:flux|flax|eflux)\b/g, 'fluks']
+    ];
+
+    function normalizeRomanNumerals(norm) {
+      let out = String(norm || '').trim();
+      if (!out) return '';
+      const map = { ii: '2', iii: '3', iv: '4', vi: '6' };
+      const re = /\b([a-z0-9]+)\s+(ii|iii|iv|vi)\b/g;
+      out = out.replace(re, function (_, prev, rom) { return prev + ' ' + map[rom]; });
+      out = out.replace(re, function (_, prev, rom) { return prev + ' ' + map[rom]; });
+      return out;
+    }
+
+    function compactVoiceKey(norm) {
+      return String(norm || '').replace(/\s+/g, '');
+    }
+
+    function phoneticVoiceText(norm) {
+      let s = normalizeRomanNumerals(norm);
+      if (!s) return '';
+      for (let i = 0; i < VOICE_PHONETIC_WORDS.length; i++) {
+        s = s.replace(VOICE_PHONETIC_WORDS[i][0], VOICE_PHONETIC_WORDS[i][1]);
+      }
+      const parts = s.split(/\s+/);
+      const out = [];
+      for (let i = 0; i < parts.length; i++) {
+        let t = parts[i];
+        if (!t) continue;
+        t = t.replace(/^es([bcdfghjklmnpqrstvwxyz])/, '$1');
+        t = t.replace(/ph/g, 'f');
+        t = t.replace(/ck/g, 'k');
+        t = t.replace(/qu/g, 'k');
+        t = t.replace(/c(?=[ei])/g, 's');
+        t = t.replace(/c/g, 'k');
+        t = t.replace(/th/g, 't');
+        t = t.replace(/sh/g, 's');
+        t = t.replace(/oo/g, 'u');
+        t = t.replace(/ee/g, 'i');
+        t = t.replace(/ea/g, 'i');
+        t = t.replace(/ow/g, 'o');
+        t = t.replace(/v/g, 'b');
+        t = t.replace(/z/g, 's');
+        t = t.replace(/y/g, 'i');
+        t = t.replace(/w/g, 'u');
+        t = t.replace(/h/g, '');
+        t = t.replace(/([a-z])\1+/g, '$1');
+        if (t) out.push(t);
+      }
+      return out.join(' ');
+    }
+
+    function boundedEditDistance(a, b, maxDist) {
+      const la = a.length;
+      const lb = b.length;
+      if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+      if (la === 0) return lb <= maxDist ? lb : maxDist + 1;
+      if (lb === 0) return la <= maxDist ? la : maxDist + 1;
+      let prev = new Array(lb + 1);
+      let curr = new Array(lb + 1);
+      for (let j = 0; j <= lb; j++) prev[j] = j;
+      for (let i = 1; i <= la; i++) {
+        curr[0] = i;
+        let rowMin = curr[0];
+        const ca = a.charCodeAt(i - 1);
+        for (let j = 1; j <= lb; j++) {
+          const cost = (ca === b.charCodeAt(j - 1)) ? 0 : 1;
+          const del = prev[j] + 1;
+          const ins = curr[j - 1] + 1;
+          const sub = prev[j - 1] + cost;
+          let v = del < ins ? del : ins;
+          if (sub < v) v = sub;
+          curr[j] = v;
+          if (v < rowMin) rowMin = v;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        const tmp = prev;
+        prev = curr;
+        curr = tmp;
+      }
+      return prev[lb] <= maxDist ? prev[lb] : maxDist + 1;
+    }
+
+    function isVoicePlayVerb(verb) {
+      return verb === 'juga' || verb === 'jugar' || verb === 'juega';
+    }
+
+    function scoreVoiceSingleQuery(qNorm, cNorm, cCompact, cPhon, cPhonCompact, cTokens, cPhonTokens, aliases, verb) {
+      if (!qNorm) return 0;
+      const qCompact = compactVoiceKey(qNorm);
+      const qPhon = phoneticVoiceText(qNorm);
+      const qPhonCompact = compactVoiceKey(qPhon);
+      const qTokens = qNorm.split(/\s+/).filter(Boolean);
+      const qPhonTokens = qPhon ? qPhon.split(/\s+/).filter(Boolean) : [];
+      let best = 0;
+
+      if (cNorm && qNorm === cNorm) return 100;
+      if (cCompact && qCompact && qCompact === cCompact) best = Math.max(best, 98);
+
+      if (Array.isArray(aliases)) {
+        for (let i = 0; i < aliases.length; i++) {
+          const alNorm = normalizeRomanNumerals(normalizeVoiceText(aliases[i]));
+          if (!alNorm) continue;
+          const alCompact = compactVoiceKey(alNorm);
+          if (qNorm === alNorm || (qCompact && alCompact && qCompact === alCompact)) {
+            best = Math.max(best, 95);
+            break;
+          }
+        }
+      }
+
+      if (cPhonCompact && qPhonCompact && qPhonCompact === cPhonCompact) {
+        best = Math.max(best, 92);
+      }
+
+      // Contiguous phonetic token span match (min 2 tokens or 1 token of length >= 5)
+      if (qPhonTokens.length > 0 && cPhonTokens.length >= qPhonTokens.length) {
+        const spanOk = (qPhonTokens.length >= 2) || (qPhonTokens[0].length >= 5);
+        if (spanOk) {
+          for (let start = 0; start <= cPhonTokens.length - qPhonTokens.length; start++) {
+            let allEq = true;
+            for (let k = 0; k < qPhonTokens.length; k++) {
+              if (cPhonTokens[start + k] !== qPhonTokens[k]) {
+                allEq = false;
+                break;
+              }
+            }
+            if (allEq) {
+              best = Math.max(best, 88);
+              break;
+            }
+          }
+        }
+      }
+
+      // Contextual "jugá al fútbol" -> eFootball
+      if (isVoicePlayVerb(verb) && qNorm === 'futbol' && cCompact.indexOf('efootball') !== -1) {
+        best = Math.max(best, 82);
+      }
+
+      // Prefix match (normalized or compact, >= 3 chars)
+      if (qCompact.length >= 3 && ((cNorm && cNorm.indexOf(qNorm) === 0) || (cCompact && cCompact.indexOf(qCompact) === 0))) {
+        best = Math.max(best, 80);
+      }
+
+      // Exact single distinctive token match (length >= 4)
+      if (qTokens.length === 1 && qTokens[0].length >= 4 && !VOICE_GENERIC_TOKENS[qTokens[0]]) {
+        for (let i = 0; i < cTokens.length; i++) {
+          if (cTokens[i] === qTokens[0] && !VOICE_GENERIC_TOKENS[cTokens[i]]) {
+            best = Math.max(best, 75);
+            break;
+          }
+        }
+      }
+      if (best < 75 && qPhonTokens.length === 1 && qPhonTokens[0].length >= 4 && !VOICE_GENERIC_TOKENS[qTokens[0] || '']) {
+        for (let i = 0; i < cPhonTokens.length; i++) {
+          if (cPhonTokens[i] === qPhonTokens[0]) {
+            best = Math.max(best, 75);
+            break;
+          }
+        }
+      }
+
+      // Substring match (normalized / compact / phonetic, >= 4 chars)
+      if (qCompact.length >= 4) {
+        if ((cNorm && cNorm.indexOf(qNorm) !== -1) ||
+            (cCompact && cCompact.indexOf(qCompact) !== -1) ||
+            (cPhonCompact && qPhonCompact.length >= 4 && cPhonCompact.indexOf(qPhonCompact) !== -1)) {
+          best = Math.max(best, 72);
+        }
+      }
+      if (cCompact.length >= 4 && ((cNorm && qNorm.indexOf(cNorm) !== -1) || qCompact.indexOf(cCompact) !== -1)) {
+        best = Math.max(best, 72);
+      }
+
+      // Bounded Levenshtein fuzzy matching (only len >= 4)
+      if (best < 74 && qCompact.length >= 4) {
+        const fuzzyTargets = [];
+        if (cCompact) fuzzyTargets.push([qCompact, cCompact]);
+        if (qPhonCompact && cPhonCompact) fuzzyTargets.push([qPhonCompact, cPhonCompact]);
+        for (let i = 0; i < cTokens.length; i++) {
+          if (cTokens[i].length >= 4 && !VOICE_GENERIC_TOKENS[cTokens[i]]) {
+            fuzzyTargets.push([qCompact, cTokens[i]]);
+          }
+          if (i + 1 < cTokens.length) {
+            const pair = cTokens[i] + cTokens[i + 1];
+            if (pair.length >= 4) fuzzyTargets.push([qCompact, pair]);
+          }
+        }
+        for (let i = 0; i < cPhonTokens.length; i++) {
+          if (cPhonTokens[i].length >= 4 && qPhonCompact) {
+            fuzzyTargets.push([qPhonCompact, cPhonTokens[i]]);
+          }
+          if (i + 1 < cPhonTokens.length && qPhonCompact) {
+            const pPair = cPhonTokens[i] + cPhonTokens[i + 1];
+            if (pPair.length >= 4) fuzzyTargets.push([qPhonCompact, pPair]);
+          }
+        }
+        for (let i = 0; i < fuzzyTargets.length; i++) {
+          const a = fuzzyTargets[i][0];
+          const b = fuzzyTargets[i][1];
+          const refLen = Math.max(a.length, b.length);
+          if (refLen < 4) continue;
+          const maxDist = refLen <= 5 ? 1 : (refLen <= 9 ? 2 : Math.min(3, Math.floor(refLen * 0.28)));
+          const dist = boundedEditDistance(a, b, maxDist);
+          if (dist <= maxDist) {
+            const fScore = Math.max(62, 74 - dist * 4);
+            if (fScore > best) best = fScore;
+          }
+        }
+      }
+
+      return best;
+    }
+
+    function scoreVoiceCandidate(queryNorm, rawBeforeArticle, candTitle, aliasList, verb) {
+      const cNorm = normalizeRomanNumerals(normalizeVoiceText(candTitle || ''));
+      const cCompact = compactVoiceKey(cNorm);
+      const cPhon = phoneticVoiceText(cNorm);
+      const cPhonCompact = compactVoiceKey(cPhon);
+      const cTokens = cNorm ? cNorm.split(/\s+/).filter(Boolean) : [];
+      const cPhonTokens = cPhon ? cPhon.split(/\s+/).filter(Boolean) : [];
+
+      const q1 = normalizeRomanNumerals(queryNorm || '');
+      let best = scoreVoiceSingleQuery(q1, cNorm, cCompact, cPhon, cPhonCompact, cTokens, cPhonTokens, aliasList, verb);
+
+      const q2 = normalizeRomanNumerals(rawBeforeArticle || '');
+      if (q2 && q2 !== q1) {
+        const s2 = scoreVoiceSingleQuery(q2, cNorm, cCompact, cPhon, cPhonCompact, cTokens, cPhonTokens, aliasList, verb);
+        if (s2 > best) best = s2;
+      }
+
+      return best >= 60 ? best : 0;
+    }
+
+    function collectUniqueAliases(lists) {
+      const out = [];
+      const seen = {};
+      for (let i = 0; i < lists.length; i++) {
+        const arr = lists[i];
+        if (!Array.isArray(arr)) continue;
+        for (let j = 0; j < arr.length; j++) {
+          const item = String(arr[j] || '').trim();
+          if (item && !seen[item]) {
+            seen[item] = true;
+            out.push(item);
+          }
+        }
+      }
+      return out;
+    }
+
+    function collectButtonAliases(btn) {
+      const bid = String(btn.id || '').toLowerCase();
+      const strippedBid = bid.replace(/^(?:preset|custom|macro)_/, '');
+      const lblCompact = compactVoiceKey(normalizeRomanNumerals(normalizeVoiceText(btn.label || '')));
+      return collectUniqueAliases([
+        VOICE_APP_ALIASES[bid],
+        VOICE_APP_ALIASES[strippedBid],
+        lblCompact ? VOICE_APP_ALIASES[lblCompact] : null
+      ]);
+    }
+
+    function collectGameAliases(game) {
+      const titleCompact = compactVoiceKey(normalizeRomanNumerals(normalizeVoiceText(game.title || '')));
+      const idCompact = compactVoiceKey(stripDiacritics(String(game.id || '')).replace(/[^a-z0-9]/g, ' '));
+      const matchedLists = [];
+      const keys = Object.keys(VOICE_GAME_ALIASES);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if ((titleCompact && titleCompact.indexOf(k) !== -1) || (idCompact && idCompact.indexOf(k) !== -1)) {
+          matchedLists.push(VOICE_GAME_ALIASES[k]);
+        }
+      }
+      return collectUniqueAliases(matchedLists);
+    }
 
     function executeDeckButtonMatch(btn, mode) {
       const key = String(btn.id || '');
@@ -513,75 +885,83 @@
       return { ok: false, message: 'Acción no disponible' };
     }
 
-    function findCustomButtonByVoiceTarget(targetNorm) {
+    function findCustomButtonMatch(targetNorm, rawBeforeArticle, verb) {
       if (!targetNorm || typeof lastCustomButtonsList === 'undefined' || !Array.isArray(lastCustomButtonsList)) {
         return null;
       }
-      const list = lastCustomButtonsList.filter(function (b) {
-        if (!b || !b.id || b.enabled === false) return false;
+      let bestBtn = null;
+      let bestScore = 0;
+      for (let i = 0; i < lastCustomButtonsList.length; i++) {
+        const b = lastCustomButtonsList[i];
+        if (!b || !b.id || b.enabled === false) continue;
         const k = String(b.id).toLowerCase();
         const kind = String(b.kind || '').toLowerCase();
-        if (kind === 'free' || k.indexOf('free_') === 0) return false;
-        return true;
-      });
-      // Pass 1: exact normalized label, id, or alias
-      for (let i = 0; i < list.length; i++) {
-        const b = list[i];
-        const bid = String(b.id).toLowerCase();
-        const blbl = normalizeVoiceText(b.label || '');
-        if (blbl === targetNorm || bid === targetNorm) return b;
-        const aliases = VOICE_APP_ALIASES[bid];
-        if (aliases && aliases.indexOf(targetNorm) !== -1) return b;
+        if (kind === 'free' || k.indexOf('free_') === 0) continue;
+        const aliases = collectButtonAliases(b);
+        aliases.push(k);
+        const s = scoreVoiceCandidate(targetNorm, rawBeforeArticle, b.label || k, aliases, verb);
+        if (s > bestScore) {
+          bestScore = s;
+          bestBtn = b;
+        }
       }
-      // Pass 2: target contained in label/alias or label contained in target (>= 3 chars)
-      for (let i = 0; i < list.length; i++) {
-        const b = list[i];
-        const bid = String(b.id).toLowerCase();
-        const blbl = normalizeVoiceText(b.label || '');
-        if (blbl && blbl.length >= 3 && (blbl.indexOf(targetNorm) !== -1 || targetNorm.indexOf(blbl) !== -1)) {
-          return b;
-        }
-        const aliases = VOICE_APP_ALIASES[bid];
-        if (aliases) {
-          for (let j = 0; j < aliases.length; j++) {
-            const al = aliases[j];
-            if (al.length >= 3 && (targetNorm.indexOf(al) !== -1 || al.indexOf(targetNorm) !== -1)) {
-              return b;
-            }
-          }
-        }
+      return bestBtn ? { btn: bestBtn, score: bestScore } : null;
+    }
+
+    function findCustomButtonByVoiceTarget(targetNorm) {
+      const hit = findCustomButtonMatch(targetNorm, '', '');
+      return hit ? hit.btn : null;
+    }
+
+    function getVoiceGamesList() {
+      if (typeof gamesLibraryData !== 'undefined' && gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
+        return gamesLibraryData.games;
+      }
+      if (typeof window !== 'undefined' && Array.isArray(window.lastGamesList)) {
+        return window.lastGamesList;
       }
       return null;
     }
 
-    function findVoiceGameByTarget(targetNorm) {
+    function findVoiceGameMatch(targetNorm, rawBeforeArticle, verb) {
       if (!targetNorm || targetNorm.length < 2) return null;
-      let games = null;
-      if (typeof gamesLibraryData !== 'undefined' && gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
-        games = gamesLibraryData.games;
-      } else if (typeof window !== 'undefined' && Array.isArray(window.lastGamesList)) {
-        games = window.lastGamesList;
-      }
+      const games = getVoiceGamesList();
       if (!games || !games.length) return null;
 
-      let best = null;
+      let bestGame = null;
       let bestScore = 0;
       for (let i = 0; i < games.length; i++) {
         const g = games[i];
         if (!g || !g.id || !g.title) continue;
-        const t = normalizeVoiceText(g.title);
-        if (!t) continue;
-        let score = 0;
-        if (t === targetNorm) score = 100;
-        else if (t.indexOf(targetNorm) === 0) score = 80;
-        else if (t.indexOf(targetNorm) !== -1) score = 60;
-        else if (targetNorm.indexOf(t) !== -1 && t.length >= 4) score = 50;
+        const aliases = collectGameAliases(g);
+        const score = scoreVoiceCandidate(targetNorm, rawBeforeArticle, g.title, aliases, verb);
         if (score > bestScore) {
           bestScore = score;
-          best = g;
+          bestGame = g;
         }
       }
-      return best;
+      return bestGame ? { game: bestGame, score: bestScore } : null;
+    }
+
+    function findVoiceGameByTarget(targetNorm) {
+      const hit = findVoiceGameMatch(targetNorm, '', '');
+      return hit ? hit.game : null;
+    }
+
+    function findBuiltinAppByVoiceTarget(targetNorm, rawBeforeArticle) {
+      if (!targetNorm) return null;
+      const builtinKeys = Object.keys(VOICE_APP_ALIASES);
+      let bestKey = null;
+      let bestScore = 0;
+      for (let i = 0; i < builtinKeys.length; i++) {
+        const bk = builtinKeys[i];
+        const s = scoreVoiceCandidate(targetNorm, rawBeforeArticle, bk, VOICE_APP_ALIASES[bk], '');
+        if (s >= 80 && s > bestScore) {
+          bestScore = s;
+          bestKey = bk;
+        }
+      }
+      return bestKey ? { id: bestKey, score: bestScore } : null;
     }
 
     const VOICE_TEAM_ALIASES = {
@@ -1358,36 +1738,46 @@
       }
 
       // Close app (runs after Discord leave-voice so "salí de voz" keeps working)
-      m = s.match(/^(?:cerra|cerrar|cierra|termina|terminar|mata|matar|corta|cortar)\s+(.+)$/);
+      m = s.match(/^(?:cerra|cerrar|cierra|cerrame|termina|terminar|mata|matar|matame|corta|cortar|cortame)\s+(.+)$/);
       if (!m) {
         const leaveM = s.match(/^(?:sali|salir)\s+(?:de|del)\s+(.+)$/);
         if (leaveM) {
-          const lt = leaveM[1].replace(/^(?:el|la|los|las|un|una)\s+/g, '').trim();
+          const lt = leaveM[1].replace(/^(?:(?:el|la|los|las|un|una)\s+)+/, '').trim();
           if (lt && lt !== 'voz' && lt !== 'llamada' && lt !== 'canal' && lt !== 'discord') {
             m = leaveM;
           }
         }
       }
       if (m) {
-        const closeTarget = m[1].replace(/^(?:el|la|los|las|un|una|a|al)\s+/g, '').trim();
+        const rawCloseTarget = m[1].trim();
+        const closeTarget = rawCloseTarget.replace(/^(?:(?:el|la|los|las|un|una|a|al)\s+)+/, '').trim();
         if (closeTarget) {
+          const closeBtnHit = findCustomButtonMatch(closeTarget, rawCloseTarget, 'cerra');
+          if (closeBtnHit) {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () { return executeDeckButtonMatch(closeBtnHit.btn, 'close'); }
+            };
+          }
+          const closeBuiltinHit = findBuiltinAppByVoiceTarget(closeTarget, rawCloseTarget);
+          if (closeBuiltinHit) {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () {
+                if (isPcOfflineNow()) return offlineErrResult('no puedo cerrar ' + closeTarget);
+                return executeDeckButtonMatch({ id: closeBuiltinHit.id, label: closeTarget, kind: 'app' }, 'close');
+              }
+            };
+          }
           return {
             matched: true,
+            resolved: false,
+            needsGamesLoad: false,
+            target: closeTarget,
             run: function () {
-              const btn = findCustomButtonByVoiceTarget(closeTarget);
-              if (btn) return executeDeckButtonMatch(btn, 'close');
-
               if (isPcOfflineNow()) return offlineErrResult('no puedo cerrar ' + closeTarget);
-
-              const builtinKeys = Object.keys(VOICE_APP_ALIASES);
-              for (let i = 0; i < builtinKeys.length; i++) {
-                const bk = builtinKeys[i];
-                const aliases = VOICE_APP_ALIASES[bk];
-                if (bk === closeTarget || (aliases && aliases.indexOf(closeTarget) !== -1)) {
-                  return executeDeckButtonMatch({ id: bk, label: closeTarget, kind: 'app' }, 'close');
-                }
-              }
-
               return { ok: false, message: 'No encontré "' + closeTarget + '" en la botonera ni apps' };
             }
           };
@@ -1395,43 +1785,76 @@
       }
 
       // Open / Launch target (dynamic custom buttons -> games library -> built-in aliases)
-      m = s.match(/^(?:abri|abrir|abre|inicia|iniciar|pone|poner|ejecuta|ejecutar|lanza|lanzar|juga|jugar)\s+(.+)$/);
+      m = s.match(/^(abri|abrir|abre|abrime|inicia|iniciar|iniciame|pone|poner|pon|poneme|ejecuta|ejecutar|ejecutame|lanza|lanzar|lanzame|juga|jugar|juega|arranca|arrancar)\s+(.+)$/);
       if (m) {
-        const target = m[1].replace(/^(?:el|la|los|las|un|una|a|al)\s+/g, '').trim();
+        const openVerb = m[1];
+        const rawTarget = m[2].trim();
+        const target = rawTarget.replace(/^(?:(?:el|la|los|las|un|una|a|al)\s+)+/, '').trim();
         if (target) {
-          return {
-            matched: true,
-            run: function () {
-              if (target === 'juegos' || target === 'juego' || target === 'biblioteca de juegos') {
+          if (target === 'juegos' || target === 'juego' || target === 'biblioteca de juegos') {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () {
                 if (typeof openGamesModal === 'function') openGamesModal();
                 return { ok: true, message: 'Abriendo Juegos' };
               }
-              if (target === 'bluetooth') {
+            };
+          }
+          if (target === 'bluetooth') {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () {
                 if (isPcOfflineNow()) return offlineErrResult('Bluetooth PC no disponible');
                 if (typeof openBluetoothModal === 'function') openBluetoothModal();
                 return { ok: true, message: 'Abriendo Bluetooth' };
               }
-              const btn = findCustomButtonByVoiceTarget(target);
-              if (btn) return executeDeckButtonMatch(btn, 'open');
-
-              if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + target);
-
-              const game = findVoiceGameByTarget(target);
-              if (game && typeof launchGameById === 'function') {
-                launchGameById(game.id);
-                return { ok: true, message: 'Iniciando ' + game.title };
-              }
-
-              // Fallback built-in app IDs even before deck config loads
-              const builtinKeys = Object.keys(VOICE_APP_ALIASES);
-              for (let i = 0; i < builtinKeys.length; i++) {
-                const bk = builtinKeys[i];
-                const aliases = VOICE_APP_ALIASES[bk];
-                if (bk === target || (aliases && aliases.indexOf(target) !== -1)) {
-                  return executeDeckButtonMatch({ id: bk, label: target, kind: 'app' }, 'open');
+            };
+          }
+          const btnHit = findCustomButtonMatch(target, rawTarget, openVerb);
+          const gameHit = findVoiceGameMatch(target, rawTarget, openVerb);
+          if (btnHit && (!gameHit || btnHit.score >= 80 || btnHit.score >= gameHit.score)) {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () { return executeDeckButtonMatch(btnHit.btn, 'open'); }
+            };
+          }
+          if (gameHit) {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () {
+                if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + gameHit.game.title);
+                if (typeof launchGameById === 'function') {
+                  launchGameById(gameHit.game.id);
+                  return { ok: true, message: 'Iniciando ' + gameHit.game.title };
                 }
+                return { ok: false, message: 'Lanzador de juegos no disponible' };
               }
-
+            };
+          }
+          const builtinHit = findBuiltinAppByVoiceTarget(target, rawTarget);
+          if (builtinHit) {
+            return {
+              matched: true,
+              resolved: true,
+              run: function () {
+                if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + target);
+                return executeDeckButtonMatch({ id: builtinHit.id, label: target, kind: 'app' }, 'open');
+              }
+            };
+          }
+          const gamesLoaded = getVoiceGamesList();
+          const hasGames = !!(gamesLoaded && gamesLoaded.length > 0);
+          return {
+            matched: true,
+            resolved: false,
+            needsGamesLoad: !hasGames,
+            target: target,
+            run: function () {
+              if (isPcOfflineNow()) return offlineErrResult('no puedo abrir ' + target);
               return { ok: false, message: 'No encontré "' + target + '" en la botonera ni juegos' };
             }
           };
@@ -1449,12 +1872,28 @@
     }
 
     // ==================== NATIVE / WEB VOICE STATE PIPELINE ====================
+    let voicePendingGamesSeq = 0;
+
+    function executeVoiceCommandResult(cmd, chosenText) {
+      const out = cmd.run() || { ok: true, message: chosenText };
+      if (out.danger) {
+        // Danger countdown manages its own overlay state
+        return;
+      }
+      if (out.ok === false) {
+        setVoiceOverlayState('error', 'No disponible', out.message || chosenText, 'Cerrar', 2800);
+      } else {
+        setVoiceOverlayState('ok', 'Listo', out.message || chosenText, '', 2400);
+      }
+    }
+
     window.__onVoiceState = function (state, text, candidates, source) {
       const st = String(state || 'idle');
       const txt = String(text || '').trim();
       if (source) voiceLastSource = String(source);
 
       if (st === 'listening') {
+        voicePendingGamesSeq++;
         clearVoiceDangerCountdown();
         voiceIsListening = true;
         const srcTag = voiceLastSource === 'proximity' ? 'Escuchando · Proximidad'
@@ -1470,6 +1909,7 @@
       }
 
       if (st === 'result') {
+        const mySeq = ++voicePendingGamesSeq;
         voiceIsListening = false;
         const list = [];
         if (txt) list.push(txt);
@@ -1484,42 +1924,73 @@
           return;
         }
 
-        let chosenText = list[0];
-        let matchedCmd = null;
+        let resolvedText = list[0];
+        let resolvedCmd = null;
+        let fallbackText = list[0];
+        let fallbackCmd = null;
         for (let i = 0; i < list.length; i++) {
           const hit = matchVoiceCommand(list[i]);
-          if (hit) {
-            chosenText = list[i];
-            matchedCmd = hit;
+          if (!hit) continue;
+          if (hit.resolved !== false) {
+            resolvedText = list[i];
+            resolvedCmd = hit;
             break;
+          }
+          if (!fallbackCmd) {
+            fallbackText = list[i];
+            fallbackCmd = hit;
           }
         }
 
-        if (!matchedCmd) {
-          setVoiceOverlayState('error', 'No entendí', chosenText, 'Cerrar', 2800);
+        if (resolvedCmd) {
+          executeVoiceCommandResult(resolvedCmd, resolvedText);
           return;
         }
 
-        const out = matchedCmd.run() || { ok: true, message: chosenText };
-        if (out.danger) {
-          // Danger countdown manages its own overlay state
+        if (fallbackCmd && fallbackCmd.needsGamesLoad && !isPcOfflineNow() && typeof ensureGamesLibraryLoaded === 'function') {
+          setVoiceOverlayState('listening', 'Buscando juego...', fallbackText, 'Cancelar', 0);
+          ensureGamesLibraryLoaded().then(function () {
+            if (mySeq !== voicePendingGamesSeq || voiceIsListening || voiceDangerTimer) return;
+            let retryCmd = null;
+            let retryText = fallbackText;
+            for (let i = 0; i < list.length; i++) {
+              const hit = matchVoiceCommand(list[i]);
+              if (hit && hit.resolved !== false) {
+                retryCmd = hit;
+                retryText = list[i];
+                break;
+              }
+            }
+            if (retryCmd) {
+              executeVoiceCommandResult(retryCmd, retryText);
+            } else {
+              executeVoiceCommandResult(fallbackCmd, fallbackText);
+            }
+          }).catch(function () {
+            if (mySeq !== voicePendingGamesSeq || voiceIsListening || voiceDangerTimer) return;
+            executeVoiceCommandResult(fallbackCmd, fallbackText);
+          });
           return;
         }
-        if (out.ok === false) {
-          setVoiceOverlayState('error', 'No disponible', out.message || chosenText, 'Cerrar', 2800);
-        } else {
-          setVoiceOverlayState('ok', 'Listo', out.message || chosenText, '', 2400);
+
+        if (fallbackCmd) {
+          executeVoiceCommandResult(fallbackCmd, fallbackText);
+          return;
         }
+
+        setVoiceOverlayState('error', 'No entendí', list[0], 'Cerrar', 2800);
         return;
       }
 
       if (st === 'error') {
+        voicePendingGamesSeq++;
         voiceIsListening = false;
         setVoiceOverlayState('error', 'Voz', txt || 'No se entendió el comando', 'Cerrar', 2600);
         return;
       }
 
       // 'idle'
+      voicePendingGamesSeq++;
       voiceIsListening = false;
       if (!voiceDangerTimer) {
         setVoiceOverlayState('idle', '', '', '', 0);
@@ -1553,7 +2024,7 @@
         voiceWebRec = rec;
         rec.lang = 'es-AR';
         rec.interimResults = true;
-        rec.maxAlternatives = 4;
+        rec.maxAlternatives = 6;
         rec.continuous = false;
 
         rec.onstart = function () {
@@ -1565,7 +2036,7 @@
           const top = (last[0] && last[0].transcript) ? String(last[0].transcript) : '';
           if (last.isFinal) {
             const cands = [];
-            for (let i = 0; i < Math.min(4, last.length); i++) {
+            for (let i = 0; i < Math.min(6, last.length); i++) {
               if (last[i] && last[i].transcript) cands.push(String(last[i].transcript));
             }
             voiceWebRec = null;

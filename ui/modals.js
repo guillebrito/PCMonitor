@@ -1716,7 +1716,20 @@
     // ==================== FEATURE #8: STEAM + NON-STEAM GAME LAUNCHER ====================
     const GAMES_SORT_KEY = 'pcmonitor_games_sort_v1';
     const GAMES_FAV_KEY = 'pcmonitor_games_favs_v1';
-    let gamesLibraryData = null;
+    const GAMES_CACHE_KEY = 'pcmonitor_games_cache_v1';
+    let gamesLibraryData = (function () {
+      try {
+        const raw = localStorage.getItem(GAMES_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.games) && parsed.games.length > 0) {
+          return { ok: true, games: parsed.games };
+        }
+      } catch (e) {}
+      return null;
+    })();
+    let gamesPreloadStarted = false;
+    let gamesLibraryPromise = null;
     let activeGamesPlatform = 'all';
     let runningGameIdSet = new Set();
     let gamesSortMode = (function () {
@@ -1803,26 +1816,70 @@
       renderGamesView();
     }
 
-    async function loadGamesLibrary() {
+    function loadGamesLibrary(silent) {
       const scroll = document.getElementById('gamesScroll');
-      if (!gamesLibraryData && scroll) {
+      if (!silent && !gamesLibraryData && scroll) {
         scroll.innerHTML = '<div class="sk-stack"><div class="sk-line lg"></div><div class="sk-line"></div><div class="sk-line sm"></div><div class="sk-line lg"></div><div class="sk-line"></div></div>';
       }
-      try {
-        const res = await apiFetch('/api/games', { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        gamesLibraryData = await res.json();
-        if (gamesLibraryData && Array.isArray(gamesLibraryData.games)) {
-          const nextRun = new Set();
-          gamesLibraryData.games.forEach(g => { if (g && g.running) nextRun.add(String(g.id)); });
-          runningGameIdSet = nextRun;
+      if (gamesLibraryPromise) {
+        if (!silent) {
+          return gamesLibraryPromise.then(function () {
+            renderGamesView();
+          });
         }
-        renderGamesView();
-      } catch (e) {
-        if (scroll) {
-          scroll.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin conexión con la PC</div><div class="empty-state-sub">Verificá que PCMonitor esté abierto en tu equipo.</div></div>';
-        }
+        return gamesLibraryPromise;
       }
+      gamesLibraryPromise = (async function () {
+        try {
+          const res = await apiFetch('/api/games', { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && Array.isArray(data.games)) {
+            gamesLibraryData = data;
+            const nextRun = new Set();
+            data.games.forEach(g => { if (g && g.running) nextRun.add(String(g.id)); });
+            runningGameIdSet = nextRun;
+            try {
+              const compact = {
+                ok: true,
+                games: data.games.map(g => ({
+                  id: g.id,
+                  title: g.title,
+                  platform: g.platform,
+                  lastPlayed: g.lastPlayed || 0
+                }))
+              };
+              localStorage.setItem(GAMES_CACHE_KEY, JSON.stringify(compact));
+            } catch (e) {}
+          }
+          const gm = document.getElementById('gamesModal');
+          if (!silent || (gm && gm.classList.contains('open'))) {
+            renderGamesView();
+          }
+        } catch (e) {
+          if (!silent && scroll) {
+            scroll.innerHTML = '<div class="empty-state"><div class="empty-state-title">Sin conexión con la PC</div><div class="empty-state-sub">Verificá que PCMonitor esté abierto en tu equipo.</div></div>';
+          }
+        } finally {
+          gamesLibraryPromise = null;
+        }
+      })();
+      return gamesLibraryPromise;
+    }
+
+    function preloadGamesLibraryOnConnect() {
+      if (gamesPreloadStarted || pcOfflineMode) return;
+      gamesPreloadStarted = true;
+      loadGamesLibrary(true);
+    }
+
+    function ensureGamesLibraryLoaded() {
+      if (gamesLibraryData && Array.isArray(gamesLibraryData.games) && gamesLibraryData.games.length > 0) {
+        return Promise.resolve(gamesLibraryData);
+      }
+      return loadGamesLibrary(true).then(function () {
+        return gamesLibraryData;
+      });
     }
 
     function clearGamesLpTimer() {

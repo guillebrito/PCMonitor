@@ -1515,7 +1515,7 @@ public class PCMonitorBridge {
                         JSONArray arr = new JSONArray();
                         String top = "";
                         if (matches != null) {
-                            for (int i = 0; i < matches.size() && arr.length() < 4; i++) {
+                            for (int i = 0; i < matches.size() && arr.length() < 6; i++) {
                                 String item = matches.get(i);
                                 if (item == null) continue;
                                 String trimmed = item.trim();
@@ -1562,7 +1562,7 @@ public class PCMonitorBridge {
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR");
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-AR");
                 intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 6);
                 intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L);
                 intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L);
 

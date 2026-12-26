@@ -2167,6 +2167,7 @@
         if (typeof updateRunningGameIndicators === 'function') updateRunningGameIndicators(d.runningGames);
         if (typeof updateDiscordVoiceUI === 'function' && currentPageIdx !== 1) updateDiscordVoiceUI(d.discord);
         if (typeof syncPrefsBackupOnConnect === 'function') syncPrefsBackupOnConnect();
+        if (typeof preloadGamesLibraryOnConnect === 'function') preloadGamesLibraryOnConnect();
 
         // Auto-reload when index.html changes on PC (only in browser mode; APK loads bundled assets)
         if (!IS_NATIVE_APK && d.uiVersion) {

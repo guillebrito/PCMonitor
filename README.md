@@ -17,7 +17,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 ### 🎛️ Stream Deck + Reproductor OLED contraíble
 - **12 botones en vista normal (`4×3`)** o **18 botones (`6×3`)** al contraer el reproductor a una barra lateral minimalista.
 - Reproductor moderno con fondo difuminado, ecualizador animado, carátula y control de volumen integrado.
-- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps (con **ícono original automático**, incl. WhatsApp), webs, macros de teclado, acciones del celular, **panel Bluetooth nativo en el celular** (lista de dispositivos emparejados, batería real, conectar/desconectar, ON/OFF de radio y acceso al panel de Windows 11) y botones exclusivos para vista contraída.
+- **Personalización total desde Windows:** agregá, reordená, coloreá o reemplazá cualquier botón — apps (con **ícono original automático**, incl. WhatsApp), webs, macros de teclado, acciones del celular, **panel Bluetooth nativo en el celular** (indicador visual activo sincronizado con la radio de la PC, lista de dispositivos emparejados, batería real, conectar/desconectar, ON/OFF de radio y acceso al panel de Windows 11) y botones exclusivos para vista contraída.
 - **Estética Stealth OLED:** paleta de colores sutil por botón con brillo activo suave pensado para uso nocturno.
 - **Lanzador de juegos unificado** (Steam, Xbox, Epic, EA y Ubisoft) con favoritos y detección del juego abierto.
 - **Hub de Audio & Mezclador** y controles de energía seguros (*mantener para confirmar*).
@@ -38,7 +38,7 @@ PCMonitor aprovecha un teléfono en horizontal con estética **OLED negra** para
 - **Comandos soportados (es-AR):**
   - **Aire acondicionado (IR):** encender/apagar, temperatura (`16–30°C`), subir/bajar, modos (*frío, calor, seco, ventilador, auto*), velocidad, *turbo/swing/luz/sueño* y temporizador.
   - **TV Philips (IR):** encender/apagar, volumen, mute, canales, HDMI/fuente, menú/inicio, info y atrás.
-  - **Apps, Juegos y Botonera:** abrir o cerrar apps integradas y botones personalizados (`"Abrí <app>"` enfoca sin cerrar si ya está abierta; `"Cerrá <app>"` la cierra), abrir el lanzador de juegos o un juego instalado, capturas, recorte, portapapeles y escritorio.
+  - **Apps, Juegos y Botonera:** abrir o cerrar apps integradas y botones personalizados (`"Abrí <app>"` enfoca sin cerrar si ya está abierta; `"Cerrá <app>"` la cierra), abrir el lanzador de juegos o un juego instalado (con **reconocimiento fonético español↔inglés**, coincidencias aproximadas seguras, precarga automática de la biblioteca de juegos y hasta 6 candidatos N-best para títulos como *eFootball*, *f.lux*, *Hollow Knight*, *Hogwarts Legacy*, *The Witcher 2*, etc.), capturas, recorte, portapapeles y escritorio.
   - **Búsquedas Web (Chrome · Monitor 2):** `"Buscá en Google <consulta>"`, `"Googleá <consulta>"`, `"Buscá en YouTube <consulta>"`, `"Buscá en Gemini <consulta>"` y `"Preguntale a Gemini <consulta>"` (siempre se abren en Chrome en el **monitor secundario**). Para el envío automático en Gemini Web, cargá una sola vez la carpeta `chrome-extension-gemini` en `chrome://extensions` (*Modo desarrollador → Cargar descomprimida*).
   - **Audio, Música y Discord:** volumen de PC exacto o relativo, mute, cambio de salida de audio, reproducción multimedia, mute de mic, ensordecer, salir de voz y acceso rápido a hubs.
   - **Fútbol, Clima y Pantallas:** cambiar de pantalla, consultar pronóstico, ver partidos o abrir Modo Estadio de tu equipo favorito.
